@@ -3,6 +3,7 @@ extends Control
 const S = preload("res://scripts/hud_style.gd")
 const Text = preload("res://data/map_ko.tres")
 const Height = preload("res://scripts/world/height.gd")
+const Monsters = preload("res://data/monsters.gd")
 const PALETTES := ["7b9177","729377","ab915e","83918b","6f958b","94a9b0","977b6a"]
 const PAPER := Color("#e7d5a8")
 const ROAD := Color("#f1deb3")
@@ -40,8 +41,14 @@ static func snapshot(world, player, director) -> Dictionary:
 		var alive := is_instance_valid(director.boss)
 		var pos: Vector3 = director.boss.global_position if alive else world.boss_point()
 		var phase: String = director.state.get("phase","boss")
+		var minis: int = int(director.state.get("minis",0))
+		var title := ""
+		if phase in ["mini","boss"]:
+			title = str(Monsters.NAMES.get_message(Monsters.display_key(world.region,phase,minis)))
+			if title.is_empty():
+				title = S.t(phase+str(world.region))
 		data["guardian"] = {"pos":_flat(inverse*pos), "phase":phase, "pending":not alive,
-			"title":S.t(phase+str(world.region)) if phase in ["mini","boss"] else ""}
+			"title":title}
 	return data
 
 
@@ -96,7 +103,8 @@ func _fit() -> void:
 static func _chart(data: Dictionary) -> Texture2D:
 	var region := int(data.region)
 	var roads: Texture2D = data.roads
-	if _charts.has(region) and _charts[region].source == roads.get_instance_id():
+	var bounds: Rect2 = data.bounds
+	if _charts.has(region) and _charts[region].bounds == bounds.size:
 		return _charts[region].texture
 	var mask: Image = data.get("road_image")
 	if mask == null:
@@ -104,7 +112,6 @@ static func _chart(data: Dictionary) -> Texture2D:
 	if mask == null:
 		return null
 	var mask_size := mask.get_size()
-	var bounds: Rect2 = data.bounds
 	var extent: Rect2 = data.texture_bounds
 	var dimensions := Vector2i((bounds.size*minf(9.0,384.0/bounds.size.x)).round())
 	var sheet := Image.create_empty(dimensions.x,dimensions.y,false,Image.FORMAT_RGB8)
@@ -127,7 +134,7 @@ static func _chart(data: Dictionary) -> Texture2D:
 			tint = tint.lerp(ROAD,smoothstep(0.27,0.50,road))
 			sheet.set_pixel(x,y,tint)
 	var chart := ImageTexture.create_from_image(sheet)
-	_charts[region] = {"texture":chart,"source":roads.get_instance_id()}
+	_charts[region] = {"texture":chart,"bounds":bounds.size}
 	return chart
 
 
@@ -174,7 +181,6 @@ func _at(local: Vector2, chart: Rect2) -> Vector2:
 func _draw_terrain(chart: Rect2) -> void:
 	if map_data.has("waters"):
 		_draw_water(chart)
-		return
 	var stream: PackedVector2Array = map_data.get("stream",PackedVector2Array())
 	var bounds: Rect2 = map_data.bounds
 	if stream.size()>1:
@@ -295,45 +301,57 @@ func _number(at:Vector2,index:int,radius:float) -> void:
 
 func _legend(pos: Vector2, region: int) -> void:
 	var title := S.t("town" if region<0 else "region%d"%region)
-	var fs := roundi(16*text_scale)
-	var row := maxf(29,fs+12)
-	draw_string(_font,pos+Vector2(1,fs+4),title,HORIZONTAL_ALIGNMENT_LEFT,-1,roundi(fs*1.16),S.PAPER)
+	var total_rows: int = 3 + int(map_data.points.size()) + int(map_data.landmarks.size())
+	if map_data.has("guardian"):
+		total_rows += 2 if map_data.guardian.pending else 1
+	elif map_data.has("arena"):
+		total_rows += 1
+	var avail_h := maxf(140.0, size.y - pos.y - 10.0)
+	var base_fs := roundi(16*text_scale)
+	var row := minf(maxf(26.0, float(base_fs) + 10.0), avail_h / maxf(1.0, float(total_rows) + 1.2))
+	var fs := mini(base_fs, maxi(11, floori(row - 6.0)))
+	var icon_r := clampf(row * 0.28, 5.5, 8.3 * text_scale)
+	var max_w := maxf(80.0, size.x - pos.x - 10.0)
 	var painting := S.region_art(region) if region>=0 else null
+	var title_w := max_w - (64.0 * text_scale if painting else 0.0)
+	draw_string(_font,pos+Vector2(1,fs+4),title,HORIZONTAL_ALIGNMENT_LEFT,maxf(60.0,title_w),roundi(fs*1.12),S.PAPER)
 	if painting:
-		var width := 60.0*text_scale
-		var height := 29.0*text_scale
+		var width := minf(56.0*text_scale, max_w*0.32)
+		var height := width*0.48
 		var stamp := Rect2(size.x-width-12,pos.y+2,width,height)
 		var source := Vector2(painting.get_size())
 		var crop_height := source.x*height/width
 		draw_texture_rect_region(painting,stamp,Rect2(0,(source.y-crop_height)*0.5,source.x,crop_height))
 		draw_rect(stamp,S.BRASS,false,1)
-	pos.y += row+7
+	pos.y += maxf(row+4.0, (56.0*text_scale*0.48 + 6.0) if painting else (row+4.0))
 	draw_line(pos,pos+Vector2(minf(size.x-pos.x-8,182*text_scale),0),S.LINE,1)
 	pos.y += row
-	_legend_row(pos,"you",Text.get_message("you"),fs)
+	_legend_row(pos,"you",Text.get_message("you"),fs,icon_r,max_w)
 	for key in map_data.points:
 		pos.y += row
 		var local: Vector2 = map_data.points[key]
 		var meters := roundi(local.distance_to(map_data.player))
-		_legend_row(pos,key,"%s  ·  %s" % [S.t(key),Text.get_message("distance")%meters],fs)
+		_legend_row(pos,key,"%s  ·  %s" % [S.t(key),Text.get_message("distance")%meters],fs,icon_r,max_w)
 	if map_data.has("guardian"):
 		pos.y += row
-		_legend_row(pos,"guardian",map_data.guardian.title,fs)
+		_legend_row(pos,"guardian",map_data.guardian.title,fs,icon_r,max_w)
 		if map_data.guardian.pending:
 			pos.y += row*.85
-			draw_string(_font,pos+Vector2(28,0),Text.get_message("pending"),HORIZONTAL_ALIGNMENT_LEFT,-1,fs,S.HOT)
+			draw_string(_font,pos+Vector2(icon_r*3.0,0),Text.get_message("pending"),HORIZONTAL_ALIGNMENT_LEFT,max_w-icon_r*3.0,fs,S.HOT)
 	elif map_data.has("arena"):
 		pos.y+=row
-		_legend_row(pos,"guardian",Text.get_message("arena"),fs)
+		_legend_row(pos,"guardian",Text.get_message("arena"),fs,icon_r,max_w)
 	for i in map_data.landmarks.size():
 		pos.y+=row
-		_number(pos+Vector2(12,-fs*.34),i+1,8.3*text_scale)
-		draw_string(_font,pos+Vector2(28*text_scale,0),Text.get_message(map_data.landmarks[i].label),HORIZONTAL_ALIGNMENT_LEFT,-1,fs,S.PAPER)
-	pos.y += row+6
-	draw_line(pos+Vector2(1,-5),pos+Vector2(22,-5),ROAD,4,true)
-	draw_string(_font,pos+Vector2(28,0),Text.get_message("way"),HORIZONTAL_ALIGNMENT_LEFT,-1,fs,S.MUTED)
+		_number(pos+Vector2(icon_r+2.0,-fs*.34),i+1,icon_r)
+		draw_string(_font,pos+Vector2(icon_r*3.0,0),Text.get_message(map_data.landmarks[i].label),HORIZONTAL_ALIGNMENT_LEFT,max_w-icon_r*3.0,fs,S.PAPER)
+	pos.y += row+2.0
+	draw_line(pos+Vector2(1,-5),pos+Vector2(20,-5),ROAD,4,true)
+	draw_string(_font,pos+Vector2(icon_r*3.0,0),Text.get_message("way"),HORIZONTAL_ALIGNMENT_LEFT,max_w-icon_r*3.0,fs,S.MUTED)
 
 
-func _legend_row(pos: Vector2, kind: String, label: String, fs: int) -> void:
-	_mark(pos+Vector2(12,-fs*.34),kind,8.3*text_scale)
-	draw_string(_font,pos+Vector2(28*text_scale,0),label,HORIZONTAL_ALIGNMENT_LEFT,-1,fs,S.PAPER)
+func _legend_row(pos: Vector2, kind: String, label: String, fs: int, icon_r: float = 8.3, max_w: float = -1.0) -> void:
+	_mark(pos+Vector2(icon_r+2.0,-fs*.34),kind,icon_r)
+	var text_x := icon_r*3.0
+	var width := maxf(40.0, max_w - text_x) if max_w > 0.0 else -1.0
+	draw_string(_font,pos+Vector2(text_x,0),label,HORIZONTAL_ALIGNMENT_LEFT,width,fs,S.PAPER)

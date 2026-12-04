@@ -1,0 +1,16 @@
+[
+  {
+    "target_pack": "windows",
+    "glyphs_loaded": 52,
+    "isolated_resource_root": true,
+    "exit_code": 0,
+    "mcp_bridge_in_pack": false
+  },
+  {
+    "target_pack": "linux",
+    "glyphs_loaded": 52,
+    "isolated_resource_root": true,
+    "exit_code": 0,
+    "mcp_bridge_in_pack": false
+  }
+]

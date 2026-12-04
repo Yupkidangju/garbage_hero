@@ -4,14 +4,14 @@
 
 | 파일 이름 | 실루엣과 조형 | 삼각형 | 내보낸 본 | 클립 |
 | --- | --- | ---: | ---: | ---: |
-| hero | 고글을 쓴 수리공, 청록 스카프, 짧은 앞치마, 화살표 간판검 | 24,642 | 26 | 11 |
-| acorn_mouse | 도토리 모자, 큰 귀, 굽은 꼬리와 앞니 | 16,252 | 11 | 7 |
-| pine_wasp | 맥이 있는 네 날개, 겹눈, 솔잎과 침 | 7,988 | 9 | 7 |
-| moss_boar | 양쪽 엄니, 이끼 갈기와 버섯 무리 | 13,600 | 8 | 7 |
-| husk_shield | 여섯 다리, 분할된 등딱지, 앞쪽의 녹색 방패 | 9,908 | 11 | 7 |
-| drum_shroom | 점박이 갓, 조임끈 달린 북과 양손 북채 | 12,736 | 8 | 7 |
-| trap_antler | 덫니가 돋은 넓은 금속 뿔, 탄력 있는 네 다리 | 15,676 | 17 | 7 |
-| wheelback | 어깨에 걸린 두 수레바퀴, 나이테 왕관, 호박빛 심재 | 17,988 | 14 | 7 |
+| hero (기준 모델) | 참고 설정화 기준 4.85등신 소년 수리공, 4존 3D 두상(92% 셀 노멀)·납작 레이어드 헤어·황동 고글·곡면 앞치마·5지 장갑·베벨 간판검 + 다중 재질 로드아웃 무기 5종·곡면 방패 | 40,756 | 39 | 18 |
+| acorn_mouse | 도토리 모자(스무스 비늘·잎), 큰 귀, 굽은 꼬리, 광택 눈과 베벨 앞니 (1K AO/ORM · 2본 블렌딩) | 17,200 | 11 | 7 |
+| pine_wasp | 곡면 유리 맥 날개 4장, 광택 에메랄드 겹눈, 솔잎과 금속 침 (1K AO/ORM · 2본 블렌딩) | 10,408 | 9 | 7 |
+| moss_boar | 스무스 사지·몸통, 곡선 엄니, 이끼 갈기와 버섯 무리, 광택 호박눈 (1K AO/ORM · 2본 블렌딩) | 15,456 | 8 | 7 |
+| husk_shield | 6지 키틴 다리, 연속 곡면 분할 등딱지, 베벨 오각형 금속·녹색 방패 (1K AO/ORM · 2본 블렌딩) | 10,340 | 11 | 7 |
+| drum_shroom | 점박이 물결 갓·주름, 중공 베벨 금테 허리북·조임끈과 호박 북채 (1K AO/ORM · 2본 블렌딩) | 17,096 | 8 | 7 |
+| trap_antler | 베벨 덫니 금속 뿔·황동 힌지·목줄 고리, 연속 2본 블렌딩 네 다리 (2K AO/ORM · 5재질) | 19,376 | 17 | 7 |
+| wheelback | 베벨 목재·강철 수레바퀴 2개, 나이테 왕관, 둥근 고관절·호박빛 심재 (2K AO/ORM · 5재질) | 34,032 | 14 | 7 |
 
 ## 편집 및 재생성
 
@@ -27,7 +27,7 @@ python art/blender/verify_glb.py
 & $blenderExe -b art/blender/hero.blend --python-exit-code 1 --python art/blender/verify_hero_pose.py
 ```
 
-`model_tools.py`는 메시, 정점 칠, 그레인 텍스처, 스킨과 액션을 만든다. Blender 원본과 GLB 모두 텍스처를 포함한다. 주인공·사슴·고목왕은 2048², 숲 일반 몬스터는 1024²다. 비단·가죽 등 물체의 바탕색은 메시의 `COLOR_0`에 들어 있다.
+`model_tools.py`는 공용 하이브리드 조형·스무딩(`sweep_tube`, `hair_lock`, `cloth_sheet`, `beveled_plate`), 얼굴 노멀 보정(`apply_face_normal_smoothing`), 비겹침 UV 언랩(`smart_unwrap_with_reserved_face`, `smart_unwrap_all`), Cycles AO/Albedo/ORM 베이크(`bake_ao_and_albedo_atlas`, `finalize_stylized_mesh`), 다중 머티리얼 슬롯과 스킨/액션을 제공한다. `anime_face.py`는 소년만화(던만추·키모토 시게키 작화 계열) 비례의 공용 얼굴 생성기와 NPC 응용 프리셋(`shonen_hero`, `smith_companion`, `cheerful_merchant`, `elder_chief`)을 관리한다. 기준 모델인 `hero`는 7개 본체 재질 슬롯(`Hero_Face`, `Hero_Skin`, `Hero_Hair`, `Hero_Fabric`, `Hero_Leather`, `Hero_Metal`, `Hero_Glass`)과 다중 재질 로드아웃 무기 5종·방패(`hero_arsenal.py`), 2048² `Hero_Albedo`/`Hero_ORM`을 포함한다. 숲 몬스터 7종(`acorn_mouse`, `pine_wasp`, `moss_boar`, `husk_shield`, `drum_shroom`, `trap_antler`, `wheelback`)도 모두 동일 기준으로 승격되어 공용 5재질 체계(`Fabric`/`Hair`/`Leather`/`Metal`/`Glass`), 2본 관절 블렌딩 스키닝, 비겹침 UV + Cycles AO/Albedo/ORM 베이크(일반 5종 1024², 보스 2종 2048²) 및 `COLOR_0.a` 부위별 외곽선 두께 마스크를 사용한다.
 
 주인공의 오른손 아래 `WeaponGrip`이 검 전체를 변형한다. `SwordBase`와 `SwordTip`은 검 궤적을 샘플하는 본이다. `WeaponBase`는 기본 검, `Grade1`~`Grade6`은 누적 표시하는 별도 메시다. Blender 원본에는 손·발 IK 목표와 팔 비틀림 제약이 있다. 제작 액션은 FK 자세로 저장되고 GLB로 베이크된다. 게임 물리가 전진과 판정을 담당한다.
 
@@ -37,7 +37,7 @@ python art/blender/verify_glb.py
 
 ## 검증 및 적용 범위
 
-여덟 GLB를 Godot 4.7.2의 헤드리스 에디터로 임포트했다. `verify_glb.py`는 GLB의 메시·색상·UV·텍스처·본·가중치·클립과 주인공의 기술 길이를 직접 읽는다. 내보낸 정점당 최대 가중치 개수는 2개다. 반올림 7자리에서 합계 오차는 0이었다.
+여덟 GLB를 Godot 4.7.2의 헤드리스 에디터로 임포트했다. `verify_glb.py`는 GLB의 메시·색상·UV·텍스처·본·가중치·클립과 주인공의 기술 길이를 직접 읽는다. 내보낸 정점당 최대 가중치 개수는 주인공 3개, 몬스터 7종 각 2개이며 가중치 합계 최대 오차는 `<= 0.0000001`이었다.
 
 Blender에서 주인공의 모든 클립을 60Hz로 샘플한 손잡이 이탈은 0.000000m였다. 평지를 초속 5m로 달린다고 가정한 소스 자세에서 신발 앞뒤 기준점이 바닥 2cm 안에 머무는 동안 최대 수평 이동은 2.60cm, 최대 지면 침투는 1.5mm였다. 경사·충돌·가속·블렌딩이 있는 실게임 접지는 별도 검증 대상이다.
 

@@ -11,6 +11,8 @@ const Quests = preload("res://data/quest_book.gd")
 const MAP_TEXT: Translation = preload("res://data/map_ko.tres")
 const BAG_SIZE = 30
 const CHEST_SIZE = 120
+const MAX_DROPS_PER_ROUTE = 48
+const COIN_MULTIPLIERS := [1.0, 2.0, 3.5, 5.0]
 var _data: Dictionary = {}
 var _slot: RefCounted
 var _last_merge := {}
@@ -33,7 +35,7 @@ func _new_slot() -> Dictionary:
 		"equipped":{"id":1, "order":1, "design":0, "grade":0, "atk":10, "crit":3, "locked":false},
 		"auto":true, "first_merge":false, "forest_kills":0, "bonus_stage":0, "routes":routes,
 		"claimed":[false,false,false,false,false,false,false], "active_route":-1, "pending_traveler":-1,
-		"traveler":{"available":false,"sold":false,"region":-1,"price":18}, "rng":seeds, "normal_receipts":{}}
+		"traveler_visits":0, "traveler":{"available":false,"sold":false,"region":-1}, "rng":seeds, "normal_receipts":{}}
 	Quests.initialize(data)
 	return data
 
@@ -42,10 +44,11 @@ func start_slot(folder: String = "user://save") -> bool:
 	_data = _slot.load_slot()
 	_last_merge = {}
 	last_error = ""
+	if _slot.unreadable:
+		_data = {}
+		return _fail("LOAD_FAILED")
 	if _data.is_empty():
 		_data = _new_slot()
-		if _slot.unreadable:
-			return _fail("LOAD_FAILED")
 		return _commit(_begin())
 	var restored: bool = _slot.recovered
 	var migrated: bool = _data.schema < Slot.SCHEMA
@@ -56,10 +59,13 @@ func start_slot(folder: String = "user://save") -> bool:
 		Quests.initialize(_data)
 		_data.cache_cycles = {}
 		_data.schema = Slot.SCHEMA
+	var normalized: bool = Growth.normalize_legacy(_data.progression)
+	if _data.active_route < 0 and not migrated:
+		_prune_receipts(_data)
 	if _data.active_route >= 0:
-		if not act("return", {}):
+		if not act("return", {"preserve_receipts": migrated}):
 			return false
-	elif migrated:
+	elif migrated or normalized:
 		if not _commit(_begin()):
 			return false
 	else:
@@ -67,6 +73,16 @@ func start_slot(folder: String = "user://save") -> bool:
 	if restored:
 		notice.emit(Loot.caption("RECOVERED"))
 	return true
+
+func _prune_receipts(data: Dictionary) -> void:
+	if data.has("normal_runs") and data.normal_runs is Dictionary:
+		var keys: Array = data.normal_runs.keys()
+		while keys.size() > 256:
+			data.normal_runs.erase(keys.pop_front())
+	if data.has("normal_receipts") and data.normal_receipts is Dictionary:
+		var rkeys: Array = data.normal_receipts.keys()
+		while rkeys.size() > 512:
+			data.normal_receipts.erase(rkeys.pop_front())
 
 func _begin() -> Dictionary:
 	last_error = ""
@@ -160,6 +176,8 @@ func _ground_item(data: Dictionary, route: Dictionary, design: int, grade: int, 
 	var item := _new_weapon(data, design, grade, rng)
 	item.pos = pos
 	route.drops.append(item)
+	while route.drops.size() > MAX_DROPS_PER_ROUTE:
+		route.drops.pop_front()
 
 # 일반 몬스터는 원정 식별자와 출현 순번으로 구분한다. 연속된 순번은 범위로
 # 보존해 수천 번의 처치 뒤에도 늦게 도착한 이전 원정의 처치 알림을 걸러낸다.
@@ -210,11 +228,12 @@ func record_kill(region: int, difficulty: int, kind: String, spawn_id: String, p
 	var level := Loot.field_level(region, difficulty)
 	var draws := 0
 	var elite := kind == "normal" and is_same(context.get("elite", false), true)
+	var coin_mult: float = COIN_MULTIPLIERS[clampi(difficulty, 0, COIN_MULTIPLIERS.size() - 1)]
 	match kind:
 		"normal":
 			if not _accept_normal(next, spawn_id):
 				return false
-			next.coins += 3 if elite else 1
+			next.coins += roundi((3 if elite else 1) * coin_mult)
 			draws = 1 if elite or rng.randf() < 0.22 + 0.0025 * (level - 1) else 0
 			if index == 0:
 				next.forest_kills += 1
@@ -227,20 +246,22 @@ func record_kill(region: int, difficulty: int, kind: String, spawn_id: String, p
 					route.trace = 0
 					route.phase = "mini"
 		"mini":
-			next.coins += 5
+			next.coins += roundi(5 * coin_mult)
 			next.pending_traveler = region
 			draws = 1
 			level = mini(70, level + 3)
 			route.minis += 1
 			route.phase = "boss" if route.minis == 2 else "hunt"
 		"boss":
-			next.coins += 20
+			next.coins += roundi(20 * coin_mult)
 			draws = 2
 			level = mini(70, level + 6)
 			if not route.cleared:
 				_messages.append(Loot.caption("ENDING" if index == 23 else "FIRST_CLEAR"))
 				if index == 0:
-					Growth.grant_legacy(next.progression, "slam")
+					var had_slam: bool = int(next.progression.ranks.get("slam", 0)) > 0
+					if Growth.grant_legacy(next.progression, "slam"):
+						_messages.append(Loot.caption("REFUND_SKILL_POINT" if had_slam else "UNLOCK_SLAM"))
 			route.cleared = true
 			route.phase = "rest"
 			route.cycle += 1
@@ -262,7 +283,7 @@ func record_kill(region: int, difficulty: int, kind: String, spawn_id: String, p
 
 func open_cache(region: int, difficulty: int, key: String, pos: Vector3) -> bool:
 	var index := _route(region, difficulty)
-	if index < 0 or _data.get("active_route", -1) != index or not Quests.FieldLayout.valid_cache(region, key) or not pos.is_finite() or _slot.unreadable:
+	if _data.is_empty() or _slot == null or _slot.unreadable or index < 0 or _data.get("active_route", -1) != index or not Quests.FieldLayout.valid_cache(region, key) or not pos.is_finite():
 		return false
 	var route: Dictionary = _data.routes[index]
 	if _data.cache_cycles.get(str(index), {}).get(key, 0) == route.cycle:
@@ -315,14 +336,15 @@ func _fuse(data: Dictionary, materials: Array) -> void:
 	var view := Loot.describe(result)
 	var equipment: Dictionary = Equipment.slots(data)
 	var worn: Dictionary = equipment[view.slot]
-	_new_merge = {"item":view, "atk_delta":result.atk - worn.get("atk", 0), "crit_delta":result.crit - worn.get("crit", 0),
+	var base_atk: int = worn.get("atk", 4 if view.slot == "weapon" else 0)
+	_new_merge = {"item":view, "atk_delta":result.atk - base_atk, "crit_delta":result.crit - worn.get("crit", 0),
 		"comparison":Equipment.compare_text(view, equipment)}
 	_messages.append(Loot.caption("MERGED_ITEM") % [Loot.caption("GRADE_%d" % base.grade), view.grade_name, view.name, view.stat_text])
 	if base.design == 0 and not data.first_merge:
 		data.first_merge = true
-		if data.progression.ranks.get("spin", 0) == 0:
-			Growth.grant_legacy(data.progression, "spin")
-			_messages.append(Loot.caption("UNLOCK_SPIN"))
+		var had_spin: bool = int(data.progression.ranks.get("spin", 0)) > 0
+		if Growth.grant_legacy(data.progression, "spin"):
+			_messages.append(Loot.caption("REFUND_SKILL_POINT" if had_spin else "UNLOCK_SPIN"))
 
 func _auto_merge(data: Dictionary) -> void:
 	if not data.auto:
@@ -359,14 +381,17 @@ func act(action: String, args: Dictionary = {}) -> bool:
 			if not can_travel(region, difficulty):
 				return _fail("UNAVAILABLE")
 			next.active_route = _route(region, difficulty)
-			next.traveler = {"available":false,"sold":false,"region":-1,"price":18}
+			next.traveler = {"available":false,"sold":false,"region":-1}
 		"return":
 			if town:
 				return true
 			next.active_route = -1
+			if not bool(args.get("preserve_receipts", false)):
+				_prune_receipts(next)
 			if next.pending_traveler >= 0:
-				var visit_route: int = _route(next.pending_traveler, int(_data.active_route / 6))
-				next.traveler = {"available":true,"sold":false,"region":next.pending_traveler,"price":18, "visit":next.routes[visit_route].cycle}
+				var visit_count: int = int(next.get("traveler_visits", 0)) + 1
+				next.traveler_visits = visit_count
+				next.traveler = {"available":true,"sold":false,"region":next.pending_traveler, "visit":visit_count}
 				next.pending_traveler = -1
 		"pickup":
 			if town:
@@ -434,7 +459,7 @@ func act(action: String, args: Dictionary = {}) -> bool:
 			if idx < 0 or next.bag[idx].locked:
 				return _fail("PROTECTED")
 			var item: Dictionary = next.bag.pop_at(idx)
-			next.coins += 2 * (item.grade + 1)
+			next.coins += Equipment.sell_price(item.grade)
 		"buy":
 			if args.has("design") and not args.design is int:
 				return _fail("UNAVAILABLE")
@@ -479,7 +504,7 @@ func _manual_merge(data: Dictionary, ids: Array) -> bool:
 
 func discover(region: int, difficulty: int, landmark: String) -> bool:
 	var route := _route(region, difficulty)
-	if route < 0 or _data.get("active_route", -1) != route or not Quests.valid_landmark(region, landmark) or _slot.unreadable:
+	if _slot == null or _slot.unreadable or route < 0 or _data.get("active_route", -1) != route or not Quests.valid_landmark(region, landmark):
 		return false
 	var next := _begin()
 	if not Quests.record_landmark(next, region, landmark):

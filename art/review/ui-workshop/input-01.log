@@ -1,0 +1,141 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+WORKSHOP_CHECK 1 PASS shared graphic menu navigation is available
+WORKSHOP_CHECK 2 PASS cross-menu navigation retains game pause
+WORKSHOP_CHECK 3 PASS settings returns to selected skill
+WORKSHOP_CHECK 4 PASS inventory filter and selection survive a menu round trip
+WORKSHOP_CHECK 5 PASS inventory scroll survives a menu round trip
+WORKSHOP_CHECK 6 PASS menu navigation does not advance combat or transact
+WORKSHOP_CHECK 7 PASS equipment slot uses meaningful artwork weapon
+WORKSHOP_CHECK 8 PASS equipment slot uses meaningful artwork armor
+WORKSHOP_CHECK 9 PASS equipment slot uses meaningful artwork shield
+WORKSHOP_CHECK 10 PASS equipment slot uses meaningful artwork boots
+WORKSHOP_CHECK 11 PASS equipment slot uses meaningful artwork helmet
+WORKSHOP_CHECK 12 PASS equipment slot uses meaningful artwork ring
+WORKSHOP_CHECK 13 PASS equipment slot uses meaningful artwork necklace
+WORKSHOP_CHECK 14 PASS catalog search exists
+WORKSHOP_CHECK 15 PASS inventory shortcut is text while searching
+WORKSHOP_CHECK 16 PASS typed item name filters the actual item tiles
+WORKSHOP_CHECK 17 PASS search text is remembered per screen
+WORKSHOP_CHECK 18 PASS catalog search exists
+WORKSHOP_CHECK 19 FAIL modal remains inside viewport 720p inventory
+ERROR: WORKSHOP modal remains inside viewport 720p inventory
+   at: push_error (core/variant/variant_utility.cpp:1023)
+   GDScript backtrace (most recent call first):
+       [0] check (res://../tests/ui_workshop.gd:9)
+       [1] _check_layout (res://../tests/ui_workshop.gd:47)
+       [2] _verify (res://../tests/ui_workshop.gd:108)
+       [3] _press (res://../tests/progression_input.gd:49)
+       [4] _settle (res://../tests/progression_input.gd:43)
+WORKSHOP_CHECK 20 PASS no horizontal content overflow 720p inventory
+WORKSHOP_CHECK 21 PASS graphic controls have accessible names 720p inventory
+WORKSHOP_CHECK 22 FAIL map shortcut switches directly from inventory
+ERROR: WORKSHOP map shortcut switches directly from inventory
+   at: push_error (core/variant/variant_utility.cpp:1023)
+   GDScript backtrace (most recent call first):
+       [0] check (res://../tests/ui_workshop.gd:9)
+       [1] _verify (res://../tests/ui_workshop.gd:110)
+       [2] _press (res://../tests/progression_input.gd:49)
+       [3] _settle (res://../tests/progression_input.gd:43)
+WORKSHOP_CHECK 23 PASS merchant goods use an illustrated catalog grid
+SCRIPT ERROR: Invalid access to property or key 'id' on a base object of type 'Dictionary'.
+   at: _selected_in (res://scripts/hud.gd:679)
+   GDScript backtrace (most recent call first):
+       [0] _selected_in (res://scripts/hud.gd:679)
+       [1] _verify (res://../tests/ui_workshop.gd:115)
+       [2] _click (res://../tests/progression_input.gd:112)
+       [3] _settle (res://../tests/progression_input.gd:43)
+WORKSHOP_CHECK 24 PASS graphic purchase commits once at the quoted price
+WORKSHOP_CHECK 25 PASS nearby service remains available during global navigation
+WORKSHOP_CHECK 26 PASS returning to merchant restores selected product
+WORKSHOP_CHECK 27 PASS illustrated storage deposits selected item
+WORKSHOP_CHECK 28 PASS illustrated storage withdraws the same item
+WORKSHOP_CHECK 29 PASS graphic skill tree learns and equips an actual skill
+WORKSHOP_CHECK 30 PASS large type settings preserve the parent menu
+WORKSHOP_CHECK 31 FAIL quest journal uses graphic status marks
+ERROR: WORKSHOP quest journal uses graphic status marks
+   at: push_error (core/variant/variant_utility.cpp:1023)
+   GDScript backtrace (most recent call first):
+       [0] check (res://../tests/ui_workshop.gd:9)
+       [1] _verify (res://../tests/ui_workshop.gd:153)
+       [2] _service (res://../tests/progression_input.gd:122)
+       [3] _press (res://../tests/progression_input.gd:49)
+       [4] _settle (res://../tests/progression_input.gd:43)
+WORKSHOP_CHECK 32 FAIL modal remains inside viewport 800x600 150% inventory
+ERROR: WORKSHOP modal remains inside viewport 800x600 150% inventory
+   at: push_error (core/variant/variant_utility.cpp:1023)
+   GDScript backtrace (most recent call first):
+       [0] check (res://../tests/ui_workshop.gd:9)
+       [1] _check_layout (res://../tests/ui_workshop.gd:47)
+       [2] _verify (res://../tests/ui_workshop.gd:167)
+       [3] _click (res://../tests/progression_input.gd:112)
+       [4] _settle (res://../tests/progression_input.gd:43)
+WORKSHOP_CHECK 33 PASS no horizontal content overflow 800x600 150% inventory
+WORKSHOP_CHECK 34 PASS graphic controls have accessible names 800x600 150% inventory
+WORKSHOP_CHECK 35 FAIL modal remains inside viewport 800x600 150% skills
+ERROR: WORKSHOP modal remains inside viewport 800x600 150% skills
+   at: push_error (core/variant/variant_utility.cpp:1023)
+   GDScript backtrace (most recent call first):
+       [0] check (res://../tests/ui_workshop.gd:9)
+       [1] _check_layout (res://../tests/ui_workshop.gd:47)
+       [2] _verify (res://../tests/ui_workshop.gd:167)
+       [3] _click (res://../tests/progression_input.gd:112)
+       [4] _settle (res://../tests/progression_input.gd:43)
+WORKSHOP_CHECK 36 PASS no horizontal content overflow 800x600 150% skills
+WORKSHOP_CHECK 37 PASS graphic controls have accessible names 800x600 150% skills
+WORKSHOP_CHECK 38 FAIL modal remains inside viewport 800x600 150% map
+ERROR: WORKSHOP modal remains inside viewport 800x600 150% map
+   at: push_error (core/variant/variant_utility.cpp:1023)
+   GDScript backtrace (most recent call first):
+       [0] check (res://../tests/ui_workshop.gd:9)
+       [1] _check_layout (res://../tests/ui_workshop.gd:47)
+       [2] _verify (res://../tests/ui_workshop.gd:167)
+       [3] _click (res://../tests/progression_input.gd:112)
+       [4] _settle (res://../tests/progression_input.gd:43)
+WORKSHOP_CHECK 39 PASS no horizontal content overflow 800x600 150% map
+WORKSHOP_CHECK 40 PASS graphic controls have accessible names 800x600 150% map
+WORKSHOP_CHECK 41 FAIL modal remains inside viewport 800x600 150% settings
+ERROR: WORKSHOP modal remains inside viewport 800x600 150% settings
+   at: push_error (core/variant/variant_utility.cpp:1023)
+   GDScript backtrace (most recent call first):
+       [0] check (res://../tests/ui_workshop.gd:9)
+       [1] _check_layout (res://../tests/ui_workshop.gd:47)
+       [2] _verify (res://../tests/ui_workshop.gd:167)
+       [3] _click (res://../tests/progression_input.gd:112)
+       [4] _settle (res://../tests/progression_input.gd:43)
+WORKSHOP_CHECK 42 PASS no horizontal content overflow 800x600 150% settings
+WORKSHOP_CHECK 43 PASS graphic controls have accessible names 800x600 150% settings
+WORKSHOP_CHECK 44 FAIL modal remains inside viewport 800x600 150% pause
+ERROR: WORKSHOP modal remains inside viewport 800x600 150% pause
+   at: push_error (core/variant/variant_utility.cpp:1023)
+   GDScript backtrace (most recent call first):
+       [0] check (res://../tests/ui_workshop.gd:9)
+       [1] _check_layout (res://../tests/ui_workshop.gd:47)
+       [2] _verify (res://../tests/ui_workshop.gd:167)
+       [3] _click (res://../tests/progression_input.gd:112)
+       [4] _settle (res://../tests/progression_input.gd:43)
+WORKSHOP_CHECK 45 PASS no horizontal content overflow 800x600 150% pause
+WORKSHOP_CHECK 46 PASS graphic controls have accessible names 800x600 150% pause
+WORKSHOP_CHECK 47 PASS keyboard focus remains on an available control
+WORKSHOP_CHECK 48 PASS keyboard focus remains on an available control
+WORKSHOP_CHECK 49 PASS keyboard focus remains on an available control
+WORKSHOP_CHECK 50 PASS keyboard focus remains on an available control
+WORKSHOP_CHECK 51 PASS keyboard focus remains on an available control
+WORKSHOP_CHECK 52 PASS keyboard focus remains on an available control
+WORKSHOP_CHECK 53 PASS keyboard focus remains on an available control
+WORKSHOP_CHECK 54 PASS keyboard focus remains on an available control
+WORKSHOP_CHECK 55 PASS keyboard focus remains on an available control
+WORKSHOP_CHECK 56 PASS keyboard focus remains on an available control
+WORKSHOP_CHECK 57 PASS keyboard focus remains on an available control
+WORKSHOP_CHECK 58 PASS keyboard focus remains on an available control
+WORKSHOP_CHECK 59 PASS keyboard focus remains on an available control
+WORKSHOP_CHECK 60 PASS keyboard focus remains on an available control
+WORKSHOP_CHECK 61 PASS keyboard focus remains on an available control
+WORKSHOP_CHECK 62 PASS keyboard focus remains on an available control
+WORKSHOP_CHECK 63 PASS keyboard focus remains on an available control
+WORKSHOP_CHECK 64 PASS keyboard focus remains on an available control
+WORKSHOP_CHECK 65 PASS keyboard focus remains on an available control
+WORKSHOP_CHECK 66 PASS keyboard focus remains on an available control
+WORKSHOP_CHECK 67 PASS keyboard focus remains on an available control
+WORKSHOP_CHECK 68 PASS keyboard focus remains on an available control
+WORKSHOP_UI 68 checks, 8 failures, 35 actual clicks; prepared isolated fixture

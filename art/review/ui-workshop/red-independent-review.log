@@ -1,0 +1,35 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+WORKSHOP_CHECK 1 FAIL item speed keeps the actual additive m/s unit
+ERROR: WORKSHOP item speed keeps the actual additive m/s unit
+   at: push_error (core/variant/variant_utility.cpp:1023)
+   GDScript backtrace (most recent call first):
+       [0] check (res://../tests/ui_workshop.gd:9)
+       [1] _verify (res://../tests/ui_workshop_review.gd:17)
+       [2] _click (res://../tests/progression_input.gd:112)
+       [3] _settle (res://../tests/progression_input.gd:43)
+WORKSHOP_CHECK 2 FAIL equipped item details remain available with large text and collapsed columns
+ERROR: WORKSHOP equipped item details remain available with large text and collapsed columns
+   at: push_error (core/variant/variant_utility.cpp:1023)
+   GDScript backtrace (most recent call first):
+       [0] check (res://../tests/ui_workshop.gd:9)
+       [1] _verify (res://../tests/ui_workshop_review.gd:24)
+       [2] _click (res://../tests/progression_input.gd:112)
+       [3] _settle (res://../tests/progression_input.gd:43)
+WORKSHOP_CHECK 3 FAIL merchant zero-minimum nonzero-maximum stat ranges remain visible
+ERROR: WORKSHOP merchant zero-minimum nonzero-maximum stat ranges remain visible
+   at: push_error (core/variant/variant_utility.cpp:1023)
+   GDScript backtrace (most recent call first):
+       [0] check (res://../tests/ui_workshop.gd:9)
+       [1] _verify (res://../tests/ui_workshop_review.gd:32)
+       [2] _click (res://../tests/progression_input.gd:112)
+       [3] _settle (res://../tests/progression_input.gd:43)
+WORKSHOP_CHECK 4 FAIL sell catalog exposes the category filter that limits its items
+ERROR: WORKSHOP sell catalog exposes the category filter that limits its items
+   at: push_error (core/variant/variant_utility.cpp:1023)
+   GDScript backtrace (most recent call first):
+       [0] check (res://../tests/ui_workshop.gd:9)
+       [1] _verify (res://../tests/ui_workshop_review.gd:36)
+       [2] _click (res://../tests/progression_input.gd:112)
+       [3] _settle (res://../tests/progression_input.gd:43)
+WORKSHOP_UI 4 checks, 4 failures, 9 actual clicks; prepared isolated fixture

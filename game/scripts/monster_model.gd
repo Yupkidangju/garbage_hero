@@ -7,7 +7,44 @@ const FOREST_MODELS := {
 	"mouse":"res://assets/models/acorn_mouse.glb", "bee":"res://assets/models/pine_wasp.glb",
 	"boar":"res://assets/models/moss_boar.glb", "scarab":"res://assets/models/husk_shield.glb",
 	"drummer":"res://assets/models/drum_shroom.glb", "deer":"res://assets/models/trap_antler.glb",
-	"treant":"res://assets/models/wheelback.glb"}
+	"treant":"res://assets/models/wheelback.glb",
+	"camel":"res://assets/models/bosses/camel.glb", "coachman":"res://assets/models/bosses/coachman.glb",
+	"gatekeeper":"res://assets/models/bosses/gatekeeper.glb", "seamstress":"res://assets/models/bosses/seamstress.glb",
+	"furnace":"res://assets/models/bosses/furnace.glb",
+	"worm":"res://assets/models/bosses/worm.glb", "bellman":"res://assets/models/bosses/bellman.glb",
+	"catfish":"res://assets/models/bosses/catfish.glb", "ram":"res://assets/models/bosses/ram.glb",
+	"smith":"res://assets/models/bosses/smith.glb",
+	"badger_captain":"res://assets/models/bosses/badger_captain.glb", "sand_tortoise":"res://assets/models/bosses/sand_tortoise.glb",
+	"bone_conductor":"res://assets/models/bosses/bone_conductor.glb", "mire_hydra":"res://assets/models/bosses/mire_hydra.glb",
+	"frost_mammoth":"res://assets/models/bosses/frost_mammoth.glb", "basalt_drake":"res://assets/models/bosses/basalt_drake.glb",
+	"cone_urchin":"res://assets/models/normal/cone_urchin.glb", "branch_mantis":"res://assets/models/normal/branch_mantis.glb",
+	"nectar_sprite":"res://assets/models/normal/nectar_sprite.glb", "logsnail":"res://assets/models/normal/logsnail.glb",
+	"lantern_owl":"res://assets/models/normal/lantern_owl.glb",
+	"jerboa":"res://assets/models/normal/jerboa.glb", "scorpion":"res://assets/models/normal/scorpion.glb",
+	"lizard":"res://assets/models/normal/lizard.glb", "dungbeetle":"res://assets/models/normal/dungbeetle.glb",
+	"wraith":"res://assets/models/normal/wraith.glb", "cactus":"res://assets/models/normal/cactus.glb",
+	"dune_vulture":"res://assets/models/normal/dune_vulture.glb", "oasis_sage":"res://assets/models/normal/oasis_sage.glb",
+	"sandshield":"res://assets/models/normal/sandshield.glb", "hourglass":"res://assets/models/normal/hourglass.glb",
+	"candle":"res://assets/models/normal/candle.glb", "crow":"res://assets/models/normal/crow.glb",
+	"graveguard":"res://assets/models/normal/graveguard.glb", "lamplighter":"res://assets/models/normal/lamplighter.glb",
+	"armor":"res://assets/models/normal/armor.glb", "bonehound":"res://assets/models/normal/bonehound.glb",
+	"gravearcher":"res://assets/models/normal/gravearcher.glb", "coffin":"res://assets/models/normal/coffin.glb",
+	"bellwisp":"res://assets/models/normal/bellwisp.glb", "shroudweaver":"res://assets/models/normal/shroudweaver.glb",
+	"spearman":"res://assets/models/normal/spearman.glb", "toad":"res://assets/models/normal/toad.glb",
+	"leech":"res://assets/models/normal/leech.glb", "moth":"res://assets/models/normal/moth.glb",
+	"sluicecrab":"res://assets/models/normal/sluicecrab.glb", "mudling":"res://assets/models/normal/mudling.glb",
+	"reedarcher":"res://assets/models/normal/reedarcher.glb", "mossheron":"res://assets/models/normal/mossheron.glb",
+	"bogclam":"res://assets/models/normal/bogclam.glb", "dragonfly":"res://assets/models/normal/dragonfly.glb",
+	"fox":"res://assets/models/normal/fox.glb", "icebat":"res://assets/models/normal/icebat.glb",
+	"mitten":"res://assets/models/normal/mitten.glb", "bellgoat":"res://assets/models/normal/bellgoat.glb",
+	"frostlamp":"res://assets/models/normal/frostlamp.glb", "snowhare":"res://assets/models/normal/snowhare.glb",
+	"crystalurchin":"res://assets/models/normal/crystalurchin.glb", "snowmender":"res://assets/models/normal/snowmender.glb",
+	"pineshield":"res://assets/models/normal/pineshield.glb", "owlfrost":"res://assets/models/normal/owlfrost.glb",
+	"salamander":"res://assets/models/normal/salamander.glb", "bellowsbat":"res://assets/models/normal/bellowsbat.glb",
+	"turtle":"res://assets/models/normal/turtle.glb", "spark":"res://assets/models/normal/spark.glb",
+	"forgecrab":"res://assets/models/normal/forgecrab.glb", "slaggolem":"res://assets/models/normal/slaggolem.glb",
+	"slaglobster":"res://assets/models/normal/slaglobster.glb", "ashpriest":"res://assets/models/normal/ashpriest.glb",
+	"cinderscorpion":"res://assets/models/normal/cinderscorpion.glb", "obsidianspire":"res://assets/models/normal/obsidianspire.glb"}
 const PALETTES := [
 	["b77246","6d4537","e6b688","557750","eec76b"],
 	["c38759","774d50","f4d599","5c9d9d","8de8de"],
@@ -16,6 +53,7 @@ const PALETTES := [
 	["8cb3c4","465e7a","f3ead7","7a839e","a3f4f4"],
 	["8c5e5e","443e4b","dcc49d","ad6046","ffad60"]]
 static var geometry := {}
+static var _scene_cache := {}
 static var body_paint:ShaderMaterial
 static var elite_mesh:Mesh
 var animator: AnimationPlayer
@@ -42,13 +80,22 @@ func build(id:String, region:int, kind:String) -> void:
 	body = Node3D.new()
 	add_child(body)
 	if FOREST_MODELS.has(id) and ResourceLoader.exists(FOREST_MODELS[id]):
-		var asset: PackedScene = load(FOREST_MODELS[id])
+		var asset_path: String = FOREST_MODELS[id]
+		if not _scene_cache.has(asset_path):
+			_scene_cache[asset_path] = load(asset_path)
+		var asset: PackedScene = _scene_cache[asset_path]
 		var model := asset.instantiate() as Node3D
 		body.add_child(model)
 		Ink.apply(model)
 		var players := model.find_children("*","AnimationPlayer",true,false)
 		if not players.is_empty():
 			animator = players[0]
+			for key in animator.get_animation_list():
+				var base_name := str(key).get_slice("/", str(key).count("/")).to_lower()
+				if base_name in ["idle", "run"]:
+					var clip := animator.get_animation(key)
+					if clip != null:
+						clip.loop_mode = Animation.LOOP_LINEAR
 		play("Idle")
 		return
 	flying = id in ["bee","crow","moth","icebat","bellowsbat","wraith","candle","spark","frostlamp","nectar_sprite","lantern_owl","dune_vulture","bellwisp","dragonfly","owlfrost"]
@@ -107,8 +154,21 @@ func mark_elite() -> void:
 	var badge:=MeshInstance3D.new()
 	badge.name="EliteCrest"
 	badge.mesh=elite_mesh
-	add_child(badge)
+	var top_y := 1.15
+	var found_aabb := false
+	for node in body.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		if mi != null and mi.mesh != null:
+			var aabb := mi.mesh.get_aabb()
+			var hi := mi.transform.origin.y + aabb.end.y
+			if not found_aabb or hi > top_y:
+				top_y = hi
+				found_aabb = true
 	body.scale*=1.12
+	if found_aabb:
+		badge.position.y = clampf(top_y * 1.12 - 1.28, -0.75, 2.6)
+	badge.scale = Vector3.ONE * 1.12
+	add_child(badge)
 
 func legs(height:float,width:float,color:String) -> void:
 	for side:float in [-1.,1.]:

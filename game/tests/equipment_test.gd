@@ -105,7 +105,7 @@ func _shop_and_swap() -> void:
 	game._data.traveler = {"available":true,"sold":false,"region":2,"price":18}
 	ui = game.ui_state()
 	var goods: Array = ui.offers.traveler
-	check(goods.size() == 12 and goods[0].design == 3 and goods[0].price == 18, "legacy regional sword keeps price")
+	check(goods.size() == 12 and goods[0].design == 3 and goods[0].price > Equipment.sell_price(int(goods[0].grade)), "regional sword keeps monotonic price")
 	var custom: Dictionary = goods[1]
 	var money: int = game._data.coins
 	check(game.act("buy", {"vendor":"traveler","design":custom.design}) and game._data.coins == money-custom.price,

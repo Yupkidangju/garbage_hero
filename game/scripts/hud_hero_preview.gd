@@ -33,7 +33,7 @@ func _ready() -> void:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("#b7d9ce")
 	env.ambient_light_energy = 0.74
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	environment.environment = env
 	viewport.add_child(environment)
 	var light := DirectionalLight3D.new()
@@ -74,6 +74,23 @@ func _ready() -> void:
 	camera.look_at(Vector3(0,0.9,0) if skill.is_empty() else Vector3(0,0.8,-0.8))
 	camera.current = true
 	clock = 0.45
+
+func update_build(new_build: Dictionary, new_skill := "") -> void:
+	build = new_build
+	var skill_changed := new_skill != skill
+	skill = new_skill
+	name = "SkillPreview" if not skill.is_empty() else "CharacterPreview"
+	if is_instance_valid(hero):
+		hero.configure_build(build.get("equipped",{}),build.get("stats",{}),build.get("progression",{}),build.get("equipment",{}))
+		hero.set_feedback(false,bool(build.get("reduced_flash",false)))
+		if skill_changed:
+			if is_instance_valid(camera):
+				camera.size = 3.5 if skill.is_empty() else 5.2
+				var cam_pos := Vector3(2.5,2.05,5.5) if skill.is_empty() else Vector3(3.0,3.8,6.2)
+				var cam_target := Vector3(0,0.9,0) if skill.is_empty() else Vector3(0,0.8,-0.8)
+				camera.look_at_from_position(cam_pos, cam_target)
+			if not skill.is_empty():
+				replay()
 
 func replay() -> void:
 	if is_instance_valid(hero) and not skill.is_empty():

@@ -29,6 +29,20 @@ static func item_art(item: Dictionary) -> Texture2D:
 static func skill_art(id: String) -> Texture2D:
 	return texture("res://assets/ui/skills/%s.png"%id)
 
+static func glyph(id: String) -> Texture2D:
+	var aliases := {"weapon":"sword","attack":"sword","atk":"sword","defense":"shield","max_hp":"heart","crit":"critical","speed":"boots","vitality":"heart","tree":"skills","attributes":"strength","bag":"inventory","equipped":"armor","take":"withdraw","send":"store","display":"screen","traveler":"traveler"}
+	return texture("res://assets/ui/glyphs/%s.svg"%str(aliases.get(id,id)))
+
+static func control_glyph(id: String) -> String:
+	if id.begins_with("Nav"): return id.trim_prefix("Nav")
+	if id.begins_with("Open"): return id.trim_prefix("Open").to_lower()
+	if id.begins_with("Allocate"): return "plus"
+	if id.begins_with("Unequip"): return "withdraw"
+	if id.begins_with("Assign"): return "equip"
+	if id.begins_with("Tab"): return id.trim_prefix("Tab")
+	var icons := {"Close":"close","Resume":"play","Quit":"quit","Equip":"equip","Lock":"lock","Material":"merge","Merge":"merge","ToggleAuto":"merge","LearnSkill":"upgrade","ReplaySkill":"play","ClearSkill":"back","Buy":"buy","Sell":"sell","Transfer":"store","Depart":"coach","Claim":"elder","ResetKeys":"controls","FilterPrevious":"back","FilterNext":"back","screen_shake":"screen","reduced_flash":"experience"}
+	return str(icons.get(id,""))
+
 static func region_art(region: int) -> Texture2D:
 	return texture("res://assets/ui/regions/%s.png"%REGION_ART[clampi(region,0,5)])
 

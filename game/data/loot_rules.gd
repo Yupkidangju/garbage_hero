@@ -171,10 +171,24 @@ static func weapon(id: int, design: int, grade: int, rng: RandomNumberGenerator)
 	item.merge(_stat_values(design, power, crit), true)
 	return item
 
+const SLOT_STAT_PRIORITY := {
+	"weapon": ["atk", "crit", "defense", "max_hp", "speed"],
+	"armor": ["defense", "max_hp", "atk", "crit", "speed"],
+	"shield": ["defense", "max_hp", "atk", "crit", "speed"],
+	"helmet": ["defense", "max_hp", "atk", "crit", "speed"],
+	"boots": ["speed", "defense", "max_hp", "atk", "crit"],
+	"ring": ["atk", "crit", "max_hp", "defense", "speed"],
+	"necklace": ["max_hp", "crit", "atk", "defense", "speed"],
+}
+
 static func less_valuable(a: Dictionary, b: Dictionary) -> bool:
-	for stat in STATS:
-		if a.get(stat, 0) != b.get(stat, 0):
-			return a.get(stat, 0) < b.get(stat, 0)
+	var item_slot := slot(int(a.get("design", -1)))
+	var order: Array = SLOT_STAT_PRIORITY.get(item_slot, STATS)
+	for stat: String in order:
+		var av := float(a.get(stat, 0))
+		var bv := float(b.get(stat, 0))
+		if not is_equal_approx(av, bv):
+			return av < bv
 	return a.order < b.order
 
 static func _format_number(stat: String, value: float, signed_value: bool = false) -> String:

@@ -2,6 +2,7 @@ extends CanvasLayer
 
 signal command(action: String, args: Dictionary)
 signal panel_changed(opened: bool)
+signal panel_switched(kind: String)
 signal celebrated(kind: String)
 
 const S = preload("res://scripts/hud_style.gd")
@@ -15,6 +16,9 @@ const Loot = preload("res://data/loot_rules.gd")
 const InventoryMenu = preload("res://scripts/hud_inventory.gd")
 const Preview = preload("res://scripts/hud_hero_preview.gd")
 const Workshop = preload("res://scripts/hud_workshop.gd")
+const Shell = preload("res://scripts/hud_shell.gd")
+const Catalog = preload("res://scripts/hud_catalog.gd")
+const Monsters = preload("res://data/monsters.gd")
 const ITEM_FILTERS = ["all","sword","bow","mace","staff","spear","armor","shield","boots","helmet","ring","necklace"]
 
 var info: Dictionary = {}
@@ -47,10 +51,22 @@ var focus_after := ""
 var last_size := Vector2.ZERO
 var render_scheduled := false
 var inventory_filter := "all"
+var selected_slot := "weapon"
+var error_modal_active := false
+var _preview_cache: Dictionary = {}
+var _search_refresh: Callable = Callable()
+var _search_refresh_scheduled := false
 var last_level := -1
 var merge_signature := 0
 var celebration: PanelContainer
 var celebration_clock := 0.0
+var service_context := ""
+var query := ""
+var detail_expanded := false
+var view_states: Dictionary = {}
+var history: Array[String] = []
+var pending_scroll := Vector2i.ZERO
+var focus_hint: Label
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -80,6 +96,73 @@ func _ready() -> void:
 	command.emit.call_deferred("settings", prefs.prefs.duplicate())
 	_layout.call_deferred()
 
+func _exit_tree() -> void:
+	_free_previews()
+
+func _wallet_stamp() -> int:
+	return hash([info.get("coins"),info.get("bag"),info.get("chest"),info.get("equipment"),info.get("progression"),info.get("auto"),info.get("quests"),info.get("offers"),info.get("traveler"),info.get("cleared"),info.get("unlocked"),info.get("last_merge")])
+
+func _stash_previews() -> void:
+	if not is_instance_valid(modal): return
+	for pair in [["hero","CharacterPreview"],["skill","SkillPreview"]]:
+		var node := modal.find_child(pair[1],true,false)
+		if is_instance_valid(node) and node.get_parent() != null:
+			node.get_parent().remove_child(node)
+			if _preview_cache.has(pair[0]) and is_instance_valid(_preview_cache[pair[0]]) and _preview_cache[pair[0]] != node:
+				_preview_cache[pair[0]].queue_free()
+			_preview_cache[pair[0]] = node
+
+func _free_previews() -> void:
+	for key in _preview_cache:
+		var node = _preview_cache[key]
+		if is_instance_valid(node):
+			node.queue_free()
+	_preview_cache.clear()
+
+func take_preview(key: String, build_data: Dictionary, skill_id := ""):
+	if _preview_cache.has(key) and is_instance_valid(_preview_cache[key]):
+		var cached = _preview_cache[key]
+		_preview_cache.erase(key)
+		cached.update_build(build_data, skill_id)
+		return cached
+	var preview = Preview.new()
+	preview.skill = skill_id
+	preview.build = build_data
+	return preview
+
+func _clear_children(parent: Control) -> void:
+	if not is_instance_valid(parent): return
+	for child in parent.get_children():
+		parent.remove_child(child)
+		child.queue_free()
+
+func _register_search_refresh(cb: Callable) -> void:
+	_search_refresh = cb
+
+func _schedule_search_refresh() -> void:
+	if not _search_refresh.is_valid():
+		focus_after = "CatalogSearch"
+		_schedule()
+		return
+	if not _search_refresh_scheduled:
+		_search_refresh_scheduled = true
+		_run_search_refresh.call_deferred()
+
+func _run_search_refresh() -> void:
+	_search_refresh_scheduled = false
+	if not panel_open() or not is_instance_valid(modal): return
+	if _search_refresh.is_valid():
+		_search_refresh.call()
+		_link_focus()
+
+func _has_open_popup() -> bool:
+	if not is_instance_valid(modal): return false
+	for node in modal.find_children("*","OptionButton",true,false):
+		var popup := (node as OptionButton).get_popup()
+		if is_instance_valid(popup) and popup.visible:
+			return true
+	return false
+
 func panel_open() -> bool:
 	return not active.is_empty()
 
@@ -100,26 +183,42 @@ func refresh(data: Dictionary) -> void:
 		if previous_region != int(info.get("region",-1)):
 			close_panel()
 			return
-		var stamp := hash([info.get("coins"),info.get("bag"),info.get("chest"),info.get("equipment"),info.get("progression"),info.get("auto"),info.get("quests"),info.get("offers"),info.get("traveler"),info.get("cleared"),info.get("unlocked"),info.get("last_merge")])
-		if stamp != wallet_state:
+		var stamp := _wallet_stamp()
+		if is_instance_valid(modal) and stamp != wallet_state:
 			wallet_state = stamp
 			_schedule()
 
-func open_panel(kind: String) -> void:
-	if kind not in ["inventory","skills","map","pause","settings","coach","elder","shop","traveler","chest","return"]: return
+func open_panel(kind: String, remember_parent := true) -> void:
+	if kind not in ["inventory","skills","map","pause","settings","coach","elder","shop","traveler","chest"]: return
+	if not panel_open() and int(info.get("hp", 1)) <= 0: return
 	var was_open := panel_open()
-	return_to = active if kind == "settings" or (kind in ["inventory","map","skills"] and active == "pause") or (kind == "skills" and active == "inventory") else ""
+	_remember_view()
+	if not was_open:
+		history.clear()
+		service_context = str(info.get("service",""))
+		if service_context not in ["coach","elder","shop","traveler","chest"]: service_context = ""
+	elif remember_parent and kind!=active and (kind=="settings" or active=="pause" or (kind=="skills" and active=="inventory")):
+		history.append(active)
+		if history.size()>8: history.pop_front()
+	if kind in ["coach","elder","shop","traveler","chest"]: service_context = kind
+	return_to = history.back() if not history.is_empty() else ""
 	active = kind
-	section = "take" if kind=="chest" and info.get("bag",[]).is_empty() and not info.get("chest",[]).is_empty() else ""
-	selected = -1
-	inventory_filter = "all"
-	materials.clear()
+	var state: Dictionary = view_states.get(kind,{})
+	section = str(state.get("section","take" if kind=="chest" and info.get("bag",[]).is_empty() and not info.get("chest",[]).is_empty() else ""))
+	selected = int(state.get("selected",-1))
+	selected_skill = str(state.get("selected_skill",selected_skill))
+	inventory_filter = str(state.get("inventory_filter","all"))
+	selected_slot = str(state.get("selected_slot","weapon"))
+	query = str(state.get("query",""))
+	detail_expanded = bool(state.get("detail_expanded",false))
+	materials = state.get("materials",[]).duplicate()
 	binding_target = ""
-	focus_after = ""
-	difficulty = int(info.get("difficulty",0))
-	route = maxi(0,int(info.get("region",0)))
-	quest = 0
-	if kind=="elder":
+	focus_after = str(state.get("focus",""))
+	pending_scroll = Vector2i(int(state.get("scroll",0)),int(state.get("list_scroll",0)))
+	difficulty = clampi(int(state.get("difficulty",info.get("difficulty",0))),0,3)
+	route = clampi(int(state.get("route",info.get("region",0))),0,5)
+	quest = int(state.get("quest",0))
+	if kind=="elder" and state.is_empty():
 		var quests: Array = info.get("quests",[])
 		for entry in quests:
 			if not entry.get("claimed",false):
@@ -131,15 +230,37 @@ func open_panel(kind: String) -> void:
 	quick.hide()
 	shade.show()
 	if not was_open: panel_changed.emit(true)
-	else: _drop_modal()
+	else:
+		_drop_modal()
+		panel_switched.emit(active)
+	wallet_state = _wallet_stamp()
 	_render()
+
+func _remember_view() -> void:
+	if not panel_open(): return
+	var focused := get_viewport().gui_get_focus_owner()
+	var list := modal.find_child("GearList",true,false) as ScrollContainer if is_instance_valid(modal) else null
+	view_states[active] = {"section":section,"selected":selected,"selected_skill":selected_skill,"inventory_filter":inventory_filter,"selected_slot":selected_slot,"query":query,"materials":materials.duplicate(),"route":route,"difficulty":difficulty,"quest":quest,"scroll":menu_scroll.scroll_vertical if is_instance_valid(menu_scroll) else 0,"list_scroll":list.scroll_vertical if list else 0,"focus":str(focused.name) if is_instance_valid(focused) and is_instance_valid(modal) and modal.is_ancestor_of(focused) else ""}
+	view_states[active].detail_expanded = detail_expanded
+
+func navigate(kind: String) -> void:
+	if kind==active: return
+	if kind in ["coach","elder","shop","traveler","chest"] and kind!=service_context: return
+	if active=="settings" and not history.is_empty() and history.back()!="pause": history.pop_back()
+	var ancestor := history.find(kind)
+	if ancestor>=0: history.resize(ancestor)
+	open_panel(kind,kind=="settings")
 
 func close_panel() -> void:
 	if not panel_open(): return
+	_remember_view()
 	active = ""
 	binding_target = ""
 	return_to = ""
+	history.clear()
+	service_context = ""
 	_drop_modal()
+	_free_previews()
 	quick.show()
 	art.show()
 	art.queue_redraw()
@@ -177,7 +298,7 @@ func _process(dt: float) -> void:
 		if is_instance_valid(feedback): feedback.hide()
 
 func _input(event: InputEvent) -> void:
-	if not panel_open(): return
+	if error_modal_active or not panel_open(): return
 	if binding_target != "":
 		if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
 			binding_target = ""
@@ -195,9 +316,17 @@ func _input(event: InputEvent) -> void:
 				toast(S.t(result))
 		get_viewport().set_input_as_handled()
 		return
+	if get_viewport().gui_get_focus_owner() is LineEdit and not event.is_action_pressed("ui_cancel"): return
+	for kind in ["inventory","skills","map"]:
+		if active!=kind and InputMap.has_action(kind) and event.is_action_pressed(kind):
+			navigate(kind)
+			get_viewport().set_input_as_handled()
+			return
 	var shortcut_closed := active in ["map","inventory","skills"] and InputMap.has_action(active) and event.is_action_pressed(active)
 	var close_key := event.is_action_pressed("ui_cancel") or shortcut_closed
 	if close_key:
+		if event.is_action_pressed("ui_cancel") and _has_open_popup():
+			return
 		get_viewport().set_input_as_handled()
 		_back()
 
@@ -205,8 +334,9 @@ func _back() -> void:
 	if binding_target != "":
 		binding_target = ""
 		_render()
-	elif not return_to.is_empty():
-		open_panel(return_to)
+	elif not history.is_empty():
+		var target: String = history.pop_back()
+		open_panel(target,false)
 	else:
 		close_panel()
 
@@ -224,6 +354,11 @@ func _save_settings() -> void:
 
 func _layout() -> void:
 	if not is_instance_valid(screen): return
+	var win := get_window()
+	if is_instance_valid(win) and win.size.x >= 640 and win.size.y >= 480:
+		var target_scale := win.size if (win.size.x < 1280 or win.size.y < 720) else Vector2i(1280, 720)
+		if win.content_scale_size != target_scale:
+			win.content_scale_size = target_scale
 	var frame := screen.size
 	if frame.x < 1: frame = get_viewport().get_visible_rect().size
 	if is_instance_valid(quick):
@@ -236,17 +371,14 @@ func _layout() -> void:
 			quick.offset_bottom = -18
 			quick.offset_top = quick.offset_bottom-qs.y
 		else:
-			var hud_factor := clampf(frame.y/780.0,0.86,1.35)
+			var hud_factor := clampf(frame.y/720.0,0.86,1.35)
 			var margin := clampf(frame.x*0.023,16* hud_factor,38* hud_factor)
 			quick.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 			quick.position = Vector2(margin, margin+(art.hero_height()+8)*hud_factor)
 			quick.size = qs
 	if not is_instance_valid(modal): return
-	var available := Vector2(maxf(180,frame.x-30),maxf(150,frame.y-28))
-	var target := Vector2(minf(1140 if active in ["inventory","skills","coach","elder","shop","traveler","map"] else 846,available.x),minf(685,available.y))
-	if active in ["coach","elder","settings","shop","traveler","chest"]: target.y = minf(570*float(prefs.prefs.text_scale),available.y)
-	if active=="map": target.y = minf(630*float(prefs.prefs.text_scale),available.y)
-	if active in ["pause","return"]: target = Vector2(minf(470,available.x),minf(390*float(prefs.prefs.text_scale),available.y))
+	var available := Vector2(maxf(180,frame.x-32),maxf(150,frame.y-32))
+	var target := Vector2(minf(900 if active=="pause" else 1220,available.x),minf(820,available.y))
 	modal.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	modal.offset_left = -target.x/2
 	modal.offset_right = target.x/2
@@ -255,6 +387,13 @@ func _layout() -> void:
 	if last_size != frame:
 		last_size = frame
 		if panel_open(): _schedule()
+
+func content_width() -> float:
+	var frame: Vector2 = screen.size
+	return minf(900 if active=="pause" else 1220,frame.x-32)-24-(86 if frame.x>=1050 and frame.y>=620 else 0)
+
+func sidebar_mode() -> bool:
+	return screen.size.x>=1050 and screen.size.y>=620
 
 func _schedule() -> void:
 	if not render_scheduled:
@@ -266,7 +405,10 @@ func _deferred_render() -> void:
 	if panel_open(): _render()
 
 func _drop_modal() -> void:
+	_stash_previews()
+	_search_refresh = Callable()
 	feedback = null
+	focus_hint = null
 	if is_instance_valid(modal):
 		shade.remove_child(modal)
 		modal.queue_free()
@@ -274,14 +416,18 @@ func _drop_modal() -> void:
 	menu_scroll = null
 
 func _render() -> void:
+	var opening := not is_instance_valid(modal)
 	var focus_name := focus_after
 	focus_after = ""
-	var scroll_pos := 0
-	var item_scroll := 0
+	var scroll_pos := pending_scroll.x
+	var item_scroll := pending_scroll.y
+	pending_scroll = Vector2i.ZERO
+	var caret := -1
 	if is_instance_valid(modal):
 		var old_focus := get_viewport().gui_get_focus_owner()
 		if focus_name.is_empty() and is_instance_valid(old_focus) and modal.is_ancestor_of(old_focus):
 			focus_name = str(old_focus.name)
+		if old_focus is LineEdit: caret = old_focus.caret_column
 		if is_instance_valid(menu_scroll): scroll_pos = menu_scroll.scroll_vertical
 		var old_list := modal.find_child("GearList",true,false) as ScrollContainer
 		if old_list: item_scroll = old_list.scroll_vertical
@@ -291,37 +437,22 @@ func _render() -> void:
 	modal.add_theme_stylebox_override("panel",S.box(S.INK,S.BRASS,2,6))
 	shade.add_child(modal)
 	var trim := Workshop.new()
+	trim.name = "WorkshopTrim"
+	trim.text_scale = float(prefs.prefs.text_scale)
 	modal.add_child(trim)
-	var stack := _col(modal,10)
-	stack.z_index = 1
-	var top := _row(stack,12)
-	var crest := Control.new()
-	crest.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	crest.custom_minimum_size = Vector2(38,42)
-	top.add_child(crest)
-	var crest_id := active
-	crest.draw.connect(func(): S.icon(crest,crest_id,Vector2(3,7),31,S.GOLD))
-	var heading := _label(top,S.t(active),28,S.PAPER,true)
-	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var x := _button(top,S.t("back") if return_to!="" else S.t("close"),_back,"Close")
-	x.tooltip_text = "Esc"
-	_line(stack)
-	menu_scroll = ScrollContainer.new()
-	menu_scroll.name = "PanelScroll"
-	menu_scroll.follow_focus = true
-	menu_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	menu_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	stack.add_child(menu_scroll)
-	body = _col(menu_scroll,11)
-	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var frame: Dictionary = Shell.build(self)
+	trim.header_node = frame.top
+	trim.footer_node = frame.foot
+	frame.top.resized.connect(trim.queue_redraw)
+	frame.foot.resized.connect(trim.queue_redraw)
+	frame.foot.item_rect_changed.connect(trim.queue_redraw)
+	menu_scroll = frame.scroll
+	body = frame.body
+	foot = frame.foot
+	focus_hint = frame.hint
+	var x: Button = frame.close
 	match active:
-		"pause":
-			_button(body,S.t("resume"),close_panel,"Resume",true)
-			_button(body,S.t("open_bag"),open_panel.bind("inventory"),"OpenInventory")
-			_button(body,S.t("skills"),open_panel.bind("skills"),"OpenSkills")
-			_button(body,"%s   ·   %s"%[S.t("map"),S.binding("map")],open_panel.bind("map"),"OpenMap")
-			_button(body,S.t("open_settings"),open_panel.bind("settings"),"OpenSettings")
-			_button(body,S.t("exit"),_act.bind("quit",{}),"Quit")
+		"pause": _pause_menu()
 		"map":
 			var chart := AreaMap.new()
 			chart.map_data = info.get("area_map",{})
@@ -336,10 +467,6 @@ func _render() -> void:
 		"elder": _elder()
 		"shop", "traveler": _shop()
 		"chest": _chest()
-		"return":
-			_label(body,S.t("return_body"),18,S.PAPER,false,true)
-			_button(body,S.t("town_return"),_act.bind("return",{}),"Return",true)
-	foot = _col(stack,2)
 	feedback = _label(foot,art.message,16,S.GOLD,false,true)
 	feedback.visible = not art.message.is_empty()
 	_layout()
@@ -347,14 +474,39 @@ func _render() -> void:
 	var gear_list := modal.find_child("GearList",true,false) as ScrollContainer
 	if gear_list: gear_list.set_deferred("scroll_vertical",item_scroll)
 	var first: Control = modal.find_child(focus_name,true,false) if not focus_name.is_empty() else null
-	if first == null or not first is Button or first.disabled:
+	if first == null or first.focus_mode==Control.FOCUS_NONE or (first is BaseButton and first.disabled):
 		if active=="pause": first = modal.find_child("Resume",true,false)
 		elif active=="coach": first = modal.find_child("Route%d"%route,true,false)
 		else: first = x
-	if is_instance_valid(first): _focus_if_current.call_deferred(first)
+	_link_focus()
+	if is_instance_valid(first): _focus_if_current.call_deferred(first,caret)
+	if opening and not bool(prefs.prefs.reduced_flash):
+		modal.modulate.a = 0.72
+		create_tween().tween_property(modal,"modulate:a",1.0,0.12)
 
-func _focus_if_current(node: Control) -> void:
-	if is_instance_valid(node) and node.is_inside_tree() and node.is_visible_in_tree(): node.grab_focus()
+func _focus_if_current(node: Control, caret := -1) -> void:
+	if is_instance_valid(node) and node.is_inside_tree() and node.is_visible_in_tree():
+		node.grab_focus()
+		if node is LineEdit and caret>=0: node.caret_column = caret
+
+func _show_hint(node: Control) -> void:
+	if not is_instance_valid(focus_hint) or not is_instance_valid(node): return
+	var full := node.tooltip_text if not node.tooltip_text.is_empty() else (node.accessibility_name if not node.accessibility_name.is_empty() else S.t("menu_help"))
+	focus_hint.text = full.replace("\n"," · ")
+	focus_hint.tooltip_text = full
+
+func _link_focus() -> void:
+	var controls: Array[Control] = []
+	for node in modal.find_children("*","Control",true,false):
+		if node.get_viewport()!=get_viewport(): continue
+		if node is BaseButton:
+			if node.accessibility_name.is_empty(): node.accessibility_name = node.tooltip_text if not node.tooltip_text.is_empty() else node.text
+			node.accessibility_description = node.tooltip_text
+		if node.focus_mode==Control.FOCUS_ALL and node.is_visible_in_tree() and not (node is BaseButton and node.disabled): controls.append(node)
+	for index in controls.size():
+		var node := controls[index]
+		node.focus_next = node.get_path_to(controls[(index+1)%controls.size()])
+		node.focus_previous = node.get_path_to(controls[posmod(index-1,controls.size())])
 
 func _row(parent: Control, gap: int = 8) -> HBoxContainer:
 	var node := HBoxContainer.new()
@@ -386,12 +538,33 @@ func _image(parent: Control, path: String, minimum: Vector2) -> TextureRect:
 	return picture
 
 func _portrait(parent: Control, id: String, title: String, caption: String) -> void:
-	var row := _row(parent,16)
-	_image(row,"res://assets/ui/portraits/%s.png"%id,Vector2(90,96)).name = "Portrait"+id
+	var banner := PanelContainer.new()
+	banner.add_theme_stylebox_override("panel",S.box(S.DEEP,S.BRASS.darkened(0.3),1,6))
+	parent.add_child(banner)
+	var row := _row(banner,16)
+	_image(row,"res://assets/ui/portraits/%s.png"%id,Vector2(104,104)).name = "Portrait"+id
 	var copy := _col(row,2)
 	copy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_label(copy,title,23,S.GOLD,true,true)
-	_label(copy,caption,16,S.MUTED,false,true)
+	_label(copy,title,21,S.GOLD,true,true)
+	_label(copy,caption,14,S.MUTED,false,true)
+
+func _pause_menu() -> void:
+	_portrait(body,"hero",S.t("hero"),S.t("pause_caption"))
+	Shell.stats(self,body,info.get("stats",{}))
+	var grid := GridContainer.new()
+	grid.columns = 2 if content_width()>=650 else 1
+	grid.add_theme_constant_override("h_separation",10)
+	grid.add_theme_constant_override("v_separation",10)
+	body.add_child(grid)
+	for entry in [["Resume","resume","play"],["OpenInventory","open_bag","inventory"],["OpenSkills","skills","skills"],["OpenMap","map","map"],["OpenSettings","open_settings","settings"],["Quit","exit","quit"]]:
+		var callback: Callable = close_panel if entry[0]=="Resume" else (_act.bind("quit",{}) if entry[0]=="Quit" else open_panel.bind(str(entry[2])))
+		var button := _button(grid,S.t(entry[1]),callback,entry[0],entry[0]=="Resume")
+		button.icon = S.glyph(entry[2])
+		button.add_theme_constant_override("icon_max_width",46)
+		button.custom_minimum_size.y = 86
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
 func _preview_build() -> Dictionary:
 	var result := info.duplicate(true)
@@ -411,24 +584,30 @@ func _celebrate(kind: String, item: Dictionary) -> void:
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var picture := _image(row,"res://assets/ui/portraits/hero.png" if kind=="level_up" else "",Vector2(70,70))
 	if kind=="fusion": picture.texture = S.item_art(item)
+	var ts := float(prefs.prefs.text_scale)
 	var copy := _col(row,2)
 	copy.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_label(copy,(S.t("level")%int(item.get("level",1))+" · "+S.t("level_success")) if kind=="level_up" else S.t("fusion_success"),22,S.GOLD if kind=="level_up" else S.MINT,true)
+	copy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_label(copy,(S.t("level")%int(item.get("level",1))+" · "+S.t("level_success")) if kind=="level_up" else S.t("fusion_success"),22,S.GOLD if kind=="level_up" else S.MINT,true,true)
 	var levels := int(item.get("levels",1))
-	_label(copy,S.t("level_success_detail")%[3*levels,levels] if kind=="level_up" else _weapon_name(item),16,S.PAPER)
+	_label(copy,S.t("level_success_detail")%[3*levels,levels] if kind=="level_up" else _weapon_name(item),16,S.PAPER,false,true)
+	var half_w := minf(maxf(205.0, 200.0 * ts), maxf(160.0, screen.size.x * 0.44))
+	var top_y := 18.0 + (roundf(62.0 * ts) if not info.get("boss",{}).is_empty() else 0.0)
+	var banner_h := maxf(88.0, 74.0 * ts + 22.0)
 	celebration.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	celebration.offset_left = -195
-	celebration.offset_right = 195
-	celebration.offset_top = 18
-	celebration.offset_bottom = 104
+	celebration.offset_left = -half_w
+	celebration.offset_right = half_w
+	celebration.offset_top = top_y
+	celebration.offset_bottom = top_y + banner_h
 	celebration_clock = 2.6 if not bool(prefs.prefs.reduced_flash) else 1.8
 	celebrated.emit(kind)
 
 func _item_filter(parent: Control, items: Array) -> void:
 	var row := _row(parent,8)
-	_label(row,S.t("filter"),15,S.GOLD,true)
 	var previous := _button(row,"‹",_cycle_filter.bind(-1),"FilterPrevious")
 	previous.tooltip_text = S.t("filter_previous")
+	previous.accessibility_name = previous.tooltip_text
+	previous.text = ""
 	previous.custom_minimum_size.x = 40
 	var filter := OptionButton.new()
 	filter.name = "ItemFilter"
@@ -437,6 +616,8 @@ func _item_filter(parent: Control, items: Array) -> void:
 	filter.add_theme_stylebox_override("normal",S.box(S.PANEL,S.LINE))
 	filter.add_theme_stylebox_override("focus",S.box(S.PANEL,S.MINT,2))
 	filter.custom_minimum_size.y = 42
+	filter.expand_icon = true
+	filter.add_theme_constant_override("icon_max_width",24)
 	var popup := filter.get_popup()
 	popup.add_theme_font_override("font",body_font)
 	popup.add_theme_font_size_override("font_size",roundi(16*float(prefs.prefs.text_scale)))
@@ -447,7 +628,7 @@ func _item_filter(parent: Control, items: Array) -> void:
 	for id in ids:
 		var count := items.size() if id=="all" else items.filter(func(item): return _item_category(item)==id).size()
 		var caption := S.t("filter_all") if id=="all" else Loot.caption(("TYPE_" if id in ["sword","bow","mace","staff","spear"] else "SLOT_")+str(id).to_upper())
-		filter.add_item("%s  ·  %d"%[caption,count])
+		filter.add_icon_item(S.glyph(str(id)),"%s  ·  %d"%[caption,count])
 		filter.set_item_metadata(filter.item_count-1,id)
 	filter.select(maxi(0,ids.find(inventory_filter)))
 	filter.item_selected.connect(func(index):
@@ -458,7 +639,37 @@ func _item_filter(parent: Control, items: Array) -> void:
 	row.add_child(filter)
 	var next := _button(row,"›",_cycle_filter.bind(1),"FilterNext")
 	next.tooltip_text = S.t("filter_next")
+	next.accessibility_name = next.tooltip_text
+	next.text = ""
 	next.custom_minimum_size.x = 40
+	next.icon = S.glyph("forward")
+	filter.accessibility_name = S.t("filter")
+	filter.tooltip_text = S.t("filter")
+	filter.focus_entered.connect(_show_hint.bind(filter))
+	_search(parent)
+
+func _search(parent: Control) -> void:
+	var edit := LineEdit.new()
+	edit.name = "CatalogSearch"
+	edit.text = query
+	edit.placeholder_text = S.t("search_items")
+	edit.clear_button_enabled = true
+	edit.right_icon = S.glyph("search_field")
+	edit.custom_minimum_size.y = 40
+	edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	edit.accessibility_name = S.t("search_items")
+	edit.tooltip_text = S.t("search_hint")
+	edit.add_theme_font_size_override("font_size",roundi(15*float(prefs.prefs.text_scale)))
+	edit.add_theme_stylebox_override("normal",S.box(S.DEEP,S.LINE))
+	edit.add_theme_stylebox_override("focus",S.box(S.DEEP,S.MINT,2))
+	edit.add_theme_color_override("font_color",S.PAPER)
+	edit.add_theme_color_override("font_placeholder_color",S.MUTED)
+	edit.focus_entered.connect(_show_hint.bind(edit))
+	edit.text_changed.connect(func(value: String):
+		query = value
+		_schedule_search_refresh()
+	)
+	parent.add_child(edit)
 
 func _cycle_filter(step: int) -> void:
 	var index := maxi(0,ITEM_FILTERS.find(inventory_filter))
@@ -470,7 +681,10 @@ func _item_category(item: Dictionary) -> String:
 	return str(item.get("weapon_type",Loot.kind(int(item.get("design",0))))) if item.get("slot","weapon")=="weapon" else str(item.get("slot","armor"))
 
 func _filtered_items(items: Array) -> Array:
-	return items if inventory_filter=="all" else items.filter(func(item): return _item_category(item)==inventory_filter)
+	var filtered := items if inventory_filter=="all" else items.filter(func(item): return _item_category(item)==inventory_filter)
+	var term := query.strip_edges().to_lower()
+	if term.is_empty(): return filtered
+	return filtered.filter(func(item): return (str(item.get("name",""))+" "+str(item.get("type_name",""))+" "+str(item.get("slot_name",""))+" "+str(item.get("role",""))).to_lower().contains(term))
 
 func _meter(parent: Control, current: float, maximum: float, tone: Color) -> void:
 	var bar := ProgressBar.new()
@@ -500,6 +714,7 @@ func _scroll_list(parent: Control, height: int) -> VBoxContainer:
 func _label(parent: Control, value: String, points: int = 17, tint: Color = S.PAPER, strong := false, wrap := false) -> Label:
 	var node := Label.new()
 	node.text = value
+	node.accessibility_name = value
 	node.add_theme_color_override("font_color",tint)
 	node.add_theme_font_size_override("font_size",roundi(points*float(prefs.prefs.text_scale)))
 	node.add_theme_font_override("font",title_font if strong else body_font)
@@ -525,7 +740,15 @@ func _button(parent: Control, value: String, callback: Callable, node_name: Stri
 	node.add_theme_color_override("font_color",S.GOLD if highlight else S.PAPER)
 	node.add_theme_color_override("font_disabled_color",S.MUTED.darkened(0.16))
 	node.add_theme_color_override("font_hover_color",S.PAPER)
-	node.custom_minimum_size.y = maxf(40,31*float(prefs.prefs.text_scale))
+	node.custom_minimum_size.y = maxf(44,31*float(prefs.prefs.text_scale))
+	node.expand_icon = true
+	node.add_theme_constant_override("icon_max_width",24)
+	var glyph := S.control_glyph(node_name)
+	if not glyph.is_empty():
+		node.icon = S.glyph(glyph)
+		node.add_theme_constant_override("h_separation",8)
+	node.focus_entered.connect(_show_hint.bind(node))
+	node.mouse_entered.connect(_show_hint.bind(node))
 	node.pressed.connect(callback)
 	parent.add_child(node)
 	return node
@@ -534,9 +757,12 @@ func _rebuild_quick() -> void:
 	for old in quick.get_children():
 		quick.remove_child(old)
 		old.queue_free()
-	for id in ["inventory","skills","pause"]:
+	for id in ["inventory","skills","map","pause"]:
 		var shortcut := "Esc" if id=="pause" else S.binding(id)
-		var b := _button(quick,"%s   %s"%[shortcut,S.t(id)],open_panel.bind(id),"Quick"+id)
+		var b := _button(quick,shortcut,open_panel.bind(id),"Quick"+id)
+		b.icon = S.glyph(id)
+		b.tooltip_text = S.t(id)+" · "+shortcut
+		b.accessibility_name = b.tooltip_text
 		b.focus_mode = Control.FOCUS_NONE
 
 func _act(action: String, args: Dictionary) -> void:
@@ -555,13 +781,14 @@ func _tabs(labels: Array, ids: Array, current: String) -> void:
 		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 func _balance() -> void:
+	if is_instance_valid(modal) and modal.find_child("MenuWallet",true,false): return
 	var wallet := _row(body)
 	var space := _label(wallet,S.t("capacity") % [info.get("bag",[]).size(),info.get("chest",[]).size()],16,S.MUTED)
 	space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_label(wallet,S.t("gold_fmt") % int(info.get("coins",0)),19,S.GOLD,true)
 
 func _columns() -> Array:
-	if screen.size.x<675 or (float(prefs.prefs.text_scale)>=1.5 and screen.size.x<800):
+	if content_width()<650 or (float(prefs.prefs.text_scale)>=1.5 and content_width()<850):
 		return [body,body]
 	var sides := _row(body,20)
 	var first := _col(sides)
@@ -586,64 +813,45 @@ func _choose(id: int) -> void:
 	_render()
 
 func _item_rows(parent: Control, items: Array, prefix: String, empty: String) -> Dictionary:
-	if items.is_empty():
-		_label(parent,S.t(empty),16,S.MUTED,false,true)
-		selected = -1
-		return {}
-	var choice := _selected_in(items)
-	if choice.is_empty():
-		choice = items[0]
-		selected = int(choice.id)
-	var rows := parent
-	if items.size()>6:
-		rows = _scroll_list(parent,roundi(235*float(prefs.prefs.text_scale)))
-	var groups := {}
-	for item in items:
-		var pattern := int(item.get("design",0))
-		if not groups.has(pattern): groups[pattern] = []
-		groups[pattern].append(item)
-	for pattern in groups:
-		var group: Array = groups[pattern]
-		_label(rows,"%s    ×%d"%[group[0].name,group.size()],16,S.MUTED,true,true)
-		for item in group:
-			var id := int(item.id)
-			var caption := "%s   ·   %s"%[S.t("grade%d"%item.grade),_stats(item)]
-			if item.get("locked",false): caption += "   ·   "+S.t("locked")
-			if materials.has(id): caption += "   ·   "+S.t("merge_mark")
-			var button := _button(rows,caption,_choose.bind(id),prefix+str(id),id==selected)
-			button.icon = S.item_art(item)
-			button.expand_icon = true
-			button.add_theme_constant_override("icon_max_width",42)
-			button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-			button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			button.tooltip_text = _weapon_name(item)
-	return choice
+	_item_filter(parent,items)
+	return Catalog.render(self,parent,_filtered_items(items),prefix,"filter_empty" if not items.is_empty() else empty)
 
 func _details(parent: Control, item: Dictionary) -> void:
 	var grade := clampi(int(item.get("grade",0)),0,6)
 	var display := _row(parent,12)
-	var picture := _image(display,"",Vector2(126,140))
+	var picture := _image(display,"",Vector2(104,112))
 	picture.texture = S.item_art(item)
 	picture.name = "SelectedItemArtwork"
 	var copy := _col(display,4)
 	copy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_label(copy,_weapon_name(item),21,S.GRADE[grade],true,true)
 	_label(copy,_type_name(item),15,S.GOLD,false,true)
-	_label(copy,_stats(item),17,S.PAPER,false,true)
-	var role := str(item.get("role",""))
-	if not role.is_empty(): _label(copy,role,14,S.MUTED,false,true)
+	var offer := not item.has("id")
+	if offer:
+		var bounds: Array = Loot._ranges(int(item.design),grade)
+		Shell.stats(self,parent,bounds[0],false,bounds[1]).name = "SelectedStats"
+	else:
+		Shell.stats(self,parent,item,false).name = "SelectedStats"
 	var description := str(item.get("description",item.get("role","")))
-	if not description.is_empty(): _label(parent,description,15,S.MUTED,false,true)
 	var effect := str(item.get("effect_text",""))
 	if not effect.is_empty(): _label(parent,effect,15,S.MINT,false,true).name = "ItemUniqueEffect"
 	var profile := str(item.get("combat_profile_text",""))
-	if not profile.is_empty(): _label(parent,profile,14,S.MUTED,false,true).name = "ItemCombatProfile"
 	var source := str(item.get("source_text",""))
-	if not source.is_empty(): _label(parent,source,14,S.GOLD,false,true).name = "ItemSource"
 	var worn: Dictionary = info.get("equipment",{})
 	var comparison := Equipment.compare_text(item,worn)
 	var blocked: bool = item.get("slot","weapon")=="shield" and worn.get("weapon",{}).get("two_handed",false)
-	_label(parent,comparison if blocked else S.t("worn_delta")%comparison,15,S.GOLD if blocked else S.MUTED,false,true)
+	_label(parent,S.t("merchant_roll") if offer else (comparison if blocked else S.t("worn_delta")%comparison),14,S.GOLD if blocked else S.MUTED,false,true)
+	var inspect := _button(parent,S.t("item_less" if detail_expanded else "item_more"),_toggle_details,"ItemInformation")
+	inspect.icon = S.glyph("search")
+	inspect.tooltip_text = "\n".join(PackedStringArray([description,profile,source]))
+	if detail_expanded:
+		if not description.is_empty(): _label(parent,description,15,S.MUTED,false,true)
+		if not profile.is_empty(): _label(parent,profile,14,S.MUTED,false,true).name = "ItemCombatProfile"
+		if not source.is_empty(): _label(parent,source,14,S.GOLD,false,true).name = "ItemSource"
+
+func _toggle_details() -> void:
+	detail_expanded = not detail_expanded
+	_render()
 
 func _type_name(item: Dictionary) -> String:
 	var category := str(item.get("type_name",item.get("slot_name","")))
@@ -707,28 +915,51 @@ func _coach() -> void:
 	var bar := _row(body,5)
 	for tier in range(4):
 		var b := _button(bar,S.t("diff%d"%tier),_diff_select.bind(tier),"Difficulty%d"%tier,difficulty==tier)
+		b.icon = S.glyph("shield" if tier<2 else "critical")
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_line(body)
 	var sides := _columns()
 	var list: Control = sides[0]
 	var detail: Control = sides[1]
 	_label(list,S.t("coach_routes"),16,S.GOLD,true)
+	var cards := GridContainer.new()
+	cards.name = "RouteCards"
+	cards.columns = 2
+	cards.add_theme_constant_override("h_separation",8)
+	cards.add_theme_constant_override("v_separation",8)
+	list.add_child(cards)
 	for i in range(6):
 		var status := "cleared" if _route_flag("cleared",i,difficulty) else ("open" if _route_flag("unlocked",i,difficulty) else "closed")
-		var caption := "%s     ·   %s"%[S.t("region%d"%i),S.t(status)]
-		var b := _button(list,caption,_route_select.bind(i),"Route%d"%i,i==route)
+		var b := _button(cards,"",_route_select.bind(i),"Route%d"%i,i==route)
 		b.icon = S.region_art(i)
 		b.expand_icon = true
-		b.add_theme_constant_override("icon_max_width",64)
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.add_theme_constant_override("icon_max_width",200)
+		b.custom_minimum_size = Vector2(160,126)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.tooltip_text = "%s · %s"%[S.t("region%d"%i),S.t(status)]
+		b.accessibility_name = b.tooltip_text
+		for state in ["normal","hover","pressed"]:
+			var style := b.get_theme_stylebox(state).duplicate() as StyleBoxFlat
+			style.content_margin_bottom = 28
+			b.add_theme_stylebox_override(state,style)
+		var name_label := _label(b,S.t("region%d"%i),13,S.GEO[i],true)
+		name_label.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+		name_label.offset_top = -29
+		name_label.offset_bottom = -5
+		name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var badge := _image(b,"res://assets/ui/glyphs/%s.svg"%("lock" if status=="closed" else ("check" if status=="cleared" else "coach")),Vector2(23,23))
+		badge.position = Vector2(5,5)
 	var stamp := TravelStamp.new()
 	stamp.region = route
 	detail.add_child(stamp)
 	var unlocked := _route_flag("unlocked",route,difficulty)
 	_label(detail,S.t("region%d"%route),24,S.GEO[route],true,true)
 	_label(detail,"%s   ·   %s"%[S.t("diff%d"%difficulty),S.t("route_level")%(1+3*route+18*difficulty)],17,S.MUTED)
-	_label(detail,"%s   ·   %s"%[S.t("mini_marks"),S.t("mini%d"%route)],17,S.PAPER,false,true)
+	var mini_a := str(Monsters.NAMES.get_message(Monsters.display_key(route,"mini",0)))
+	var mini_b := str(Monsters.NAMES.get_message(Monsters.display_key(route,"mini",1)))
+	var mini_names := "%s, %s" % [mini_a, mini_b] if not mini_b.is_empty() else S.t("mini%d"%route)
+	_label(detail,"%s   ·   %s"%[S.t("mini_marks"),mini_names],17,S.PAPER,false,true)
 	_label(detail,S.t("quest_boss_goal")%[S.t("region%d"%route),S.t("boss%d"%route)],17,S.PAPER,false,true)
 	if not unlocked:
 		var before := maxi(0,difficulty*6+route-1)
@@ -740,7 +971,7 @@ func _quest_select(index: int) -> void:
 	_render()
 
 func _elder() -> void:
-	_portrait(body,"elder",S.t("elder_greeting"),S.t("elder_caption"))
+	if not sidebar_mode(): _portrait(body,"elder",S.t("elder_greeting"),S.t("elder_caption"))
 	var quests: Array = info.get("quests",[])
 	if quests.is_empty():
 		_label(body,S.t("quest_goal"),17,S.PAPER,false,true)
@@ -756,13 +987,17 @@ func _elder() -> void:
 		var b := _button(list,title,_quest_select.bind(id),"Quest%d"%id,id==quest)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		if entry.get("claimed",false): b.text += "   ·   "+S.t("claimed")
-		elif entry.get("eligible",false): b.text += "   ·   "+S.t("eligible")
+		var status := "claimed" if entry.get("claimed",false) else ("eligible" if entry.get("eligible",false) else "ongoing")
+		b.icon = S.glyph("check" if status!="ongoing" else "ongoing")
+		b.add_theme_color_override("icon_normal_color",S.MINT if status=="eligible" else (S.MUTED.darkened(0.25) if status=="claimed" else S.GOLD))
+		b.tooltip_text = "%s · %s\n%d / %d"%[title,S.t(status),int(entry.progress),int(entry.target)]
+		b.accessibility_name = b.tooltip_text
 	var entry: Dictionary = quests[0]
 	for candidate in quests:
 		if candidate.id==quest: entry = candidate
 	var claimed := bool(entry.get("claimed",false))
 	var eligible := bool(entry.get("eligible",false))
+	_image(detail,"res://assets/ui/glyphs/%s.svg"%("check" if claimed or eligible else "elder"),Vector2(76,76))
 	_label(detail,str(entry.name),21,S.PAPER,true,true)
 	_label(detail,str(entry.description),17,S.PAPER,false,true)
 	_label(detail,S.t("quest_progress")%[entry.progress,entry.target],16,S.MINT)
@@ -785,7 +1020,7 @@ func _bag_has_room(design: int, grade: int, protected := false) -> bool:
 func _shop() -> void:
 	var visit := active=="traveler"
 	var vendor: Dictionary = info.get("traveler",{})
-	_portrait(body,"traveler" if visit else "shop",S.t("traveler_greeting" if visit else "shop_greeting"),S.t("traveler_caption" if visit else "shop_caption"))
+	if not sidebar_mode(): _portrait(body,"traveler" if visit else "shop",S.t("traveler_greeting" if visit else "shop_greeting"),S.t("traveler_caption" if visit else "shop_caption"))
 	_balance()
 	if visit and not vendor.get("available",false):
 		_label(body,S.t("absent"),19,S.MUTED,false,true)
@@ -797,47 +1032,65 @@ func _shop() -> void:
 		var list: Control = sides[0]
 		var detail: Control = sides[1]
 		_label(list,S.t("col_title"),16,S.GOLD,true)
-		var item := _item_rows(list,info.get("bag",[]),"SellItem","sell_empty")
-		if item.is_empty(): return
-		_details(detail,item)
-		var price := (int(item.grade)+1)*2
-		_button(detail,S.t("sell")%price,_act.bind("sell",{"id":item.id}),"Sell",true,bool(item.get("locked",false)))
-		if item.get("locked",false): _label(detail,S.t("locked_sell"),15,S.GOLD,false,true)
+		var bag: Array = info.get("bag",[])
+		_item_filter(list,bag)
+		var list_host := _col(list,8)
+		var detail_host := _col(detail,8)
+		_register_search_refresh(_render_sell_results.bind(list_host,detail_host))
+		_render_sell_results(list_host,detail_host)
 		return
 	var vendor_id := "traveler" if visit else "shop"
-	var offers: Array = info.get("offers",{}).get(vendor_id,[])
-	if offers.is_empty(): return
-	_item_filter(body,offers)
-	offers = _filtered_items(offers)
+	var all_offers: Array = info.get("offers",{}).get(vendor_id,[])
+	if all_offers.is_empty(): return
+	_item_filter(body,all_offers)
+	var results_host := _col(body,8)
+	_register_search_refresh(_render_shop_results.bind(results_host,vendor_id,visit,vendor))
+	_render_shop_results(results_host,vendor_id,visit,vendor)
+
+func _render_sell_results(list_host: VBoxContainer, detail_host: VBoxContainer) -> void:
+	_clear_children(list_host)
+	_clear_children(detail_host)
+	var bag: Array = info.get("bag",[])
+	var item := Catalog.render(self,list_host,_filtered_items(bag),"SellItem","filter_empty" if not bag.is_empty() else "sell_empty")
+	if item.is_empty(): return
+	_details(detail_host,item)
+	var price := Equipment.sell_price(int(item.grade))
+	_button(detail_host,S.t("sell")%price,_act.bind("sell",{"id":item.id}),"Sell",true,bool(item.get("locked",false)))
+	if item.get("locked",false): _label(detail_host,S.t("locked_sell"),15,S.GOLD,false,true)
+
+func _render_shop_results(host: VBoxContainer, vendor_id: String, visit: bool, vendor: Dictionary) -> void:
+	_clear_children(host)
+	var offers: Array = _filtered_items(info.get("offers",{}).get(vendor_id,[]))
 	if offers.is_empty():
-		_label(body,S.t("filter_empty"),17,S.MUTED,false,true)
+		_label(host,S.t("search_empty" if not query.is_empty() else "filter_empty"),17,S.MUTED,false,true)
 		return
-	var sides := _columns()
+	var sides: Array
+	if content_width()<650 or (float(prefs.prefs.text_scale)>=1.5 and content_width()<850):
+		sides = [host,host]
+	else:
+		var split := _row(host,20)
+		var first := _col(split)
+		var second := _col(split)
+		first.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		second.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		sides = [first,second]
 	var list: Control = sides[0]
 	var detail: Control = sides[1]
 	if visit:
 		_label(list,S.t("region_stock")%S.t("region%d"%int(vendor.get("region",0))),16,S.GOLD,true,true)
 	else:
 		_label(list,S.t("shop_stock")%offers.size(),16,S.GOLD,true)
-	if offers.size()>6: list = _scroll_list(list,roundi(250*float(prefs.prefs.text_scale)))
-	var offer: Dictionary = offers[0]
-	for entry in offers:
-		if entry.design==selected: offer = entry
-	selected = int(offer.design)
-	for entry in offers:
-		var caption := "%s   ·   %s" % [entry.name,S.t("sold") if entry.sold else S.t("gold_fmt")%int(entry.price)]
-		var b := _button(list,caption,_choose.bind(int(entry.design)),"Offer%d"%int(entry.design),entry.design==selected)
-		b.icon = S.item_art(entry)
-		b.expand_icon = true
-		b.add_theme_constant_override("icon_max_width",52)
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var offer := Catalog.render(self,list,offers,"Offer","filter_empty",true)
 	var price := int(offer.price)
 	var sold := bool(offer.sold)
 	_details(detail,offer)
 	var owned := 0
 	for item in info.get("bag",[]):
 		if item.design==offer.design: owned += 1
+	for piece in info.get("equipment",{}).values():
+		if not piece.is_empty() and int(piece.get("design",-1))==int(offer.design): owned += 1
+	for stored in info.get("chest",[]):
+		if int(stored.get("design",-1))==int(offer.design): owned += 1
 	_label(detail,S.t("shop_owned")%owned,15,S.MINT)
 	if visit: _label(detail,S.t("visit_stock")%int(offer.stock),15,S.MUTED,false,true)
 	var reason := ""
@@ -856,12 +1109,23 @@ func _chest() -> void:
 	var detail: Control = sides[1]
 	_label(list,S.t("stash_tab" if take else "bag_tab"),16,S.GOLD,true)
 	var items: Array = info.get("chest" if take else "bag",[])
-	var item := _item_rows(list,items,"ChestItem","stash_empty" if take else "bag_empty")
+	_item_filter(list,items)
+	var list_host := _col(list,8)
+	var detail_host := _col(detail,8)
+	_register_search_refresh(_render_chest_results.bind(list_host,detail_host,take))
+	_render_chest_results(list_host,detail_host,take)
+
+func _render_chest_results(list_host: VBoxContainer, detail_host: VBoxContainer, take: bool) -> void:
+	_clear_children(list_host)
+	_clear_children(detail_host)
+	var items: Array = info.get("chest" if take else "bag",[])
+	var item := Catalog.render(self,list_host,_filtered_items(items),"ChestItem","filter_empty" if not items.is_empty() else ("stash_empty" if take else "bag_empty"))
 	if item.is_empty(): return
-	_details(detail,item)
+	_details(detail_host,item)
 	var full: bool = not _bag_has_room(int(item.design),int(item.grade),item.locked) if take else info.get("chest",[]).size()>=120
-	_button(detail,S.t("withdraw" if take else "store"),_act.bind("withdraw" if take else "store",{"id":item.id}),"Transfer",true,full)
-	if full: _label(detail,S.t("bag_full" if take else "stash_full"),15,S.GOLD,false,true)
+	var transfer := _button(detail_host,S.t("withdraw" if take else "store"),_act.bind("withdraw" if take else "store",{"id":item.id}),"Transfer",true,full)
+	transfer.icon = S.glyph("withdraw" if take else "store")
+	if full: _label(detail_host,S.t("bag_full" if take else "stash_full"),15,S.GOLD,false,true)
 
 func _set_pref(id: String, value: Variant) -> void:
 	prefs.prefs[id] = value
@@ -903,7 +1167,9 @@ func _options() -> void:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for item in [["screen_shake","shake"],["reduced_flash","flash"]]:
 		var row := _row(body)
+		_image(row,"res://assets/ui/glyphs/%s.svg"%("screen" if item[0]=="screen_shake" else "experience"),Vector2(32,32))
 		var label := _label(row,S.t(item[1]),18)
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var enabled := bool(prefs.prefs[item[0]])
-		_button(row,S.t("on" if enabled else "off"),_set_pref.bind(item[0],not enabled),str(item[0]),enabled)
+		var toggle := _button(row,S.t("on" if enabled else "off"),_set_pref.bind(item[0],not enabled),str(item[0]),enabled)
+		toggle.icon = S.glyph("check" if enabled else "ongoing")

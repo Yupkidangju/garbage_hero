@@ -34,3 +34,12 @@ void fragment() {
 	ALBEDO = paint * (0.956 + pigment);
 	ROUGHNESS = 1.0;
 }
+
+void light() {
+	float ndl = dot(NORMAL, LIGHT);
+	float att = clamp(ATTENUATION, 0.28, 1.0);
+	float band = smoothstep(-0.08, 0.18, ndl);
+	float hi = smoothstep(0.48, 0.74, ndl);
+	vec3 lit = mix(vec3(0.32, 0.34, 0.42), vec3(0.68), band) + vec3(0.12) * hi;
+	DIFFUSE_LIGHT += (LIGHT_COLOR * lit * att) / PI;
+}

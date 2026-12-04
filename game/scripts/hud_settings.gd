@@ -2,6 +2,7 @@ extends RefCounted
 
 const DEFAULT_PATH = "user://interface.cfg"
 const ACTIONS = ["move_up","move_left","move_down","move_right","attack","dodge","hook","spin","slam","interact","inventory","skills","map"]
+const UI_ACTIONS = ["interact","inventory","skills","map"]
 const S = preload("res://scripts/hud_style.gd")
 var prefs := {"text_scale":1.0,"screen_shake":true,"reduced_flash":false}
 var settings_path := DEFAULT_PATH
@@ -28,9 +29,13 @@ func start() -> void:
 		if typeof(saved[0])!=TYPE_STRING or typeof(saved[1])!=TYPE_INT or saved[1]<=0: continue
 		var event: InputEvent
 		if saved[0]=="key":
+			if action in UI_ACTIONS and saved[1] == KEY_SPACE:
+				continue
 			event = InputEventKey.new()
 			event.physical_keycode = saved[1]
 		elif saved[0]=="mouse" and saved[1] in [1,2,3,8,9]:
+			if action in UI_ACTIONS and saved[1] == MOUSE_BUTTON_LEFT:
+				continue
 			event = InputEventMouseButton.new()
 			event.button_index = saved[1]
 		else: continue
@@ -69,10 +74,14 @@ func remap(action: String, input: InputEvent) -> String:
 		if not input.pressed or input.echo: return ""
 		if input.keycode in [KEY_TAB,KEY_ENTER,KEY_KP_ENTER,KEY_UP,KEY_DOWN,KEY_LEFT,KEY_RIGHT,KEY_ESCAPE,KEY_SHIFT,KEY_ALT,KEY_CTRL,KEY_META] or input.alt_pressed or input.ctrl_pressed or input.meta_pressed:
 			return "key_reserved"
+		if action in UI_ACTIONS and input.keycode == KEY_SPACE:
+			return "key_reserved"
 		event = InputEventKey.new()
 		event.physical_keycode = input.physical_keycode if input.physical_keycode else input.keycode
 	elif input is InputEventMouseButton:
 		if not input.pressed or input.button_index not in [1,2,3,8,9]: return ""
+		if action in UI_ACTIONS and input.button_index == MOUSE_BUTTON_LEFT:
+			return "key_reserved"
 		event = InputEventMouseButton.new()
 		event.button_index = input.button_index
 	else: return ""

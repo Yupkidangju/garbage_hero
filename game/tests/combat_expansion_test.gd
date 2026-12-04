@@ -249,7 +249,8 @@ func _run() -> void:
 	await ticks(2)
 	hero._start_move("attack1",Vector3.FORWARD)
 	await ticks(90)
-	check(close_targets[0].hits==[20] and close_targets[1].hits==[20] and close_targets[2].hits==[20],"Pierce continues after a legal large enemy blocks the chest-to-muzzle segment")
+	var expected_bow_hit := roundi(20.0 * float(preload("res://data/combat_moves.gd").for_gear("bow", Loot.design_view(34, 0)).power))
+	check(close_targets[0].hits==[expected_bow_hit] and close_targets[1].hits==[expected_bow_hit] and close_targets[2].hits==[expected_bow_hit],"Pierce continues after a legal large enemy blocks the chest-to-muzzle segment")
 	for body in close_targets:
 		body.queue_free()
 	await ticks(1)

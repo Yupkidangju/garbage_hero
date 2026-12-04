@@ -30,7 +30,10 @@ QA = ["game/tests/session_test.gd", "game/tests/progression_test.gd",
       "game/tests/terrain_query_test.gd",
       "game/tests/mark_geometry_test.gd",
       "game/tests/player_test.gd", "game/tests/enemy_test.gd",
-      "tests/retry_cleave.gd", "tests/mixed_groups.gd", "tests/forest_paths.gd", "tests/progression_input.gd", "tests/ui_030.gd"]
+      "game/tests/save_guard_test.gd", "game/tests/audit_regression_test.gd",
+      "tests/retry_cleave.gd", "tests/mixed_groups.gd", "tests/forest_paths.gd", "tests/progression_input.gd",
+      "tests/area_map.gd", "tests/audio_shutdown.gd", "tests/ui_030.gd",
+      "tests/ui_workshop.gd", "tests/ui_workshop_wide.gd", "tests/ui_hint_stability.gd", "tests/ui_workshop_review.gd"]
 
 
 def version():
@@ -112,7 +115,7 @@ def test_benchmark_cancel(godot):
         print("Paused benchmark rejected after collecting active samples.", flush=True)
 
 
-def smoke(archive, target, release):
+def smoke(archive, target, release, godot=None):
     if native_target() != target:
         raise RuntimeError("Run the package smoke test on its target operating system.")
     _, executable, _ = TARGETS[target]
@@ -132,12 +135,28 @@ def smoke(archive, target, release):
                "GARBAGEHERO_SETTINGS_PATH": str(work / "settings.cfg")}
         run([app / executable, "--headless", "--fixed-fps", "60", "--quit-after", "120",
              "--log-file", log], cwd=app, env=env, timeout=120, log=log)
+        valid_save = False
         for slot in save.glob("slot-*.sav"):
             content = slot.read_bytes()
             if content[:4] == b"GH01" and hashlib.sha256(content[36:]).digest() == content[4:36]:
-                print(f"Packaged {target} game started and created a valid save.", flush=True)
-                return
-        raise RuntimeError("The packaged main scene did not create a valid save.")
+                valid_save = True
+                break
+        if not valid_save:
+            raise RuntimeError("The packaged main scene did not create a valid save.")
+        if godot:
+            iso = work / "isolated"
+            iso.mkdir()
+            (iso / "project.godot").write_text('config_version=5\n[application]\nconfig/name="PackCheck"\n', encoding="utf-8")
+            glyphs = sorted(p.name for p in (GAME / "assets/ui/glyphs").glob("*.svg"))
+            manifest = work / "manifest.json"
+            manifest.write_text(json.dumps({
+                "pack": str(app / "GarbageHero.pck"),
+                "target": target,
+                "glyphs": glyphs,
+            }), encoding="utf-8")
+            run([godot, "--headless", "--path", str(iso), "--script", str(ROOT / "tests/packaged_glyphs.gd"),
+                 "--", f"--manifest={manifest}"], cwd=ROOT, timeout=120)
+        print(f"Packaged {target} game started, created a valid save, and passed packaged glyph/MCP isolation checks.", flush=True)
 
 
 def main():
@@ -169,7 +188,7 @@ def main():
     for target in TARGETS if args.target == "all" else [args.target]:
         artifact = package(target, godot, dist, release)
         if args.smoke:
-            smoke(artifact, target, release)
+            smoke(artifact, target, release, godot)
 
 
 if __name__ == "__main__":

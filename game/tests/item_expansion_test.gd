@@ -146,8 +146,9 @@ func _targeted_shop() -> void:
 	for region in 6:
 		var traveler := {"available":true,"region":region,"sold":true,"visit":0,"sold_designs":[]}
 		var inventory := Equipment.offers("traveler",traveler,data)
-		check(inventory.size() == 12 and inventory[0].sold and inventory[0].price == 18
-			and inventory[1].price == 24 and inventory[2].price == 20, "legacy prices and sold flag survive expanded traveler %d" % region)
+		check(inventory.size() == 12 and inventory[0].sold and inventory[0].price > Equipment._offer_price(int(inventory[0].design), false, 0)
+			and inventory[1].price > Equipment._offer_price(int(inventory[1].design), false, 0)
+			and inventory[2].price > Equipment._offer_price(int(inventory[2].design), false, 0), "monotonic G1 prices and sold flag survive expanded traveler %d" % region)
 		var stocked := {}
 		for offer in inventory:
 			stocked[offer.family] = true

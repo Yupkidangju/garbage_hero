@@ -35,3 +35,22 @@ python scripts/build.py --target linux --test --smoke
 Linux에서는 `./GarbageHero.x86_64 --resolution 1920x1080 --disable-vsync -- --benchmark --benchmark-output=/tmp/garbagehero-performance.json`으로 실행한다. 기본은 30초 예열 후 120초 수집이다. `--benchmark-warmup=3 --benchmark-seconds=12`는 짧은 진단용이다. 메뉴를 열어 전투가 멈추면 점수를 취소하고 종료 코드 6과 오류 결과를 남긴다.
 
 종료 코드 0은 수집 완료를 뜻한다. 성능 통과는 실제 GPU·Forward+·1920×1080, debug/editor 빌드 false, min/max_actors 41, warmup_s 30·sample_s 120, 실제 기술 신호와 p95_ms 16.7 이하를 함께 확인한다. 헤드리스 결과는 기능 검사용이다. 편집기 소스 실행도 `tests/field_performance.gd`를 통해 같은 공통 실행기를 사용한다. [0.3.0 실측](tasks/evidence/performance030-release.json)
+
+## 메뉴 개편 검사
+
+전체 `--test`에 `ui_workshop.gd`, `ui_hint_stability.gd`, `ui_workshop_review.gd`가 포함된다. 각각 실제 이벤트를 통한 화면 전환·거래·작은 창, 도움말 위치/탐색 이력, 큰 글자/상품 범위/속도 단위/판매 필터를 검사한다. 준비된 자금·레벨·장비는 임시 저장에서만 사용한다.
+
+```powershell
+godot --headless --path game --fixed-fps 60 --script ../tests/ui_workshop.gd
+$menuCapture = Join-Path (Get-Location) ('art/review/menu-' + [guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $menuCapture
+godot --path game --fixed-fps 60 --script ../tests/ui_workshop.gd -- "--capture-dir=$menuCapture" 2>&1 | Out-String
+```
+
+두 번째 명령은 GPU 창 캡처다. 기존 캡처를 보전하려면 새 폴더를 선택한다. 이 개편의 로컬 패키지는 `--output dist/ui-workshop`으로 따로 만든다. [메뉴 검증 기록](tasks/ui_workshop_refactor.md)
+
+## 로컬 운영·패키징 보안 경계
+
+- **패키징 배제(`game/export_presets.cfg`):** 개발 전용 `tests/*` 및 `.mcp/*`는 Windows/Linux 내보내기 프리셋의 `exclude_filter`로 명시 배제하며, `scripts/build.py --smoke` 단계에서 `tests/packaged_glyphs.gd`가 배포 `.pck` 내부의 SVG 52종 정상 로드 및 `.mcp/` 미혼입을 자동 검증한다.
+- **런타임 CLI 및 환경변수:** 배포 바이너리는 로컬 단일 사용자 오프라인 실행을 전제로 `--benchmark`(`--benchmark-output`, `--benchmark-warmup`, `--benchmark-seconds`) 및 환경변수 `GARBAGEHERO_SAVE_DIR`, `GARBAGEHERO_SETTINGS_PATH`, `GODOT_PATH`(실행 스크립트용)를 지원한다. 이 인터페이스들은 로컬 테스트·벤치마크·프로필 격리 전용이며, 시스템 보호 경로나 다중 사용자 공유 경로를 지정하지 않도록 주의한다.
+- **통합 QA 게이트:** `scripts/build.py --test`는 기존 25종 외에 `tests/area_map.gd`, `game/tests/save_guard_test.gd`, `tests/audio_shutdown.gd`, `tests/ui_workshop_wide.gd` 및 감사 회귀 테스트를 포함해 일괄 실행한다.

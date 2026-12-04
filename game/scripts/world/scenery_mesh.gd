@@ -17,6 +17,7 @@ var pigment: Dictionary = {}
 var opaque := ShaderMaterial.new()
 var fade := ShaderMaterial.new()
 var contact := ShaderMaterial.new()
+var extra_fade: Array[ShaderMaterial] = []
 var frame := Transform3D.IDENTITY
 var occludes := false
 var cell := Vector2i.ZERO

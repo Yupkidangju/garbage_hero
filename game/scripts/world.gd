@@ -66,11 +66,64 @@ func constrain_motion(origin:Vector3,displacement:Vector3,radius:float) -> Vecto
 	for i in count:
 		if _body_surface_clear(point+step,radius):
 			point+=step
+		elif not _body_surface_clear(point,radius):
+			# 경계나 깊은물 마진 안에 이미 들어와 있는 경우 안전 지형 쪽으로 탈출 이동을 허용한다.
+			var best := point
+			var best_score := _escape_clearance(point, radius)
+			for candidate: Vector2 in [point + step, point + Vector2(step.x, 0), point + Vector2(0, step.y)]:
+				if candidate.is_equal_approx(point):
+					continue
+				if _body_surface_clear(candidate, radius):
+					best = candidate
+					break
+				var sc := _escape_clearance(candidate, radius)
+				if sc > best_score:
+					best_score = sc
+					best = candidate
+			point = best
 		else:
 			if _body_surface_clear(point+Vector2(step.x,0),radius): point.x+=step.x
 			if _body_surface_clear(point+Vector2(0,step.y),radius): point.y+=step.y
 	var adjusted:=axes.global_basis*Vector3(point.x-start.x,delta.y,point.y-start.y)
 	return adjusted
+
+func _escape_clearance(point:Vector2, radius:float) -> float:
+	var score := 0.0
+	if region >= 0:
+		var inner: Rect2 = (_map.bounds as Rect2).grow(-radius)
+		var dx := maxf(0.0, maxf(inner.position.x - point.x, point.x - inner.end.x))
+		var dz := maxf(0.0, maxf(inner.position.y - point.y, point.y - inner.end.y))
+		score -= Vector2(dx, dz).length() * 10.0
+		var on_crossing := false
+		for crossing in _layout.crossings:
+			if Rect2(crossing.pos - crossing.half_size, crossing.half_size * 2.0).has_point(point):
+				on_crossing = true
+				break
+		if not on_crossing:
+			var deep_pen := 0.0
+			for water in _layout.waters:
+				if water.kind != "deep":
+					continue
+				var expanded: Rect2 = water.rect.grow(radius)
+				if expanded.has_point(point):
+					var pen_x := minf(point.x - expanded.position.x, expanded.end.x - point.x)
+					var pen_y := minf(point.y - expanded.position.y, expanded.end.y - point.y)
+					deep_pen += minf(pen_x, pen_y)
+			score -= deep_pen * 10.0
+		if _layout.walkable_at(point):
+			score += 2.0
+		var ring_clear := 0
+		for angle_i in 8:
+			var probe := point + Vector2.from_angle(angle_i * TAU / 8.0) * radius
+			if _layout.walkable_at(probe):
+				ring_clear += 1
+		score += float(ring_clear) * 0.25
+	else:
+		var inner: Rect2 = (_map.bounds as Rect2).grow(-radius)
+		var dx := maxf(0.0, maxf(inner.position.x - point.x, point.x - inner.end.x))
+		var dz := maxf(0.0, maxf(inner.position.y - point.y, point.y - inner.end.y))
+		score -= Vector2(dx, dz).length() * 10.0
+	return score
 
 func _body_surface_clear(point:Vector2,radius:float) -> bool:
 	if region>=0: return _layout.clear_for_body(point,radius)
@@ -124,6 +177,8 @@ func build(area:int) -> void:
 		Village.new(shopkeeper).build_traveler()
 		shopkeeper.finish()
 		materials.append(shopkeeper.fade)
+		for fm in shopkeeper.extra_fade:
+			if not materials.has(fm): materials.append(fm)
 		traveler.visible=traveler_visible
 	else:
 		var fields:=Fields.new(painter,region,landscape)
@@ -146,6 +201,8 @@ func build(area:int) -> void:
 				_site_anchors.append(pocket)
 	painter.finish()
 	materials.append(painter.fade)
+	for fm in painter.extra_fade:
+		if not materials.has(fm): materials.append(fm)
 
 func lighting() -> void:
 	var env:=Environment.new()
@@ -215,8 +272,11 @@ func cache_points() -> Array[Dictionary]:
 func cache_near(pos:Vector3) -> String:
 	if region<0: return ""
 	var local:=axes.to_local(pos)
+	var p2 := Vector2(local.x, local.z)
 	for cache in _layout.caches:
-		if Vector2(local.x,local.z).distance_squared_to(cache.pos)<=4: return cache.id
+		var chest_center: Vector2 = cache.pos + Vector2(0.0, -1.4)
+		if p2.distance_squared_to(chest_center) <= 2.2 * 2.2:
+			return cache.id
 	return ""
 
 func set_open_caches(ids:Array) -> void:

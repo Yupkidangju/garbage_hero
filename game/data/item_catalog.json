@@ -1866,8 +1866,10 @@
     "name_key": "DESIGN_83",
     "role_key": "ROLE_83",
     "description_key": "DESC_83",
-    "effect_id": "",
-    "effects": {},
+    "effect_id": "pierce",
+    "effects": {
+      "pierce": 1
+    },
     "modifiers": {
       "crit": 1.6,
       "max_hp": 0.65

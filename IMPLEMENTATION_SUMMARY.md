@@ -1,5 +1,11 @@
 # 구현 작업 기록
 
+## 메뉴 작업실 개편 · 로컬 작업본
+
+공통 프레임과 고정 아이콘 탐색은 `hud_shell.gd`, 장비/상품 그림 격자는 `hud_catalog.gd`, 선행 기술 노드는 `hud_skill_graph.gd`가 담당한다. `hud.gd`는 진입 이력과 화면별 선택·검색·스크롤을 소유하고 기존 command와 세션 거래를 계속 사용한다. 추가 문양52개는 자체 SVG이며 `art/ui_workshop/build_glyphs.py`로 재생성할 수 있다.
+
+메뉴 중 전투 정지를 보전하고 검색 중 단축키 오작동을 막았다. 긴 도움말은 본문을 밀지 않고 한 줄 고정 영역에 표시한다. 상점의 미결정 능력치는 실제 도안 범위로, 이동 속도는 m/s로 표시한다. 실제 입력 검사의 준비 슬롯과 배포판0.3.0의 자연 원정 증거를 구분한다. [개편 계약·실패 재현·검증 기록](tasks/ui_workshop_refactor.md) · [디자인 규칙](design-system/garbage-hero/MASTER.md)
+
 ## 0.3.0 전체 확장
 
 맵6×256×224m, 소지역30곳과 물길·감속·깊은물 통행 제약, 몬스터78종·40일반+1보스의 고밀도, 장비88도안·모델·그림과 실제 고유 효과를 연결했다. 인벤토리·스킬·상점·지도·마차·HUD를 작업실 양식과 전용 일러스트로 보강했다. 원본 v1/v2 저장을 보전하며 slot-v3의 두 세대로 진행을 이어간다. 완료 판정과 실제 입력·아트·성능·배포 증거는 전체 확장 기록에서 관리한다. [현재 목표와 증거](tasks/expansion_030.md)
@@ -37,16 +43,16 @@
 
 Radeon 780M의 1080p 불지옥 25체 전투에서 예고선 메시 생성을 수정한 후 120초 기준 중앙값 13.410ms, p95 20.938ms를 측정했다. 목표는 p95 16.7ms다. 오디오 재생 중 창을 닫을 때 남던 WAV 참조는 종료 처리 수정 후 별도 검사를 통과했다. [부하 조건과 남은 성능 차이](tasks/performance_results.md)
 
-## 모듈 간 계약
+## 모듈 간 계약 (v0.3.0 현행 기준)
 
-- 메인 씬은 세션, 월드, 플레이어, 몬스터, 화면을 소유한다. 지역 번호는 마을 -1, 필드 0~5, 난이도 0~3이다. 게임 기획서의 테마 순번에서 1을 뺀 내부 번호다.
-- `res://scripts/session.gd`는 Node다. `start_slot()`, `world_state(region, difficulty) -> Dictionary`, `can_travel(region,difficulty)`, `record_kill(region,difficulty,kind,spawn_id,pos:Vector3)`, `tick_rest(region,difficulty,seconds:int)`, `pickup(item_id)`, `act(action:String, args:Dictionary) -> bool`, `ui_state() -> Dictionary`를 제공한다. 변경 시 `changed`, 안내 시 `notice(message:String)`를 보낸다. kind는 normal/mini/boss다. world_state는 phase(hunt/mini/boss/rest), trace, minis, cycle, rest, drops 배열을 준다. drop은 id와 pos(Vector3)를 가진다. UI 상태에는 coins, bag, chest, equipped, auto, first_merge, forest_clear, traveler, quests, cleared가 있다. 무기는 id, name, grade(0~6), atk, crit, locked를 가진다.
-- `res://scripts/player.gd`는 CharacterBody3D다. `configure(gear:Dictionary,first_merge:bool,forest_clear:bool)`, `take_damage(amount:int)`와 `died`, `health_changed(current:int,maximum:int)`, `cue(kind:String)`를 제공한다. 몬스터 그룹은 enemies, 플레이어 그룹은 player다. 플레이어가 몬스터의 `take_hit(amount:int,pull:Vector3)`를 호출한다. 캐릭터의 카메라는 플레이어가 관리한다.
-- `res://scripts/enemy.gd`는 CharacterBody3D다. `setup(region:int,difficulty:int,kind:String,index:int,spawn_id:String)`, `take_hit(amount:int,pull:Vector3)`, `defeated(kind:String,spawn_id:String,pos:Vector3)`, `cue(kind:String)`를 제공한다. 일반 몬스터 종 수는 5/6/5/6/5/6이다.
-- `res://scripts/world.gd`는 Node3D다. `build(region:int)`, `entry_point()->Vector3`, `spawn_points()->Array[Vector3]`, `boss_point()->Vector3`, `service_near(pos:Vector3)->String`을 제공한다. 서비스 키는 coach/elder/shop/chest/traveler/return. 월드가 조명·지형·충돌·장식과 마을의 시설을 만든다.
-- `res://scripts/hud.gd`는 CanvasLayer다. `refresh(info:Dictionary)`, `open_panel(kind:String)`, `close_panel()`, `panel_open()->bool`, `toast(message:String)`를 제공한다. `command(action:String,args:Dictionary)`를 메인에 보낸다. 메인은 세션 UI 상태에 region,difficulty,hp,max_hp,world,service,unlocked(24개 bool, 난이도×6+지역 순), cooldowns(Q/E/R/회피에 해당하는 hook/spin/slam/dodge 초)를 보탠다. HUD가 게임 일시정지 여부를 메인에 알리고 메인은 물리를 멈춘다.
-- 거래 명령은 equip/unequip/lock/store/withdraw/sell/pickup에 id, merge에 ids, auto에 enabled, buy에 vendor(shop/traveler), claim에 quest(0=첫 합성, 1~6=지역), travel에 region/difficulty를 쓴다. 마을 출발·귀환 시 메인은 세션에 depart/return을 전달한다.
-- Blender 주인공은 `res://assets/models/hero.glb`로 이관한다. 본·클립 이름은 캐릭터와 제작 담당이 맞춘다. 게임 원본과 생성 도구는 작업 폴더에 보관한다.
+- 메인 씬은 세션, 월드, 플레이어, 몬스터(`field_director.gd`), 화면(`hud.gd`)을 소유한다. 지역 번호는 마을 -1, 필드 0~5, 난이도 0~3이다. 게임 기획서의 테마 순번에서 1을 뺀 내부 번호다.
+- `res://scripts/session.gd`는 Node다. `start_slot(folder)`, `world_state(region, difficulty) -> Dictionary`, `can_travel(region, difficulty)`, `record_kill(region, difficulty, kind, spawn_id, pos:Vector3, context:Dictionary={})`, `tick_rest(region, difficulty, seconds:int)`, `pickup(item_id)`, `open_cache(region, difficulty, cache_id, pos)`, `discover(region, landmark_id)`, `act(action:String, args:Dictionary) -> bool`, `ui_state() -> Dictionary`를 제공한다. 변경 시 `changed`, 안내 시 `notice(message:String)`를 보낸다. `kind`는 `normal`/`mini`/`boss`다. UI 상태에는 `coins`, `bag`, `chest`, `equipped`(장착 무기), `equipment`(7부위 딕셔너리), `stats`(전투 능력치 및 `stats.effects` 고유 패시브 합산), `auto`, `first_merge`, `forest_clear`, `progression`(레벨·XP·능력치·스킬 등급·장착 슬롯), `traveler`(12종 재고·방문 횟수), `quests`(24개), `cleared`(24노선)가 있다.
+- `res://scripts/player.gd`는 CharacterBody3D다. `configure_build(gear:Dictionary, stats:Dictionary, progression:Dictionary, equipment:Dictionary={})`, `take_damage(amount:int)`와 `died`, `health_changed(current:int, maximum:int)`, `cue(kind:String)`를 제공한다. 몬스터 그룹은 `enemies`, 플레이어 그룹은 `player`다. 플레이어가 몬스터의 `take_hit(amount:int, pull:Vector3, incoming:Vector3)`를 호출하며, 방어력은 비율 감쇄(`K=60`)로 적용한다.
+- `res://scripts/enemy.gd`는 CharacterBody3D다. `setup(area:int, rank:int, category:String, variant:int, id:String)`(정예 여부는 `is_elite` 메타데이터로 전달), `take_hit(amount:int, pull:Vector3, incoming:Vector3)`, `defeated(kind:String, spawn_id:String, pos:Vector3)`, `cue(kind:String)`를 제공한다. 지역별 일반 몬스터는 각 10종(총 60종), 중간보스 각 2종(12종), 필드보스 각 1종(6종)으로 총 78종이며 전원 리깅 GLB를 사용한다.
+- `res://scripts/world.gd`는 Node3D다. `build(region:int)`, `entry_point()->Vector3`, `spawn_points()->Array[Vector3]`, `boss_point()->Vector3`, `service_near(pos:Vector3)->String`, `cache_near(pos:Vector3)->String`, `constrain_motion(origin, displacement, radius)`를 제공한다. 서비스 키는 `coach`/`elder`/`shop`/`chest`/`traveler`/`return`이다.
+- `res://scripts/hud.gd`는 CanvasLayer다. `refresh(info:Dictionary)`, `open_panel(kind:String)`, `close_panel()`, `panel_open()->bool`, `toast(message:String)`를 제공한다. `command(action:String, args:Dictionary)`, `panel_changed(opened:bool)`, `panel_switched(kind:String)`를 메인에 보낸다. HUD 패널은 `LineEdit`·3D `SubViewport`를 유지하며 부분 갱신하고, 일시정지 중에도 UI 오디오 보이스가 정상 재생된다.
+- 거래·성장 명령은 `equip`/`unequip`/`lock`/`store`/`withdraw`/`sell`/`pickup`에 `id`, `merge`에 `ids`, `auto`에 `enabled`, `buy`에 `vendor`+`design`, `claim`에 `quest`(0~23), `allocate_stat`에 `stat`, `learn_skill`에 `skill`, `equip_skill`에 `slot`+`skill`, `travel`에 `region`/`difficulty`를 쓴다.
+- Blender 원본은 `art/blender/`에 보관하고 런타임 리깅 GLB 121종은 `game/assets/models/` 아래로 이관한다.
 
 ## 검증
 

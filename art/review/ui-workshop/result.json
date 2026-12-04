@@ -1,0 +1,177 @@
+{
+  "date_kst": "2026-11-24",
+  "base_commit": "b4c274eb0e1a43620c586cc4018d239112f3e59d",
+  "branch": "codex/ui-workshop-navigation",
+  "published": false,
+  "fixture": "prepared temporary slot, actual input events; not a natural campaign",
+  "native_windows": {
+    "renderer": "Forward+",
+    "gpu": "AMD Radeon 780M Graphics",
+    "main": {
+      "checks": 88,
+      "clicks": 36,
+      "failures": 0,
+      "viewports": [
+        "1280x720",
+        "800x600"
+      ],
+      "large_text": "150%"
+    },
+    "wide": {
+      "checks": 19,
+      "clicks": 5,
+      "failures": 0,
+      "viewport": "1920x1080",
+      "text_scales": [
+        "100%",
+        "150%"
+      ]
+    }
+  },
+  "independent_regressions": {
+    "hint_history_ranges": {
+      "checks": 5,
+      "clicks": 8,
+      "failures": 0
+    },
+    "review_findings": {
+      "checks": 5,
+      "clicks": 10,
+      "failures": 0
+    },
+    "review": "PASS after 4 Important findings fixed; no remaining Important/Critical"
+  },
+  "legacy_ui": {
+    "progression_clicks": 66,
+    "ui030_checks": 25,
+    "ui030_clicks": 26,
+    "engine_errors": 0,
+    "mode": "headless"
+  },
+  "palette_contrast": {
+    "PAPER/PANEL": 12.44,
+    "MUTED/PANEL": 7.99,
+    "GOLD/RAISED": 6.92,
+    "MINT/INK": 10.1
+  },
+  "contrast_scope": "token pairs only; not full screen-reader/WCAG certification",
+  "packaged_glyphs": [
+    {
+      "target_pack": "windows",
+      "glyphs_loaded": 52,
+      "isolated_resource_root": true,
+      "exit_code": 0,
+      "mcp_bridge_in_pack": false
+    },
+    {
+      "target_pack": "linux",
+      "glyphs_loaded": 52,
+      "isolated_resource_root": true,
+      "exit_code": 0,
+      "mcp_bridge_in_pack": false
+    }
+  ],
+  "packages": {
+    "windows": {
+      "filename": "GarbageHero-v0.3.0-windows-x86_64.zip",
+      "bytes": 107110881,
+      "sha256": "b5340dbddbd7591c69419e76467b4d811c0c2c67f905ccc8413a19121809237a",
+      "native_smoke": {
+        "target": "windows",
+        "passed": true,
+        "frames": 120,
+        "mode": "headless unpacked release executable",
+        "save_check": "GH01 header and SHA256 of saved body",
+        "duration_seconds": 2.072,
+        "checked_at": "2026-11-24T12:01:10.793002+00:00"
+      }
+    },
+    "linux": {
+      "filename": "GarbageHero-v0.3.0-linux-x86_64.tar.gz",
+      "bytes": 97096211,
+      "sha256": "11434ddf2735f2abb33ab9f44d624208d4b65ccf157f145ef4592595c6da3a8a",
+      "native_smoke": {
+        "target": "linux",
+        "passed": true,
+        "frames": 120,
+        "mode": "headless unpacked release executable",
+        "save_check": "GH01 header and SHA256 of saved body",
+        "duration_seconds": 2.42,
+        "checked_at": "2026-11-24T12:01:17.632983+00:00"
+      }
+    }
+  },
+  "source_sha256": {
+    "game/assets/ui/glyphs/agility.svg": "4647da6075ccbb84eb8507b77e8d2eba7c42462b88b3d60d6f4d84d16d4c604f",
+    "game/assets/ui/glyphs/all.svg": "a64412bb342bfb2828b1769ab00bfe95aca515c31a759f2b29d33e1fb3b0169d",
+    "game/assets/ui/glyphs/armor.svg": "d007e3ad20d18eb97f9c71b077e6c8cd6e4cc73efac74d39c9b9c84d3ea8b2b4",
+    "game/assets/ui/glyphs/back.svg": "1ec1a7cd3309093a80367318a74277ef4081384a4975889853d0ab2753b0be56",
+    "game/assets/ui/glyphs/boots.svg": "1b594bc36aee20a08f917c453f0fd5d13902e28841bbe613d6bccd667edbc863",
+    "game/assets/ui/glyphs/bow.svg": "d2ec962c5d17d40b1b9d6e9439f897333a13cdaca1e16b7c2b6fa3d3e3d243fd",
+    "game/assets/ui/glyphs/buy.svg": "1665919061fd8f9cdd7cd7875a151fab0a638c434e650d13323ea21f256dd338",
+    "game/assets/ui/glyphs/check.svg": "26b54c5918190df71c6491bf07f86bb31492618194d6c706155efac10338e643",
+    "game/assets/ui/glyphs/chest.svg": "6b2affc1ce3b690314c35d749ac0cedac18bc20167acbbc9854f4f5c1caaae85",
+    "game/assets/ui/glyphs/close.svg": "a58c29d15c57b6581d572012c63ee1c044072b585aa16e21c69c0a76dacc3dc3",
+    "game/assets/ui/glyphs/coach.svg": "3d640bb6c9fd0eef489703ca12a7bf95813c7ab37480bf24ef4aa97a39d1f2c2",
+    "game/assets/ui/glyphs/coin.svg": "51061b269b379a3a894156185f4d16b95f35ce881ae283a86fa6c9f7e7afa298",
+    "game/assets/ui/glyphs/controls.svg": "f6fa28ca1eb72f307a20f63b34a89d770efe346bfada3e3c9cb73bdc46526768",
+    "game/assets/ui/glyphs/critical.svg": "90a68fd3c8f35ed08e6abec695ba1513bff2951617fc0ad5a2e126e07d0992ff",
+    "game/assets/ui/glyphs/elder.svg": "96b6b3e3d5ea3dc3628027bbe06808336ba6328b825d9e10b559cc4ecf5cefc1",
+    "game/assets/ui/glyphs/equip.svg": "837a587e740736df52abdbadfb4e3d8859ce3a4120035fe2d38b0e5ba73bb0b1",
+    "game/assets/ui/glyphs/experience.svg": "1d8af046108ebe78dc38aa64e1d03e8adda47b4935fb20d3706b7c353be439a5",
+    "game/assets/ui/glyphs/filter.svg": "f45ec4c4cd0388bd8d032b54920cf5f7f796302d1b9082ef3c23c4065f91adfe",
+    "game/assets/ui/glyphs/forward.svg": "7115f44eed6358d02c9e1413fb7a89d5af129dbf37ce5b3da880569f4441067d",
+    "game/assets/ui/glyphs/heart.svg": "390a126b3e1f5e4d802fd1dd63cd7d9454514d2a50414b20d8b87cc7f3857531",
+    "game/assets/ui/glyphs/helmet.svg": "650ce85d9bbce4b3b28aae4ec0f409e7b2729d0a096d46d4a919797a943ee980",
+    "game/assets/ui/glyphs/inventory.svg": "3dc5dc4106138be8b3faf0512181f48fa62b179c50d94314b4de17f73e0a4c4f",
+    "game/assets/ui/glyphs/keyboard.svg": "0ba4f47104aa9874ff9117af48d25ce3857626a0eeef1040b6c39c5176f31962",
+    "game/assets/ui/glyphs/lock.svg": "baaa905321e5bd867436deb07534383aee2d5d2b8f79da606931608299c0e6bc",
+    "game/assets/ui/glyphs/mace.svg": "83cadb2beb1dbf87864e10aeb44524016867667b36359fe04d19be7d027ef6c3",
+    "game/assets/ui/glyphs/map.svg": "589b6a7e59a15f1391aa541a2d7ae2694eb79df134ef7d04ac71094020a102a9",
+    "game/assets/ui/glyphs/merge.svg": "50b10685f91b8f0f626a646861da3cac2ee45cf0eb23c79ca69ee011a6a7521b",
+    "game/assets/ui/glyphs/necklace.svg": "f183142c770fd731f83c97685f1c61a9cd62814b0cc8bf5d75181efdc40cdb9f",
+    "game/assets/ui/glyphs/ongoing.svg": "1cccba348fe54214de9c0eb1e131cce9f0edde9cffec70ae33ae71d87692dcb5",
+    "game/assets/ui/glyphs/pause.svg": "6c77abbd1b3ecb187a0b4fec204219df351a0616599c72a276eb792bb6c60946",
+    "game/assets/ui/glyphs/play.svg": "fc56e0153953c60094d922331c8fadff3d952a969edac8efa19e7d7364c8ae2d",
+    "game/assets/ui/glyphs/plus.svg": "dd7aebb8d4740ecfe7ce167ef19608b520fb8633ddfaf2adbe1c673613c5eb5a",
+    "game/assets/ui/glyphs/quit.svg": "0a8b73e3c47f74208ce00149f31e99a573eb4a813613e1d3dfc6a19930f9e206",
+    "game/assets/ui/glyphs/ring.svg": "bed965e335153e3173436577a8db6b0a3a88467b0ea554cc9c793212c30699be",
+    "game/assets/ui/glyphs/screen.svg": "2cd03c9ef4f897b6dda9f202cbee08bea948473df75814e63548982e9bac3d10",
+    "game/assets/ui/glyphs/search.svg": "5ed98a09669381ec3140f57a15f89ed796459e566e048f9b6b11cc35c92326ce",
+    "game/assets/ui/glyphs/search_field.svg": "57940fba0cf712d5fa9980a6efaa98b77ae720778d98f53da8b504fce329fddb",
+    "game/assets/ui/glyphs/sell.svg": "6ed181c1b7252f34b02224d7c50b620748e4851034d9ca1f998d74c1935581eb",
+    "game/assets/ui/glyphs/settings.svg": "cc8484aa7ccc12e456c05bc2f8a32c8819993d9151feaff6358bfdf31e0ab9b2",
+    "game/assets/ui/glyphs/shield.svg": "536aec43011a193a5544ba6f739320b3d44ff215cf02b64c307b57b7fb4df418",
+    "game/assets/ui/glyphs/shop.svg": "79e72d0f602fe192bb0e90fd19edd31d5efc2229569519bbf99a9bc329fcf6d0",
+    "game/assets/ui/glyphs/skill_point.svg": "59e3beae7bc8b4b5492a2010be170a64e9a477a17c91dba943c17889f6cd3f18",
+    "game/assets/ui/glyphs/skills.svg": "a16b33bba1c4134b982f7d1bf28346b7603eb812ca644bf28539598a02294389",
+    "game/assets/ui/glyphs/spear.svg": "462431af480b3e00ec71b3fb158582189591d0f7c6274334ab6517f25d22fefe",
+    "game/assets/ui/glyphs/staff.svg": "f4b6aa77fbd901c568bb0f4a780187ce15ab84c6e7c542320d1c1d98a5402ffb",
+    "game/assets/ui/glyphs/store.svg": "0e598e0f837b84abd54fb64a6c1672f1f9032fa03d5f73a8532ce8e5a81e6993",
+    "game/assets/ui/glyphs/strength.svg": "30ba73e3e90d0f9e00d138bfc298941976f7c060f10fb4b0040c7d0e431eb893",
+    "game/assets/ui/glyphs/sword.svg": "b873b2ad6c65493028401deca423252eb77f5396706a206e6e404325f0c27346",
+    "game/assets/ui/glyphs/traveler.svg": "aa0d87fd18b02695c08441b07868d54503f728c916e9713358f61c779faee5c2",
+    "game/assets/ui/glyphs/unlock.svg": "691328d687338a7e4c30d0bf7df35af2e6913c60aa8f1a1cc3faa54aa3075c60",
+    "game/assets/ui/glyphs/upgrade.svg": "322714e95c57ae9efc3063caa8e46f46984656bb8c90fb97a661fbc68b85da9e",
+    "game/assets/ui/glyphs/withdraw.svg": "f3f63ca0e595340c494b917564eb3930086d03e7b4876f82a5321dcacc884df9",
+    "game/scripts/hud.gd": "9de7a962a93d69afab6e4b7f9468dc88b26be992ff4905a81755fd5411863b28",
+    "game/scripts/hud_art.gd": "d09d5f3d9726102b74edd279dc2c81a4be15b26f43bb7b838c021eb34de7a4ce",
+    "game/scripts/hud_catalog.gd": "2c9ca0ffdf49084095ed5c8d9a6504fa1614b017ff0780e205d05cad0f862828",
+    "game/scripts/hud_growth.gd": "af94c272505bf8012273239f97481083f7deb87d75821480f75f986d95f1e59b",
+    "game/scripts/hud_hero_preview.gd": "2a25fe3c5d1415bd7ac1384a8d92efe92f90f45c4eeddabdabe755d8cd2902d7",
+    "game/scripts/hud_inventory.gd": "62332988bd07d738151293566961a3b210f0057b2074f99a265375401a8ded4c",
+    "game/scripts/hud_settings.gd": "c0703470440113d9fb44ec9b975945be0f76155a3627e243092f377a73adbea0",
+    "game/scripts/hud_shell.gd": "d26b2e3c6e1bcd4943be286717ab04959c4bc287d429e82255c0121fff0c624e",
+    "game/scripts/hud_skill_graph.gd": "fe76f6c5cb097f4b097797c22e6ca176784e97ab8a77e5db473a61eba0cc4bd8",
+    "game/scripts/hud_style.gd": "3bcb6e9c15ec3a4f30564fa906039e3e020fa23d7a6c9264e3a3f44428c72e92",
+    "game/scripts/hud_travel_stamp.gd": "a5827af735cd3c244eb87e371301c2f6b248afae4653c4dfb3b14adaf5268202",
+    "game/scripts/hud_workshop.gd": "cf536278eaf3ee03aaeeb7268abf70b8bfc71830789a2821b76e095bea321aa2",
+    "game/data/hud_ko.tres": "37d38ce22e012f270c6e9d9b8a9352d1ec93292471da05a2414df239233f8889"
+  },
+  "unverified": [
+    "OS Korean IME composition",
+    "screen-reader end-to-end behavior",
+    "Linux graphical driver output",
+    "new combat frame-time benchmark"
+  ]
+}

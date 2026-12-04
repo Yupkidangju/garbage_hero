@@ -1,0 +1,17 @@
+{
+  "prepared_isolated_fixture": true,
+  "reduced_motion": {
+    "opacity": 1,
+    "parent": "pause",
+    "paused": true,
+    "reduced_flash": true
+  },
+  "debug_errors": [],
+  "buy_receipt": {
+    "bag_count": 15,
+    "buy_once": true,
+    "coins": 19990,
+    "paused": true,
+    "selected": 7
+  }
+}

@@ -50,6 +50,7 @@ func _ready() -> void:
 	add_child(hud)
 	hud.command.connect(_command)
 	hud.panel_changed.connect(_panel_changed)
+	hud.panel_switched.connect(_panel_switched)
 	hud.celebrated.connect(_sound)
 	poi = GUARDIAN_POI.new()
 	hud.add_child(poi)
@@ -152,12 +153,13 @@ func _enter(theme: int, rank: int) -> void:
 	poi.hero = player
 	poi.director = director
 	poi.world = world
+	poi.visible = region >= 0 and not hud.panel_open()
 	transitioning = false
 	_update_service()
 	_refresh()
 
 func _physics_process(delta: float) -> void:
-	if not is_instance_valid(player) or transitioning:
+	if not is_instance_valid(player) or transitioning or player.hp <= 0:
 		return
 	combat_lock = maxf(0, combat_lock - delta)
 	ui_clock -= delta
@@ -182,7 +184,7 @@ func _update_service() -> void:
 	if service == "traveler" and not snapshot.get("traveler", {}).get("available", false):
 		service = ""
 
-func _refresh() -> void:
+func _refresh(force_map := false) -> void:
 	if not is_instance_valid(player) or snapshot.is_empty():
 		return
 	var data := snapshot.duplicate()
@@ -193,15 +195,17 @@ func _refresh() -> void:
 			if area.id == district:
 				district_name = area.name
 				break
+	var map_snap: Dictionary = AREA_MAP.snapshot(world, player, director) if (force_map or hud.active == "map") else {}
+	var world_view: Dictionary = director.display_state() if is_instance_valid(director) else {}
 	data.merge({"region": region, "difficulty": difficulty, "hp": player.hp, "max_hp": player.max_hp,
-		"world": director.state if is_instance_valid(director) else {},
-		"area_map": AREA_MAP.snapshot(world, player, director),
+		"world": world_view,
+		"area_map": map_snap,
 		"service": service, "unlocked": unlocked, "cooldowns": player.cooldowns(), "terrain": player.terrain_state(), "district": district_name,
 		"boss": director.guardian_info() if is_instance_valid(director) else {}}, true)
 	hud.refresh(data)
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not is_instance_valid(player) or transitioning or hud.panel_open():
+	if not is_instance_valid(player) or transitioning or player.hp <= 0 or is_instance_valid(error_layer) or hud.panel_open():
 		return
 	if event.is_action_pressed("interact"):
 		_update_service()
@@ -222,7 +226,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("skills"):
 		hud.open_panel("skills")
 	elif event.is_action_pressed("map"):
-		_refresh()
+		_refresh(true)
 		hud.open_panel("map")
 	elif event.is_action_pressed("ui_cancel"):
 		hud.open_panel("pause")
@@ -232,11 +236,20 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _panel_changed(opened: bool) -> void:
 	get_tree().paused = opened or is_instance_valid(error_layer)
-	poi.visible = not opened
+	if is_instance_valid(poi):
+		poi.visible = not opened and region >= 0
+	if opened and hud.active == "map":
+		_refresh(true)
+
+func _panel_switched(kind: String) -> void:
+	if kind == "map":
+		_refresh(true)
 
 func _open_nearby_cache() -> void:
+	if world.cache_near(player.position) != nearby_cache:
+		return
 	for cache: Dictionary in world.cache_points():
-		if cache.id == nearby_cache and player.position.distance_to(cache.pos) <= 2.5:
+		if cache.id == nearby_cache:
 			if not session.open_cache(region, difficulty, nearby_cache, cache.pos):
 				if session.last_error == preload("res://data/loot_rules.gd").caption("SAVE_FAILED"):
 					_show_retry(session.open_cache.bind(region, difficulty, nearby_cache, cache.pos))
@@ -247,7 +260,7 @@ func _open_nearby_cache() -> void:
 			return
 
 func _command(action: String, args: Dictionary) -> void:
-	if shutting_down or transitioning:
+	if shutting_down or transitioning or is_instance_valid(error_layer):
 		return
 	match action:
 		"travel":
@@ -257,14 +270,13 @@ func _command(action: String, args: Dictionary) -> void:
 				hud.close_panel()
 				transitioning = true
 				_enter.call_deferred(target, rank)
-		"return":
-			if service == "return" and combat_lock <= 0:
-				_return_to_town()
 		"settings":
 			feedback.merge(args, true)
 			feedback.shake_enabled = args.get("screen_shake", feedback.shake_enabled)
 			if is_instance_valid(player):
 				player.set_feedback(feedback.shake_enabled, feedback.reduced_flash)
+			if is_instance_valid(poi):
+				poi.text_scale = float(args.get("text_scale", 1.0))
 		"quit":
 			_request_exit()
 		_:
@@ -273,7 +285,7 @@ func _command(action: String, args: Dictionary) -> void:
 	_refresh()
 
 func _player_cue(kind: String) -> void:
-	if kind in ["hit", "hurt"]:
+	if kind in ["hit", "hurt", "death"]:
 		combat_lock = 3.0
 	_sound(kind)
 
@@ -281,6 +293,9 @@ func _on_death() -> void:
 	if transitioning:
 		return
 	transitioning = true
+	if is_instance_valid(director):
+		director.halted = true
+		director.set_physics_process(false)
 	_finish_death.call_deferred()
 
 func _finish_death() -> void:
@@ -288,7 +303,16 @@ func _finish_death() -> void:
 		_show_retry(_return_to_town)
 
 func _return_to_town() -> bool:
+	var prev_halted := false
+	if is_instance_valid(director):
+		prev_halted = director.halted
+		director.halted = true
+		director.set_physics_process(false)
+		director.flush_rest()
 	if not session.act("return", {}):
+		if is_instance_valid(director) and not prev_halted:
+			director.halted = false
+			director.set_physics_process(true)
 		return false
 	transitioning = true
 	hud.close_panel()
@@ -314,16 +338,21 @@ func _show_retry(task: Callable) -> void:
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var box := VBoxContainer.new()
 	center.add_child(box)
+	var scale_f: float = float(hud.prefs.prefs.get("text_scale", 1.0)) if is_instance_valid(hud) and hud.prefs != null else 1.0
 	error_text = Label.new()
 	error_text.text = session.last_error if not session.last_error.is_empty() else tr("SAVE_RETRY_TITLE")
 	error_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	error_text.custom_minimum_size.x = 330
+	error_text.custom_minimum_size.x = roundi(340.0 * scale_f)
+	error_text.add_theme_font_size_override("font_size", roundi(16.0 * scale_f))
 	box.add_child(error_text)
 	var retry := Button.new()
 	retry.text = tr("SAVE_RETRY_ACTION")
+	retry.add_theme_font_size_override("font_size", roundi(15.0 * scale_f))
 	box.add_child(retry)
 	retry.grab_focus()
 	retry.pressed.connect(_retry_saves)
+	if is_instance_valid(hud):
+		hud.error_modal_active = true
 
 func _retry_saves() -> void:
 	while not retry_tasks.is_empty():
@@ -335,6 +364,8 @@ func _retry_saves() -> void:
 		retry_tasks.pop_front()
 	error_layer.queue_free()
 	error_layer = null
+	if is_instance_valid(hud):
+		hud.error_modal_active = false
 	get_tree().paused = hud.panel_open()
 
 func _setup_sound() -> void:
@@ -344,6 +375,7 @@ func _setup_sound() -> void:
 			sounds[clip] = load(path)
 	for i in 8:
 		var voice := AudioStreamPlayer.new()
+		voice.process_mode = Node.PROCESS_MODE_ALWAYS
 		add_child(voice)
 		voices.append(voice)
 

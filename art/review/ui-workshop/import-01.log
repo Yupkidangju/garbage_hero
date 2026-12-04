@@ -1,0 +1,190 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+[   0% ] [90m[1mfirst_scan_filesystem[22m | Started 프로젝트 초기화 (5 steps)[39m[0m
+[   0% ] [90m[1mfirst_scan_filesystem[22m | 파일 구조 스캔 중...[39m[0m
+[  16% ] [90m[1mfirst_scan_filesystem[22m | 전역 클래스 이름을 불러오는 중...[39m[0m
+[  33% ] [90m[1mfirst_scan_filesystem[22m | GDExtensions 검증 중...[39m[0m
+[  50% ] [90m[1mfirst_scan_filesystem[22m | 오토로드 스크립트를 만드는 중...[39m[0m
+[  66% ] [90m[1mfirst_scan_filesystem[22m | 플러그인을 초기화 중...[39m[0m
+[  83% ] [90m[1mfirst_scan_filesystem[22m | 파일 스캔 시작 중...[39m[0m
+[92m[ DONE ][39m [1mfirst_scan_filesystem[22m
+[0m
+[   0% ] [90m[1mupdate_scripts_classes[22m | Started 전역 클래스를 등록하는 중... (5 steps)[39m[0m
+[   0% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  16% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  33% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  50% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  66% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[92m[ DONE ][39m [1mupdate_scripts_classes[22m
+[0m
+[   0% ] [90m[1m_update_scan_actions[22m | Started 액션 스캔 중... (51 steps)[39m[0m
+[   0% ] [90m[1m_update_scan_actions[22m | agility.svg[39m[0m
+[   1% ] [90m[1m_update_scan_actions[22m | all.svg[39m[0m
+[   3% ] [90m[1m_update_scan_actions[22m | armor.svg[39m[0m
+[   5% ] [90m[1m_update_scan_actions[22m | back.svg[39m[0m
+[   7% ] [90m[1m_update_scan_actions[22m | boots.svg[39m[0m
+[   9% ] [90m[1m_update_scan_actions[22m | bow.svg[39m[0m
+[  11% ] [90m[1m_update_scan_actions[22m | buy.svg[39m[0m
+[  13% ] [90m[1m_update_scan_actions[22m | check.svg[39m[0m
+[  15% ] [90m[1m_update_scan_actions[22m | chest.svg[39m[0m
+[  17% ] [90m[1m_update_scan_actions[22m | close.svg[39m[0m
+[  19% ] [90m[1m_update_scan_actions[22m | coach.svg[39m[0m
+[  21% ] [90m[1m_update_scan_actions[22m | coin.svg[39m[0m
+[  23% ] [90m[1m_update_scan_actions[22m | controls.svg[39m[0m
+[  25% ] [90m[1m_update_scan_actions[22m | critical.svg[39m[0m
+[  26% ] [90m[1m_update_scan_actions[22m | elder.svg[39m[0m
+[  28% ] [90m[1m_update_scan_actions[22m | equip.svg[39m[0m
+[  30% ] [90m[1m_update_scan_actions[22m | experience.svg[39m[0m
+[  32% ] [90m[1m_update_scan_actions[22m | filter.svg[39m[0m
+[  34% ] [90m[1m_update_scan_actions[22m | forward.svg[39m[0m
+[  36% ] [90m[1m_update_scan_actions[22m | heart.svg[39m[0m
+[  38% ] [90m[1m_update_scan_actions[22m | helmet.svg[39m[0m
+[  40% ] [90m[1m_update_scan_actions[22m | inventory.svg[39m[0m
+[  42% ] [90m[1m_update_scan_actions[22m | keyboard.svg[39m[0m
+[  44% ] [90m[1m_update_scan_actions[22m | lock.svg[39m[0m
+[  46% ] [90m[1m_update_scan_actions[22m | mace.svg[39m[0m
+[  48% ] [90m[1m_update_scan_actions[22m | map.svg[39m[0m
+[  50% ] [90m[1m_update_scan_actions[22m | merge.svg[39m[0m
+[  51% ] [90m[1m_update_scan_actions[22m | necklace.svg[39m[0m
+[  53% ] [90m[1m_update_scan_actions[22m | ongoing.svg[39m[0m
+[  55% ] [90m[1m_update_scan_actions[22m | pause.svg[39m[0m
+[  57% ] [90m[1m_update_scan_actions[22m | play.svg[39m[0m
+[  59% ] [90m[1m_update_scan_actions[22m | plus.svg[39m[0m
+[  61% ] [90m[1m_update_scan_actions[22m | quit.svg[39m[0m
+[  63% ] [90m[1m_update_scan_actions[22m | ring.svg[39m[0m
+[  65% ] [90m[1m_update_scan_actions[22m | screen.svg[39m[0m
+[  67% ] [90m[1m_update_scan_actions[22m | search.svg[39m[0m
+[  69% ] [90m[1m_update_scan_actions[22m | sell.svg[39m[0m
+[  71% ] [90m[1m_update_scan_actions[22m | settings.svg[39m[0m
+[  73% ] [90m[1m_update_scan_actions[22m | shield.svg[39m[0m
+[  75% ] [90m[1m_update_scan_actions[22m | shop.svg[39m[0m
+[  76% ] [90m[1m_update_scan_actions[22m | skills.svg[39m[0m
+[  78% ] [90m[1m_update_scan_actions[22m | skill_point.svg[39m[0m
+[  80% ] [90m[1m_update_scan_actions[22m | spear.svg[39m[0m
+[  82% ] [90m[1m_update_scan_actions[22m | staff.svg[39m[0m
+[  84% ] [90m[1m_update_scan_actions[22m | store.svg[39m[0m
+[  86% ] [90m[1m_update_scan_actions[22m | strength.svg[39m[0m
+[  88% ] [90m[1m_update_scan_actions[22m | sword.svg[39m[0m
+[  90% ] [90m[1m_update_scan_actions[22m | traveler.svg[39m[0m
+[  92% ] [90m[1m_update_scan_actions[22m | unlock.svg[39m[0m
+[  94% ] [90m[1m_update_scan_actions[22m | upgrade.svg[39m[0m
+[  96% ] [90m[1m_update_scan_actions[22m | withdraw.svg[39m[0m
+[92m[ DONE ][39m [1m_update_scan_actions[22m
+[0m
+[   0% ] [90m[1mreimport[22m | Started 애셋 (다시) 가져오는 중 (51 steps)[39m[0m
+[   0% ] [90m[1mreimport[22m | 다시 가져올 파일을 준비 중...[39m[0m
+[   1% ] [90m[1mreimport[22m | 다시 가져올 파일을 준비 중...[39m[0m
+[   3% ] [90m[1mreimport[22m | 다시 가져올 파일을 준비 중...[39m[0m
+[   5% ] [90m[1mreimport[22m | 다시 가져올 파일을 준비 중...[39m[0m
+[   7% ] [90m[1mreimport[22m | 다시 가져올 파일을 준비 중...[39m[0m
+[   9% ] [90m[1mreimport[22m | 다시 가져올 파일을 준비 중...[39m[0m
+[  11% ] [90m[1mreimport[22m | 다시 가져올 파일을 준비 중...[39m[0m
+[  13% ] [90m[1mreimport[22m | 다시 가져올 파일을 준비 중...[39m[0m
+[  15% ] [90m[1mreimport[22m | 다시 가져올 파일을 준비 중...[39m[0m
+[  17% ] [90m[1mreimport[22m | 다시 가져올 파일을 준비 중...[39m[0m
+[  19% ] [90m[1mreimport[22m | 다시 가져올 파일을 준비 중...[39m[0m
+[  21% ] [90m[1mreimport[22m | 다시 가져올 파일을 준비 중...[39m[0m
+[  23% ] [90m[1mreimport[22m | 다시 가져올 파일을 준비 중...[39m[0m
+[  25% ] [90m[1mreimport[22m | 다시 가져올 파일을 준비 중...[39m[0m
+[  26% ] [90m[1mreimport[22m | 다시 가져올 파일을 준비 중...[39m[0m
+[  28% ] [90m[1mreimport[22m | 다시 가져올 파일을 준비 중...[39m[0m
+[  30% ] [90m[1mreimport[22m | 다시 가져올 파일을 준비 중...[39m[0m
+[  32% ] [90m[1mreimport[22m | 다시 가져올 파일을 준비 중...[39m[0m
+[  34% ] [90m[1mreimport[22m | 다시 가져올 파일을 준비 중...[39m[0m
+[  36% ] [90m[1mreimport[22m | 다시 가져올 파일을 준비 중...[39m[0m
+[  38% ] [90m[1mreimport[22m | 다시 가져올 파일을 준비 중...[39m[0m
+[  40% ] [90m[1mreimport[22m | 다시 가져올 파일을 준비 중...[39m[0m
+[  42% ] [90m[1mreimport[22m | 다시 가져올 파일을 준비 중...[39m[0m
+[  44% ] [90m[1mreimport[22m | 다시 가져올 파일을 준비 중...[39m[0m
+[  46% ] [90m[1mreimport[22m | 다시 가져올 파일을 준비 중...[39m[0m
+[  48% ] [90m[1mreimport[22m | 다시 가져올 파일을 준비 중...[39m[0m
+[  50% ] [90m[1mreimport[22m | 다시 가져올 파일을 준비 중...[39m[0m
+[  51% ] [90m[1mreimport[22m | 다시 가져올 파일을 준비 중...[39m[0m
+[  53% ] [90m[1mreimport[22m | 다시 가져올 파일을 준비 중...[39m[0m
+[  55% ] [90m[1mreimport[22m | 다시 가져올 파일을 준비 중...[39m[0m
+[  57% ] [90m[1mreimport[22m | 다시 가져올 파일을 준비 중...[39m[0m
+[  59% ] [90m[1mreimport[22m | 다시 가져올 파일을 준비 중...[39m[0m
+[  61% ] [90m[1mreimport[22m | 다시 가져올 파일을 준비 중...[39m[0m
+[  63% ] [90m[1mreimport[22m | 다시 가져올 파일을 준비 중...[39m[0m
+[  65% ] [90m[1mreimport[22m | 다시 가져올 파일을 준비 중...[39m[0m
+[  67% ] [90m[1mreimport[22m | 다시 가져올 파일을 준비 중...[39m[0m
+[  69% ] [90m[1mreimport[22m | 다시 가져올 파일을 준비 중...[39m[0m
+[  71% ] [90m[1mreimport[22m | 다시 가져올 파일을 준비 중...[39m[0m
+[  73% ] [90m[1mreimport[22m | 다시 가져올 파일을 준비 중...[39m[0m
+[  75% ] [90m[1mreimport[22m | 다시 가져올 파일을 준비 중...[39m[0m
+[  76% ] [90m[1mreimport[22m | 다시 가져올 파일을 준비 중...[39m[0m
+[  78% ] [90m[1mreimport[22m | 다시 가져올 파일을 준비 중...[39m[0m
+[  80% ] [90m[1mreimport[22m | 다시 가져올 파일을 준비 중...[39m[0m
+[  82% ] [90m[1mreimport[22m | 다시 가져올 파일을 준비 중...[39m[0m
+[  84% ] [90m[1mreimport[22m | 다시 가져올 파일을 준비 중...[39m[0m
+[  86% ] [90m[1mreimport[22m | 다시 가져올 파일을 준비 중...[39m[0m
+[  88% ] [90m[1mreimport[22m | 다시 가져올 파일을 준비 중...[39m[0m
+[  90% ] [90m[1mreimport[22m | 다시 가져올 파일을 준비 중...[39m[0m
+[  92% ] [90m[1mreimport[22m | 다시 가져올 파일을 준비 중...[39m[0m
+[  94% ] [90m[1mreimport[22m | 다시 가져올 파일을 준비 중...[39m[0m
+[  96% ] [90m[1mreimport[22m | 다시 가져올 파일을 준비 중...[39m[0m
+[   0% ] [90m[1mreimport[22m | 다시 가져오기 전 작업을 수행 중...[39m[0m
+[   0% ] [90m[1mreimport[22m | merge.svg[39m[0m
+[   0% ] [90m[1mreimport[22m | merge.svg[39m[0m
+[   1% ] [90m[1mreimport[22m | necklace.svg[39m[0m
+[   3% ] [90m[1mreimport[22m | ongoing.svg[39m[0m
+[   5% ] [90m[1mreimport[22m | pause.svg[39m[0m
+[   7% ] [90m[1mreimport[22m | play.svg[39m[0m
+[   9% ] [90m[1mreimport[22m | plus.svg[39m[0m
+[  11% ] [90m[1mreimport[22m | quit.svg[39m[0m
+[  13% ] [90m[1mreimport[22m | ring.svg[39m[0m
+[  15% ] [90m[1mreimport[22m | screen.svg[39m[0m
+[  17% ] [90m[1mreimport[22m | search.svg[39m[0m
+[  19% ] [90m[1mreimport[22m | sell.svg[39m[0m
+[  21% ] [90m[1mreimport[22m | settings.svg[39m[0m
+[  23% ] [90m[1mreimport[22m | shield.svg[39m[0m
+[  25% ] [90m[1mreimport[22m | shop.svg[39m[0m
+[  26% ] [90m[1mreimport[22m | skills.svg[39m[0m
+[  28% ] [90m[1mreimport[22m | skill_point.svg[39m[0m
+[  30% ] [90m[1mreimport[22m | spear.svg[39m[0m
+[  32% ] [90m[1mreimport[22m | staff.svg[39m[0m
+[  34% ] [90m[1mreimport[22m | store.svg[39m[0m
+[  36% ] [90m[1mreimport[22m | strength.svg[39m[0m
+[  38% ] [90m[1mreimport[22m | sword.svg[39m[0m
+[  40% ] [90m[1mreimport[22m | traveler.svg[39m[0m
+[  42% ] [90m[1mreimport[22m | unlock.svg[39m[0m
+[  44% ] [90m[1mreimport[22m | upgrade.svg[39m[0m
+[  46% ] [90m[1mreimport[22m | withdraw.svg[39m[0m
+[  48% ] [90m[1mreimport[22m | agility.svg[39m[0m
+[  50% ] [90m[1mreimport[22m | all.svg[39m[0m
+[  51% ] [90m[1mreimport[22m | armor.svg[39m[0m
+[  53% ] [90m[1mreimport[22m | back.svg[39m[0m
+[  55% ] [90m[1mreimport[22m | boots.svg[39m[0m
+[  57% ] [90m[1mreimport[22m | bow.svg[39m[0m
+[  59% ] [90m[1mreimport[22m | buy.svg[39m[0m
+[  61% ] [90m[1mreimport[22m | check.svg[39m[0m
+[  63% ] [90m[1mreimport[22m | chest.svg[39m[0m
+[  65% ] [90m[1mreimport[22m | close.svg[39m[0m
+[  67% ] [90m[1mreimport[22m | coach.svg[39m[0m
+[  69% ] [90m[1mreimport[22m | coin.svg[39m[0m
+[  71% ] [90m[1mreimport[22m | controls.svg[39m[0m
+[  73% ] [90m[1mreimport[22m | critical.svg[39m[0m
+[  75% ] [90m[1mreimport[22m | elder.svg[39m[0m
+[  76% ] [90m[1mreimport[22m | equip.svg[39m[0m
+[  78% ] [90m[1mreimport[22m | experience.svg[39m[0m
+[  80% ] [90m[1mreimport[22m | filter.svg[39m[0m
+[  82% ] [90m[1mreimport[22m | forward.svg[39m[0m
+[  84% ] [90m[1mreimport[22m | heart.svg[39m[0m
+[  86% ] [90m[1mreimport[22m | helmet.svg[39m[0m
+[  88% ] [90m[1mreimport[22m | inventory.svg[39m[0m
+[  90% ] [90m[1mreimport[22m | keyboard.svg[39m[0m
+[  92% ] [90m[1mreimport[22m | lock.svg[39m[0m
+[  94% ] [90m[1mreimport[22m | mace.svg[39m[0m
+[  96% ] [90m[1mreimport[22m | map.svg[39m[0m
+[  98% ] [90m[1mreimport[22m | 애셋 가져오기 마무리 중...[39m[0m
+[92m[ DONE ][39m [1mreimport[22m
+[0m
+[   0% ] [90m[1mreimport[22m | Started 애셋 (다시) 가져오는 중 (51 steps)[39m[0m
+[   0% ] [90m[1mreimport[22m | 다시 가져오기 후 작업을 수행 중...[39m[0m
+[92m[ DONE ][39m [1mreimport[22m
+[0m
+[   0% ] [90m[1mloading_editor_layout[22m | Started 편집기를 불러오는 중 (5 steps)[39m[0m
+[   0% ] [90m[1mloading_editor_layout[22m | 편집기 레이아웃을 불러오는 중...[39m[0m
+[  16% ] [90m[1mloading_editor_layout[22m | 독을 불러오는 중...[39m[0m
+[92m[ DONE ][39m [1mloading_editor_layout[22m
+[0m

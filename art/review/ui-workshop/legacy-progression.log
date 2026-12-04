@@ -1,0 +1,25 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+ERROR: PROGRESSION_UI Unavailable button Skillhook
+   at: push_error (core/variant/variant_utility.cpp:1023)
+   GDScript backtrace (most recent call first):
+       [0] _failure (res://../tests/progression_input.gd:39)
+       [1] _click (res://../tests/progression_input.gd:76)
+       [2] _verify (res://../tests/progression_input.gd:161)
+       [3] _click (res://../tests/progression_input.gd:112)
+       [4] _settle (res://../tests/progression_input.gd:43)
+ERROR: PROGRESSION_UI Unavailable button Assign2
+   at: push_error (core/variant/variant_utility.cpp:1023)
+   GDScript backtrace (most recent call first):
+       [0] _failure (res://../tests/progression_input.gd:39)
+       [1] _click (res://../tests/progression_input.gd:76)
+       [2] _verify (res://../tests/progression_input.gd:162)
+       [3] _click (res://../tests/progression_input.gd:112)
+       [4] _settle (res://../tests/progression_input.gd:43)
+ERROR: PROGRESSION_UI Skill reassignment
+   at: push_error (core/variant/variant_utility.cpp:1023)
+   GDScript backtrace (most recent call first):
+       [0] _failure (res://../tests/progression_input.gd:39)
+       [1] _verify (res://../tests/progression_input.gd:163)
+       [2] _click (res://../tests/progression_input.gd:112)
+       [3] _settle (res://../tests/progression_input.gd:43)

@@ -53,6 +53,7 @@ static func for_gear(action: String, gear: Dictionary) -> Dictionary:
 	var result: Dictionary = MOVES.get(action, {}).duplicate(true)
 	if int(gear.get("design",-1)) < 29 or action not in ["attack1","attack2","attack3","bow","staff","spear","mace"]:
 		return result
+	var base_frames: int = int(result.get("windup", 0)) + int(result.get("active", 0)) + int(result.get("recovery", 0))
 	var profile: Dictionary = GEAR_PROFILES.get(str(gear.get("visual",{}).get("shape","")),{})
 	for key in ["windup","recovery","range","speed","angle"]:
 		if profile.has(key):
@@ -60,4 +61,8 @@ static func for_gear(action: String, gear: Dictionary) -> Dictionary:
 	for key in ["windup","recovery"]:
 		result[key] = int(result[key])+int(profile.get(key+"_delta",0))
 	result.range *= float(profile.get("range_scale",1.0))
+	var new_frames: int = int(result.get("windup", 0)) + int(result.get("active", 0)) + int(result.get("recovery", 0))
+	if base_frames > 0 and new_frames > base_frames and result.has("power"):
+		# 저속·중량 무기의 공격 프레임 증가분에 비례해 모션 배율을 보정해 후반 무기 DPS 역전을 방지한다.
+		result.power = float(result.power) * (float(new_frames) / float(base_frames))
 	return result

@@ -61,7 +61,13 @@ var _hurt_grace := 0.0
 var _death_time := 0.0
 var _pointer_aim := false
 var _wait_for_release := false
+var _wait_release_actions: Array[String] = []
+var _unpause_grace := 0
+var _pending_mouse_attack := false
+var _mouse_attack_unhandled := false
+var _latched_actions: Dictionary = {}
 var _keyboard_aim := false
+var _crit_damage_mult := 1.5
 var _rng := RandomNumberGenerator.new()
 
 var _pivot := Node3D.new()
@@ -159,6 +165,12 @@ func configure_build(gear: Dictionary, stats: Dictionary, progression: Dictionar
 	_gear = gear.duplicate(true)
 	_equipment = equipment.duplicate(true)
 	_effects = stats.get("effects", {}).duplicate(true)
+	var attr_agi := int(progression.get("attributes", {}).get("agility", 0))
+	var eq_crit := 0
+	for sl in equipment.values():
+		if sl is Dictionary:
+			eq_crit += int(sl.get("crit", 0))
+	_crit_damage_mult = 1.5 + float(maxi(0, eq_crit + attr_agi - 100)) * 0.01
 	_grade = int(gear.get("grade", -1))
 	var shield: Dictionary = equipment.get("shield", {})
 	_has_shield = not shield.is_empty() and _weapon_type in ["sword", "mace"]
@@ -246,7 +258,15 @@ func _slot_skill(index: int) -> String:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_UNPAUSED:
-		_wait_for_release = Input.is_action_pressed("attack")
+		_unpause_grace = 2
+		_wait_release_actions.clear()
+		for act_name: String in ["attack", "dodge", "hook", "spin", "slam"]:
+			if Input.is_action_pressed(act_name):
+				_wait_release_actions.append(act_name)
+		_wait_for_release = "attack" in _wait_release_actions
+		_latched_actions.clear()
+		_pending_mouse_attack = false
+		_mouse_attack_unhandled = false
 
 
 func _input(event: InputEvent) -> void:
@@ -256,9 +276,30 @@ func _input(event: InputEvent) -> void:
 		if event.relative.length_squared() > 0.1:
 			_pointer_aim = true
 			_keyboard_aim = false
-	elif event.is_action_pressed("attack"):
+	elif event is InputEventMouseButton and event.pressed and event.is_action_pressed("attack"):
+		_pending_mouse_attack = true
+		_mouse_attack_unhandled = false
+	elif event is InputEventKey and event.pressed and event.is_action_pressed("attack"):
+		_pointer_aim = false
+		_keyboard_aim = true
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if preview_mode or hp <= 0:
+		return
+	if event.is_action_pressed("attack"):
 		_pointer_aim = event is InputEventMouseButton
 		_keyboard_aim = not _pointer_aim
+		if event is InputEventMouseButton:
+			_mouse_attack_unhandled = true
+		_latched_actions["attack"] = true
+	elif event.is_action_pressed("dodge"):
+		_latched_actions["dodge"] = true
+	else:
+		for act_name: String in MoveBook.SLOT_ACTIONS:
+			if event.is_action_pressed(act_name):
+				_latched_actions[act_name] = true
+				break
 
 
 func _physics_process(delta: float) -> void:
@@ -269,8 +310,15 @@ func _physics_process(delta: float) -> void:
 		_timers[key] = maxf(0.0, float(_timers[key])-delta)
 	_hurt_grace = maxf(0.0, _hurt_grace-delta)
 	_dodge_safe = false
-	if _wait_for_release and not Input.is_action_pressed("attack"):
-		_wait_for_release = false
+	if not preview_mode:
+		var pass_through := _move in ["dodge", "rush"] and _frame >= int(_spec.get("windup", 0)) and _frame < int(_spec.get("windup", 0)) + int(_spec.get("active", 0))
+		collision_mask = 1 if pass_through else (1 | 4)
+	for i in range(_wait_release_actions.size() - 1, -1, -1):
+		if not Input.is_action_pressed(_wait_release_actions[i]):
+			_wait_release_actions.remove_at(i)
+	_wait_for_release = "attack" in _wait_release_actions
+	if _unpause_grace > 0:
+		_unpause_grace -= 1
 	var motion := Vector3.ZERO
 	if hp <= 0:
 		_death_time -= delta
@@ -285,7 +333,9 @@ func _physics_process(delta: float) -> void:
 	else:
 		var stick := Input.get_vector("move_left", "move_right", "move_up", "move_down")
 		var walk := SCREEN_RIGHT*stick.x + SCREEN_DOWN*stick.y
-		var pressed := Input.is_action_just_pressed("attack") and not _wait_for_release
+		var mouse_blocked := _pending_mouse_attack and not _mouse_attack_unhandled
+		var raw_attack := _latched_actions.has("attack") or (Input.is_action_just_pressed("attack") and not mouse_blocked)
+		var pressed := raw_attack and not _wait_for_release and _unpause_grace == 0
 		_handle_controls(walk, pressed)
 		if _move.is_empty():
 			motion = walk * _speed
@@ -296,6 +346,9 @@ func _physics_process(delta: float) -> void:
 			motion = _tick_move(delta)
 		if _tree != null:
 			_tree.set("parameters/Locomotion/blend_position", minf(1.0, motion.length()/SPEED))
+	_latched_actions.clear()
+	_pending_mouse_attack = false
+	_mouse_attack_unhandled = false
 	var safe_motion := _constrained_motion(motion * delta, true)/delta
 	velocity.x = safe_motion.x
 	velocity.z = safe_motion.z
@@ -332,7 +385,10 @@ func _advance_action_frame() -> void:
 func _refresh_surface(delta: float) -> void:
 	_wet_time = maxf(0.0, _wet_time-delta)
 	_blocked_surface_time = maxf(0.0,_blocked_surface_time-delta)
-	_surface = terrain_world.call("surface_at", global_position) if is_instance_valid(terrain_world) else {"kind":"ground", "speed":1.0, "walkable":true}
+	if is_instance_valid(terrain_world):
+		_surface = terrain_world.call("movement_surface_at", global_position) if terrain_world.has_method("movement_surface_at") else terrain_world.call("surface_at", global_position)
+	else:
+		_surface = {"kind":"ground", "speed":1.0, "walkable":true}
 	if _surface.get("kind", "ground") in ["shallow", "swamp"]:
 		_wet_time = 3.5
 
@@ -341,10 +397,15 @@ func _constrained_motion(displacement: Vector3, slow: bool) -> Vector3:
 	if not is_instance_valid(terrain_world):
 		return displacement
 	if slow:
-		displacement *= clampf(float(_surface.get("speed",1.0)),0.0,1.0)
+		var mult := clampf(float(_surface.get("speed", 1.0)), 0.0, 1.0)
+		if mult <= 0.01 and not displacement.is_zero_approx():
+			# 깊은 물/경계 안에 밀려 들어왔을 때 탈출 이동이 영구 정지하지 않도록 최소 속도를 보장한다.
+			mult = 0.55
+		displacement *= mult
 	var adjusted: Vector3 = terrain_world.call("constrain_motion", global_position, displacement, BODY_RADIUS)
 	if adjusted.distance_squared_to(displacement)>0.000001:
-		var intended: Dictionary = terrain_world.call("surface_at",global_position+displacement+displacement.normalized()*BODY_RADIUS)
+		var probe_pos := global_position+displacement+displacement.normalized()*BODY_RADIUS
+		var intended: Dictionary = terrain_world.call("movement_surface_at", probe_pos) if terrain_world.has_method("movement_surface_at") else terrain_world.call("surface_at", probe_pos)
 		if str(intended.get("kind","")) == "deep":
 			_blocked_surface_time = 0.8
 	return adjusted
@@ -363,14 +424,17 @@ func _surface_feedback(displacement: Vector3) -> void:
 
 
 func _handle_controls(walk: Vector3, attack_pressed: bool) -> void:
-	var dodge_pressed: bool = Input.is_action_just_pressed("dodge") and _timers.dodge <= 0.0
+	var dodge_ok := _unpause_grace == 0 and "dodge" not in _wait_release_actions
+	var dodge_pressed: bool = dodge_ok and (_latched_actions.has("dodge") or Input.is_action_just_pressed("dodge")) and _timers.dodge <= 0.0
 	if _move.is_empty():
 		if dodge_pressed:
 			_start_move("dodge", walk.normalized() if not walk.is_zero_approx() else facing)
 			return
 		for i in MoveBook.SLOT_ACTIONS.size():
+			var act_name: String = MoveBook.SLOT_ACTIONS[i]
 			var skill := _slot_skill(i)
-			if Input.is_action_just_pressed(MoveBook.SLOT_ACTIONS[i]) and int(_ranks.get(skill, 0)) > 0 and _timers.get(skill, 1.0) <= 0.0:
+			var slot_ok := _unpause_grace == 0 and act_name not in _wait_release_actions
+			if slot_ok and (_latched_actions.has(act_name) or Input.is_action_just_pressed(act_name)) and int(_ranks.get(skill, 0)) > 0 and _timers.get(skill, 1.0) <= 0.0:
 				_start_move(skill, _aim(facing))
 				return
 		if attack_pressed:
@@ -548,44 +612,82 @@ func _sector_hits() -> void:
 		_hit(enemy, Vector3.ZERO)
 
 
+func _ground_point(pos: Vector3, lift: float = 0.72) -> Vector3:
+	if is_instance_valid(terrain_world) and terrain_world.has_method("ground_at"):
+		return Vector3(pos.x, float(terrain_world.call("ground_at", pos)) + lift, pos.z)
+	return Vector3(pos.x, pos.y + lift, pos.z)
+
+
+func _in_entry_safe_zone() -> bool:
+	if not is_instance_valid(terrain_world) or int(terrain_world.get("region")) < 0:
+		return false
+	var entry: Vector3 = terrain_world.call("entry_point")
+	return Vector2(global_position.x - entry.x, global_position.z - entry.z).length_squared() <= 4.0 * 4.0
+
+
 func _has_clear_path(enemy: Node3D) -> bool:
-	var height := Vector3.UP * 0.65
-	var query := PhysicsRayQueryParameters3D.create(global_position+height, enemy.global_position+height, 1)
-	return get_world_3d().direct_space_state.intersect_ray(query).is_empty()
+	var start := global_position
+	var finish := enemy.global_position
+	var flat_dist := Vector2(finish.x - start.x, finish.z - start.z).length()
+	var steps := maxi(1, ceili(flat_dist / 1.1))
+	var space := get_world_3d().direct_space_state
+	var prev := _ground_point(start, 0.72)
+	for i in range(1, steps + 1):
+		var t := float(i) / float(steps)
+		var sample := start.lerp(finish, t)
+		var curr := _ground_point(sample, 0.72)
+		var query := PhysicsRayQueryParameters3D.create(prev, curr, 1)
+		if not space.intersect_ray(query).is_empty():
+			return false
+		prev = curr
+	return true
 
 
 func _release_projectiles() -> void:
+	if not preview_mode and _in_entry_safe_zone():
+		_emit_cue(_move)
+		return
 	var chest := global_position + Vector3.UP * 0.72
-	var origin := _bone_world(_grip_bone) if _grip_bone >= 0 else chest
-	var pierce := int(_strike_effects.pierce)
-	var excluded: Array[RID] = []
+	var base_origin := _bone_world(_grip_bone) if _grip_bone >= 0 else chest
 	if _move == "staff" and _tip_bone >= 0:
-		origin += origin.direction_to(_bone_world(_tip_bone)) * _weapon_tip_length()
-	# 무기 끝이 이미 벽이나 적 너머에 있을 때도 첫 장애물이 투사체를 받아낸다.
-	if not preview_mode and not origin.is_equal_approx(chest):
-		var query := PhysicsRayQueryParameters3D.create(chest, origin, 1 | 4)
-		query.hit_from_inside = true
-		var contact := get_world_3d().direct_space_state.intersect_ray(query)
-		if not contact.is_empty():
-			var body := contact.collider as Node3D
-			if body != null and body.is_in_group("enemies"):
-				if body is CollisionObject3D:
-					excluded.append(body.get_rid())
-				_projectile_hit(body, _strike_power, _strike_critical, chest.direction_to(origin), _strike_effects)
-				if pierce > 0:
-					pierce -= 1
-					origin = contact.position
-				else:
-					_emit_cue(_move)
-					return
-			else:
-				_emit_cue(_move)
-				return
-	var reach := maxf(0.05, float(_spec.range)-origin.distance_to(chest))
+		base_origin += base_origin.direction_to(_bone_world(_tip_bone)) * _weapon_tip_length()
+	if is_instance_valid(terrain_world) and terrain_world.has_method("ground_at"):
+		var min_y: float = float(terrain_world.call("ground_at", base_origin)) + 0.38
+		base_origin.y = maxf(base_origin.y, min_y)
 	var spread := [-17.0, 0.0, 17.0] if _move == "volley" else [0.0]
+	var space := get_world_3d().direct_space_state
 	for degrees in spread:
 		var heading := facing.rotated(Vector3.UP, deg_to_rad(degrees))
-		var direction := _shot_direction(origin, chest, heading, _spec.range, excluded)
+		var origin := base_origin
+		var pierce := int(_strike_effects.pierce)
+		var excluded: Array[RID] = []
+		var blocked := false
+		# 각 탄환별로 근접 벽·적 충돌을 독립 판정해 volley 3발이 1발 피격으로 전탄 증발하지 않게 한다.
+		if not preview_mode and not origin.is_equal_approx(chest):
+			var pellet_origin := chest + heading * minf(origin.distance_to(chest), 0.95)
+			pellet_origin.y = origin.y
+			if _move == "volley":
+				origin = pellet_origin
+			var query := PhysicsRayQueryParameters3D.create(chest, origin, 1 | 4)
+			query.hit_from_inside = true
+			var contact := space.intersect_ray(query)
+			if not contact.is_empty():
+				var body := contact.collider as Node3D
+				if body != null and body.is_in_group("enemies"):
+					if body is CollisionObject3D:
+						excluded.append(body.get_rid())
+					_projectile_hit(body, _strike_power, _strike_critical, heading, _strike_effects)
+					if pierce > 0:
+						pierce -= 1
+						origin = contact.position
+					else:
+						blocked = true
+				else:
+					blocked = true
+		if blocked:
+			continue
+		var reach := maxf(0.15, float(_spec.range) - origin.distance_to(chest))
+		var direction := _shot_direction(origin, heading, reach, excluded)
 		var shot := Projectile.new()
 		shot.preview_mode = preview_mode
 		add_child(shot)
@@ -596,26 +698,29 @@ func _release_projectiles() -> void:
 	_emit_cue(_move)
 
 
-func _shot_direction(origin: Vector3, chest: Vector3, heading: Vector3, reach: float, excluded: Array[RID] = []) -> Vector3:
+func _shot_direction(origin: Vector3, heading: Vector3, reach: float, excluded: Array[RID] = []) -> Vector3:
 	if preview_mode:
 		return heading
-	# 조준 방향을 유지하면서 경사 위 작은 몬스터의 실제 몸통 높이를 겨눈다.
+	# 발사 원점(origin) 기준 전방 대상만 조준해 초근접 적에게 역방향 발사되는 현상을 차단한다.
 	var nearest := reach
-	var destination := chest + heading * reach
+	var destination := origin + heading * reach
 	for enemy: Node3D in get_tree().get_nodes_in_group("enemies"):
 		if enemy.is_queued_for_deletion() or (enemy is CollisionObject3D and enemy.get_rid() in excluded):
 			continue
-		var offset := enemy.global_position - chest
-		var along := offset.dot(heading)
-		if along <= 0.02 or along > nearest:
+		var offset := enemy.global_position - origin
+		var along := Vector3(offset.x, 0.0, offset.z).dot(heading)
+		if along <= 0.12 or along > nearest:
 			continue
 		var radius := _target_radius(enemy)
 		var flat := Vector3(offset.x, 0.0, offset.z)
-		if (flat - heading*along).length_squared() > radius*radius:
+		if (flat - heading * along).length_squared() > radius * radius:
 			continue
 		nearest = along
-		destination = chest + heading * along + Vector3.UP * (offset.y + clampf(radius, 0.16, 1.45))
-	return origin.direction_to(destination)
+		destination = origin + heading * along + Vector3.UP * (enemy.global_position.y + clampf(radius, 0.16, 1.45) - origin.y)
+	var dir := origin.direction_to(destination)
+	if Vector3(dir.x, 0.0, dir.z).dot(heading) <= 0.05:
+		return heading
+	return dir
 
 
 func _weapon_tip_length() -> float:
@@ -638,10 +743,20 @@ func _hook() -> void:
 	if preview_mode:
 		_fx.hook(origin, facing, reach)
 		return
-	var wall_query := PhysicsRayQueryParameters3D.create(origin, origin+facing*reach, 1)
-	var wall := get_world_3d().direct_space_state.intersect_ray(wall_query)
-	if not wall.is_empty():
-		reach = origin.distance_to(wall.position)
+	if _in_entry_safe_zone():
+		_emit_cue("hook")
+		return
+	var steps := maxi(1, ceili(reach / 1.1))
+	var space := get_world_3d().direct_space_state
+	var prev := _ground_point(global_position, 0.72)
+	for i in range(1, steps + 1):
+		var d := reach * float(i) / float(steps)
+		var curr := _ground_point(global_position + facing * d, 0.72)
+		var wall := space.intersect_ray(PhysicsRayQueryParameters3D.create(prev, curr, 1))
+		if not wall.is_empty():
+			reach = Vector2(wall.position.x - global_position.x, wall.position.z - global_position.z).length()
+			break
+		prev = curr
 	var closest: Node3D
 	var travel := reach
 	for body in get_tree().get_nodes_in_group("enemies"):
@@ -683,7 +798,7 @@ func _deal_hit(enemy: Node3D, pull: Vector3, power: float, crit: int, direction:
 	if preview_mode or not is_instance_valid(enemy) or enemy.is_queued_for_deletion():
 		return false
 	var critical := _rng.randf()*100.0 < crit
-	var damage := maxi(1, roundi(power*(1.5 if critical else 1.0)))
+	var damage := maxi(1, roundi(power*(_crit_damage_mult if critical else 1.0)))
 	var at := enemy.global_position + Vector3.UP*clampf(_target_radius(enemy)*1.4,0.55,1.55)
 	var result: Variant
 	if projectile:
@@ -711,7 +826,7 @@ func _deal_hit(enemy: Node3D, pull: Vector3, power: float, crit: int, direction:
 func take_damage(amount: int) -> bool:
 	if preview_mode or hp <= 0 or amount <= 0 or _dodge_safe or _hurt_grace > 0.0:
 		return false
-	amount = maxi(1, amount - _defense)
+	amount = maxi(1, roundi(float(amount) * 60.0 / (60.0 + float(maxi(0, _defense)))))
 	hp = maxi(0, hp-amount)
 	_move = ""
 	_chain = false
@@ -863,8 +978,9 @@ func _animate(delta: float) -> void:
 		_tree.advance(delta*_clip_speed)
 	_shake_age += delta
 	_shake = maxf(0.0, _shake-delta*0.62)
-	_camera.h_offset = sin(_shake_age*95.0)*_shake if _shake_enabled else 0.0
-	_camera.v_offset = cos(_shake_age*77.0)*_shake*0.52 if _shake_enabled else 0.0
+	if is_instance_valid(_camera):
+		_camera.h_offset = sin(_shake_age*95.0)*_shake if _shake_enabled else 0.0
+		_camera.v_offset = cos(_shake_age*77.0)*_shake*0.52 if _shake_enabled else 0.0
 
 
 func _bone_world(index: int) -> Vector3:

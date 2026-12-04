@@ -1,0 +1,35 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+HINT_LAYOUT before=[P: (128.0, 97.0), S: (1110.0, 570.0)] after=[P: (128.0, 97.0), S: (1110.0, 547.0)]
+WORKSHOP_CHECK 1 FAIL hover help does not move content or action targets
+ERROR: WORKSHOP hover help does not move content or action targets
+   at: push_error (core/variant/variant_utility.cpp:1023)
+   GDScript backtrace (most recent call first):
+       [0] check (res://../tests/ui_workshop.gd:9)
+       [1] _verify (res://../tests/ui_hint_stability.gd:20)
+       [2] _settle (res://../tests/progression_input.gd:43)
+WORKSHOP_CHECK 2 FAIL global navigation cannot create a self-parent
+ERROR: WORKSHOP global navigation cannot create a self-parent
+   at: push_error (core/variant/variant_utility.cpp:1023)
+   GDScript backtrace (most recent call first):
+       [0] check (res://../tests/ui_workshop.gd:9)
+       [1] _verify (res://../tests/ui_hint_stability.gd:23)
+       [2] _click (res://../tests/progression_input.gd:112)
+       [3] _settle (res://../tests/progression_input.gd:43)
+WORKSHOP_CHECK 3 FAIL leaving settings through a sibling tab discards its temporary parent
+ERROR: WORKSHOP leaving settings through a sibling tab discards its temporary parent
+   at: push_error (core/variant/variant_utility.cpp:1023)
+   GDScript backtrace (most recent call first):
+       [0] check (res://../tests/ui_workshop.gd:9)
+       [1] _verify (res://../tests/ui_hint_stability.gd:27)
+       [2] _press (res://../tests/progression_input.gd:49)
+       [3] _settle (res://../tests/progression_input.gd:43)
+WORKSHOP_CHECK 4 FAIL sibling navigation preserves an outer pause menu
+ERROR: WORKSHOP sibling navigation preserves an outer pause menu
+   at: push_error (core/variant/variant_utility.cpp:1023)
+   GDScript backtrace (most recent call first):
+       [0] check (res://../tests/ui_workshop.gd:9)
+       [1] _verify (res://../tests/ui_hint_stability.gd:36)
+       [2] _press (res://../tests/progression_input.gd:49)
+       [3] _settle (res://../tests/progression_input.gd:43)
+WORKSHOP_UI 4 checks, 4 failures, 7 actual clicks; prepared isolated fixture

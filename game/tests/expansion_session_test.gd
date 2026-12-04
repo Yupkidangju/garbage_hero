@@ -114,7 +114,7 @@ func verify_migrated(old: Dictionary) -> void:
 	var expected_traveler: Dictionary = old.traveler
 	var pending: int = old.pending_traveler
 	if old.active_route >= 0 and pending >= 0:
-		expected_traveler = {"available":true, "sold":false, "region":pending, "price":18, "visit":old.routes[int(old.active_route / 6) * 6 + pending].cycle}
+		expected_traveler = {"available":true, "sold":false, "region":pending, "visit":int(old.get("traveler_visits", 0)) + 1}
 		pending = -1
 	check(live.traveler == expected_traveler and live.pending_traveler == pending, "preserve traveler contract on return")
 

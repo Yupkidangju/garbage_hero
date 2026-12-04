@@ -82,8 +82,6 @@ func stamp(at:Vector2,half_size:Vector2) -> void:
 				tracks.set_pixel(col,row,Color(amount,amount,amount))
 
 func generate() -> void:
-	var plane:=PlaneMesh.new()
-	plane.size=Vector2(125,125) if region<0 else Vector2(340,310)
 	var material:=ShaderMaterial.new()
 	material.shader=GROUND
 	material.set_shader_parameter("shade",Color(colors[0]))
@@ -93,16 +91,40 @@ func generate() -> void:
 	material.set_shader_parameter("dust_tip",Color(colors[4]))
 	material.set_shader_parameter("biome",region)
 	material.set_shader_parameter("track_extent",texture_bounds.size)
-	plane.material=material
-	var land:=MeshInstance3D.new()
-	land.mesh=plane
-	land.name="Terrain"
-	g.node.add_child(land)
 	g.at(Vector3.ZERO)
 	if region==-1:
+		var plane:=PlaneMesh.new()
+		plane.size=Vector2(125,125)
+		plane.material=material
+		var land:=MeshInstance3D.new()
+		land.mesh=plane
+		land.name="Terrain"
+		g.node.add_child(land)
 		g.solid(Vector3(0,-.30,0),Vector3(125,.6,125))
 	else:
-		land.position.y=-.08
+		# 중앙 보행 영역(256x224) 아래 중복 오버드로우를 피하기 위해 외곽 테두리 4띠만 배치한다.
+		var skirt := Node3D.new()
+		skirt.name = "Terrain"
+		g.node.add_child(skirt)
+		var strips := [
+			[Vector2(340, 46), Vector3(0, -.08, -135)],
+			[Vector2(340, 46), Vector3(0, -.08, 135)],
+			[Vector2(44, 224), Vector3(-150, -.08, 0)],
+			[Vector2(44, 224), Vector3(150, -.08, 0)],
+		]
+		var skirt_idx := 0
+		for entry in strips:
+			var sp := PlaneMesh.new()
+			sp.size = entry[0]
+			sp.center_offset = entry[1]
+			sp.material = material
+			var sm := MeshInstance3D.new()
+			sm.name = "TerrainSkirt%d" % skirt_idx
+			sm.mesh = sp
+			sm.position = Vector3.ZERO
+			sm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			skirt.add_child(sm)
+			skirt_idx += 1
 		field_surface(material)
 	bounds=Rect2(-14,-11,28,22) if region<0 else Layout.BOUNDS
 	var xlimit:=bounds.size.x*.5
@@ -124,10 +146,11 @@ func generate() -> void:
 	material.set_shader_parameter("tracks",road_texture)
 
 func field_surface(material:ShaderMaterial) -> void:
-	# 메시와 물리 지형은 같은 1m 격자 표본을 쓴다. 오른쪽 길은 초입과 공터에서 평지로 이어진다.
+	# 메시와 물리 지형은 같은 1m 격자 표본을 쓴다. 시각 메시는 32m 청크로 분할해 프러스텀 컬링한다.
 	const HALF_X:=HEIGHT.HALF_X
 	const HALF_Z:=HEIGHT.HALF_Z
 	const COUNT:=HEIGHT.WIDTH
+	const CHUNK:=32
 	var heights:=HEIGHT.samples(region).heights
 	var points:=PackedVector3Array()
 	var normals:=PackedVector3Array()
@@ -143,19 +166,51 @@ func field_surface(material:ShaderMaterial) -> void:
 			if x<HALF_X and z<HALF_Z:
 				var i:=points.size()-1
 				indices.append_array(PackedInt32Array([i,i+1,i+COUNT,i+1,i+COUNT+1,i+COUNT]))
-	var arrays:Array=[]
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX]=points
-	arrays[Mesh.ARRAY_NORMAL]=normals
-	arrays[Mesh.ARRAY_INDEX]=indices
-	var mesh:=ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
-	mesh.surface_set_material(0,material)
-	var ground:=MeshInstance3D.new()
-	ground.name="WalkableRidge"
-	ground.mesh=mesh
-	g.node.add_child(ground)
-	CollisionSurface.add_to(g.node,mesh,region)
+	var full_arrays:Array=[]
+	full_arrays.resize(Mesh.ARRAY_MAX)
+	full_arrays[Mesh.ARRAY_VERTEX]=points
+	full_arrays[Mesh.ARRAY_NORMAL]=normals
+	full_arrays[Mesh.ARRAY_INDEX]=indices
+	var full_mesh:=ArrayMesh.new()
+	full_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,full_arrays)
+	CollisionSurface.add_to(g.node,full_mesh,region)
+	var ridge_root := Node3D.new()
+	ridge_root.name = "WalkableRidge"
+	g.node.add_child(ridge_root)
+	var cz := -HALF_Z
+	while cz < HALF_Z:
+		var z_end := mini(HALF_Z, cz + CHUNK)
+		var cx := -HALF_X
+		while cx < HALF_X:
+			var x_end := mini(HALF_X, cx + CHUNK)
+			var w := x_end - cx + 1
+			var c_pts := PackedVector3Array()
+			var c_nrm := PackedVector3Array()
+			var c_idx := PackedInt32Array()
+			for z in range(cz, z_end + 1):
+				var row_off := (z + HALF_Z) * COUNT
+				for x in range(cx, x_end + 1):
+					var gi := row_off + x + HALF_X
+					c_pts.append(points[gi])
+					c_nrm.append(normals[gi])
+			for lz in range(z_end - cz):
+				for lx in range(x_end - cx):
+					var i := lz * w + lx
+					c_idx.append_array(PackedInt32Array([i, i + 1, i + w, i + 1, i + w + 1, i + w]))
+			var ca := []
+			ca.resize(Mesh.ARRAY_MAX)
+			ca[Mesh.ARRAY_VERTEX] = c_pts
+			ca[Mesh.ARRAY_NORMAL] = c_nrm
+			ca[Mesh.ARRAY_INDEX] = c_idx
+			var cm := ArrayMesh.new()
+			cm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, ca)
+			cm.surface_set_material(0, material)
+			var mi := MeshInstance3D.new()
+			mi.mesh = cm
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			ridge_root.add_child(mi)
+			cx = x_end
+		cz = z_end
 
 func distant_ridges() -> void:
 	var shades:=["849b89","819b8b","bb987a","839691","78998d","8ba8b4","8f7770"]
@@ -303,6 +358,20 @@ func waterways() -> void:
 			triangles.set_faces(faces)
 			bridge_shape.shape=triangles
 			bridge_body.add_child(bridge_shape)
+			# 교량 양측 난간에 물리 충돌체를 추가해 깊은 수역으로 밀려 추락하는 소프트락을 차단한다.
+			var rail_idx := 0
+			for rail_z: float in [-1.85, 1.85]:
+				var rail_body := StaticBody3D.new()
+				rail_body.name = "BridgeRail%d" % rail_idx
+				rail_body.collision_mask = 0
+				var rail_shape := CollisionShape3D.new()
+				var rail_box := BoxShape3D.new()
+				rail_box.size = Vector3(13.2, 1.8, 0.24)
+				rail_shape.shape = rail_box
+				rail_shape.position = Vector3(center.x, HEIGHT.walking_surface(Vector3(center.x, 0, center.y), region) + 0.85, center.y + rail_z)
+				rail_body.add_child(rail_shape)
+				g.node.add_child(rail_body)
+				rail_idx += 1
 			g.node.add_child(bridge_body)
 	# 깊은 수역은 통로 스트립을 뺀 실체 충돌체다. 큰 돌진도 물리 벽을 관통하지 않는다.
 	var bridge:Dictionary=layout.crossings[0]

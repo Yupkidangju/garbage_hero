@@ -7,6 +7,8 @@ const Book = preload("res://data/monsters.gd")
 const Model = preload("res://scripts/monster_model.gd")
 const Mark = preload("res://scripts/monster_attack.gd")
 const SAFE_RADIUS := 4.0
+const NORMAL_LEASH := 18.0
+const BOSS_LEASH := 26.0
 const NORMAL_PURSUIT := [6.0, 9.0, 12.1, 12.1]
 const DASH_ACTIONS := ["charge","charge_short","antler","ice_ram","leap","dive","owl_swoop","bone_pounce","water_skim","hare_skate"]
 const GUARDS := ["shield","carapace","shove","sidestep","log_guard","sand_guard","pine_guard","clam_snap","coffin_latch"]
@@ -38,6 +40,8 @@ var cast_delay := .0
 var destination := Vector3.ZERO
 var move_style := ""
 var dash_speed := 0.0
+var dash_total := 0.0
+var dash_remaining := 0.0
 var recovery := 1.0
 var cooldown := .24
 var haste := 0.0
@@ -54,6 +58,8 @@ var stride_blocked := 0.0
 var turn_sign := 1.0
 var is_elite := false
 var support_charges := 3
+var returning := false
+var _max_mark_end := 0.0
 
 func setup(area:int, rank:int, category:String, variant:int, id:String) -> void:
 	region = clampi(area,0,5)
@@ -119,6 +125,11 @@ func turn(dir:Vector3) -> void:
 		facing = flat(dir).normalized()
 		visual.rotation.y = atan2(-facing.x,-facing.z)
 		if twin:
+			var right := facing.cross(Vector3.UP)
+			visual.position.x = -right.x * 0.40
+			visual.position.z = -right.z * 0.40
+			twin.position.x = right.x * 0.40
+			twin.position.z = right.z * 0.40
 			twin.rotation.y = visual.rotation.y
 
 func _physics_process(delta:float) -> void:
@@ -145,25 +156,32 @@ func _physics_process(delta:float) -> void:
 	velocity.x=0
 	velocity.z=0
 	if not is_on_floor():
-		velocity.y -= 18.*delta
+		velocity.y = maxf(-30.0, velocity.y - 22.0 * delta)
 	else:
 		velocity.y = -.1
-	if not is_instance_valid(hero) or is_safe(hero.global_position):
+	if not is_instance_valid(hero) or is_safe(hero.global_position) or returning:
 		if phase!="seek":
 			cancel_attacks()
 		var back := flat(home-global_position)
 		if back.length()>.45:
 			walk(back.normalized()*speed)
+			if returning and back.length() <= 2.0:
+				returning = false
 		else:
+			returning = false
 			show_pose("Idle")
 	elif phase=="seek":
 		seek()
 	else:
 		update_cast(delta)
-	if terrain and terrain.has_method("surface_at"):
+	if is_instance_valid(terrain) and terrain.has_method("surface_at"):
 		var surface:Dictionary=terrain.movement_surface_at(global_position) if terrain.has_method("movement_surface_at") else terrain.surface_at(global_position)
-		velocity.x*=float(surface.speed)
-		velocity.z*=float(surface.speed)
+		var surf_speed := float(surface.speed)
+		if surf_speed <= 0.01:
+			# 깊은 물 경계에 밀려 들어온 적도 탈출 이동이 영구 동결되지 않도록 최소 속도를 보장한다.
+			surf_speed = 0.55
+		velocity.x*=surf_speed
+		velocity.z*=surf_speed
 	bound_motion(delta)
 	var had_motion := Vector2(velocity.x,velocity.z).length()>.2
 	var before := global_position
@@ -193,7 +211,7 @@ func bound_motion(delta:float) -> void:
 			var normal:=from.normalized()
 			var inward:=motion.dot(normal)
 			motion-=normal*inward
-	if terrain and terrain.has_method("constrain_motion"):
+	if is_instance_valid(terrain) and terrain.has_method("constrain_motion"):
 		motion=terrain.constrain_motion(global_position,motion,hit_radius)
 	velocity.x=motion.x/delta
 	velocity.z=motion.z/delta
@@ -213,6 +231,12 @@ func show_pose(label:String, duration:=0.) -> void:
 			twin.play(label,duration)
 
 func seek() -> void:
+	var leash := NORMAL_LEASH if kind == "normal" else BOSS_LEASH
+	var back_home := flat(home - global_position)
+	if back_home.length() > leash:
+		returning = true
+		walk(back_home.normalized() * speed)
+		return
 	var offset := flat(hero.global_position-global_position)
 	var dist := offset.length()
 	var pursuit := 19.0
@@ -268,7 +292,7 @@ func update_cast(delta:float) -> void:
 		var approach:=clampf(1.-remaining/cast_delay,0.,1.)
 		var gap:=flat(destination-global_position)
 		var travel:=gap/maxf(remaining+delta,.12)
-		travel=travel.limit_length(9.)
+		travel=travel.limit_length(12.)
 		velocity.x=travel.x
 		velocity.z=travel.z
 		if move_style=="burrow":
@@ -276,11 +300,17 @@ func update_cast(delta:float) -> void:
 		else:
 			visual.position.y=(1.05 if move_style=="breach" else 1.50)*sin(PI*approach)
 	if phase=="active" and move_style in DASH_ACTIONS:
-		velocity.x = facing.x*dash_speed
-		velocity.z = facing.z*dash_speed
-		if move_style in ["leap","dive","owl_swoop","bone_pounce","water_skim","hare_skate"]:
-			var progress:=1.-clampf(remaining/active_duration,0.,1.)
-			visual.position.y = .66*sin(progress*PI)
+		if dash_remaining > 0.0:
+			var step_dt := minf(delta, dash_remaining)
+			var ratio := step_dt / maxf(delta, 0.0001)
+			velocity.x = facing.x * dash_speed * ratio
+			velocity.z = facing.z * dash_speed * ratio
+			dash_remaining = maxf(0.0, dash_remaining - delta)
+			if move_style in ["leap","dive","owl_swoop","bone_pounce","water_skim","hare_skate"]:
+				var progress := 1.0 - clampf(dash_remaining / maxf(dash_total, 0.01), 0.0, 1.0)
+				visual.position.y = .66 * sin(progress * PI)
+		else:
+			visual.position.y = 0.0
 	if remaining>0.0:
 		return
 	match phase:
@@ -288,12 +318,14 @@ func update_cast(delta:float) -> void:
 			visual.position.y=0
 			phase="active"
 			remaining = active_duration
+			dash_remaining = dash_total if move_style in DASH_ACTIONS else 0.0
 			show_pose("Attack",active_duration)
 			if kind!="normal":
 				cue.emit("warning" if move_style in ["roots","bell_1","bell_2"] else "swing3")
 		"active":
 			phase="recover"
 			remaining = recovery
+			dash_remaining = 0.0
 			visual.position.y = 0
 			if mirror:
 				mirror.queue_free()
@@ -315,6 +347,8 @@ func cancel_attacks() -> void:
 	queued.clear()
 	phase="seek"
 	move_style=""
+	dash_total=0.0
+	dash_remaining=0.0
 	cooldown=.40
 	visual.position.y=0
 	if mirror:
@@ -323,13 +357,15 @@ func cancel_attacks() -> void:
 
 func mark(at:Vector3,dir:Vector3,shape:String,extent:float,breadth:float,angle:float,
 		delay:float,active:float,style:String="",extra:String="") -> void:
+	if extra != "pool":
+		_max_mark_end = maxf(_max_mark_end, delay + active)
 	var effect:=Mark.new()
 	effect.configure(self,at,dir,shape,extent,breadth,angle,delay,active,style,extra)
 	add_child(effect)
 
-func line(at:Vector3,dir:Vector3,dist:float,width:float,delay:float,active:float,style:String="",extra:String="") -> void:
+func line(at:Vector3,dir:Vector3,dist:float,width:float,delay:float,active:float,style:String="",extra:String="") -> float:
 	# 능선을 따라 오르는 사격은 지면 위를 진행하고 벽에만 막힌다.
-	if terrain and terrain.has_method("surface_at"):
+	if is_instance_valid(terrain) and terrain.has_method("surface_at"):
 		var steps:=maxi(1,ceili(dist/.30))
 		for step in steps+1:
 			var point:=at+dir*dist*step/steps
@@ -337,7 +373,7 @@ func line(at:Vector3,dir:Vector3,dist:float,width:float,delay:float,active:float
 			if not walkable:
 				dist=maxf(0.,dist*maxi(0,step-1)/steps)
 				break
-	var segments:=maxi(1,ceili(dist/1.1)) if terrain else 1
+	var segments:=maxi(1,ceili(dist/1.1)) if is_instance_valid(terrain) else 1
 	var start:=ground_point(at)+Vector3.UP*.52
 	for n in segments:
 		var end:=ground_point(at+dir*dist*(n+1)/segments)+Vector3.UP*.52
@@ -349,19 +385,43 @@ func line(at:Vector3,dir:Vector3,dist:float,width:float,delay:float,active:float
 		start=end
 	if dist>.08:
 		mark(at,dir,"lane",dist,width,TAU,delay,active,style,extra)
+	return dist
 
 func ground_point(point:Vector3) -> Vector3:
-	if terrain:
+	if is_instance_valid(terrain):
 		point.y=terrain.ground_at(point)
 	return point
 
+func _clamp_zone_los(at:Vector3) -> Vector3:
+	var span := flat(at - global_position)
+	var dist := span.length()
+	if dist <= 0.6:
+		return at
+	var dir := span / dist
+	var segments := maxi(1, ceili(dist / 1.1))
+	var start := ground_point(global_position) + Vector3.UP * 0.55
+	for n in segments:
+		var end := ground_point(global_position + dir * dist * (n + 1) / segments) + Vector3.UP * 0.55
+		var ray := PhysicsRayQueryParameters3D.create(start, end, 1)
+		var hit := get_world_3d().direct_space_state.intersect_ray(ray)
+		if not hit.is_empty():
+			var clamped_dist := maxf(0.0, flat(hit.position - global_position).length() - 0.25)
+			return ground_point(global_position + dir * clamped_dist)
+		start = end
+	return at
+
 func zone(at:Vector3,dir:Vector3,outer:float,inner:float,arc:float,delay:float,active:float,style:String="",extra:String="") -> void:
-	mark(at,dir,"arc" if inner>0. else "circle",outer,inner,arc,delay,active,style,extra)
+	var target := _clamp_zone_los(at)
+	mark(target,dir,"arc" if inner>0. else "circle",outer,inner,arc,delay,active,style,extra)
 
 func begin(action:String) -> void:
 	move_style = action
+	_max_mark_end = 0.0
 	var origin := global_position
 	var target := ground_point(hero.global_position)
+	if action in ["burrow","breach","drop"] and is_instance_valid(terrain) and terrain.has_method("constrain_motion"):
+		var delta_vec: Vector3 = terrain.constrain_motion(origin, flat(target - origin), hit_radius)
+		target = ground_point(origin + delta_vec)
 	destination = target
 	var right := facing.cross(Vector3.UP)
 	var delay := .53
@@ -510,9 +570,11 @@ func begin(action:String) -> void:
 			elif action=="spines":
 				count=8; spread=TAU/8.; duration=.50
 			elif action=="fork":
-				style="fork"; duration=.38; length=3.0
-				for side:float in [-1.,1.]:
-					line(origin+facing*length,facing.rotated(Vector3.UP,side*.33),3.30,.60,delay+duration,.38,style)
+				style="fork"; duration=.38; length=3.0; count=0
+				var trunk := line(origin,facing,length,width,delay,duration,style)
+				if trunk > 0.25:
+					for side:float in [-1.,1.]:
+						line(origin+facing*trunk,facing.rotated(Vector3.UP,side*.33),3.30,.60,delay+duration,.38,style)
 				recovery=.78
 			elif action=="mirror":
 				style="moth"; duration=.55
@@ -545,7 +607,8 @@ func begin(action:String) -> void:
 		"pound","seismic","haste","heal":
 			delay=.68
 			if action in ["haste","heal"]:
-				zone(origin,facing,3.25,0,TAU,delay,duration,"",action)
+				if action=="haste" or support_charges>0:
+					zone(origin,facing,3.25,0,TAU,delay,duration,"",action)
 				zone(origin,facing,1.44,0,PI*.8,delay,duration)
 			else:
 				zone(origin,facing,reach+.2,.24 if action=="seismic" else 0.,TAU,delay,duration,"wave")
@@ -600,15 +663,27 @@ func begin(action:String) -> void:
 	phase="windup"
 	remaining=delay
 	cast_delay=delay
-	active_duration=duration
+	dash_total=duration if action in DASH_ACTIONS else 0.0
+	dash_remaining=0.0
+	active_duration=maxf(duration, _max_mark_end - delay)
 	show_pose("Windup",delay)
 
 func place_pillar(at:Vector3) -> void:
 	if ice_pillar:
 		ice_pillar.queue_free()
+		ice_pillar = null
+	var spot := ground_point(at)
+	var valid_spot := not is_safe(spot)
+	if valid_spot and is_instance_valid(terrain) and terrain.has_method("walkable_at"):
+		valid_spot = terrain.walkable_at(spot)
+	if not valid_spot:
+		spot = ground_point(global_position + facing * 1.5)
+		valid_spot = not is_safe(spot) and (not is_instance_valid(terrain) or not terrain.has_method("walkable_at") or terrain.walkable_at(spot))
+	if not valid_spot:
+		return
 	ice_pillar=StaticBody3D.new()
 	ice_pillar.top_level=true
-	ice_pillar.position=at
+	ice_pillar.position=spot
 	ice_pillar.collision_layer=1
 	ice_pillar.collision_mask=0
 	var shape:=CollisionShape3D.new()
@@ -662,10 +737,22 @@ func take_hit(amount:int, pull:Vector3=Vector3.ZERO, incoming:Vector3=Vector3.ZE
 		return dealt
 	if kind=="normal" and not pull.is_zero_approx():
 		var motion:=flat(pull).limit_length(2.0)
-		if terrain and terrain.has_method("constrain_motion"):
+		if is_instance_valid(terrain) and terrain.has_method("constrain_motion"):
 			motion=terrain.constrain_motion(global_position,motion,hit_radius)
 		if not is_safe(global_position+motion):
-			move_and_collide(motion)
+			var steps := maxi(1, ceili(motion.length() / 0.35))
+			var step_vec := motion / float(steps)
+			for _s in steps:
+				var probe := step_vec
+				if is_instance_valid(terrain):
+					var next_y: float = terrain.ground_at(global_position + step_vec)
+					probe.y = maxf(0.0, next_y - global_position.y + 0.04)
+				var hit := move_and_collide(probe)
+				if is_instance_valid(terrain):
+					global_position.y = terrain.ground_at(global_position)
+				if hit != null:
+					break
+			apply_floor_snap()
 	if behavior=="split" and hp*2<=max_hp and not split:
 		split=true
 		twin=Model.new()
@@ -673,8 +760,10 @@ func take_hit(amount:int, pull:Vector3=Vector3.ZERO, incoming:Vector3=Vector3.ZE
 		twin.build(species,region,kind)
 		visual.scale=Vector3.ONE*.70
 		twin.scale=Vector3.ONE*.70
-		visual.position.x=-.40
-		twin.position.x=.40
+		var right := facing.cross(Vector3.UP)
+		visual.position=Vector3(-right.x*.40, visual.position.y, -right.z*.40)
+		twin.position=Vector3(right.x*.40, 0.0, right.z*.40)
+		twin.rotation.y=visual.rotation.y
 		hit_radius+=.14
 		(collider.shape as CylinderShape3D).radius=hit_radius
 	if kind=="normal" and phase=="seek":

@@ -1,6 +1,7 @@
 extends Control
 
 const S = preload("res://scripts/hud_style.gd")
+const Monsters = preload("res://data/monsters.gd")
 const SKILLS = ["attack", "dodge", "hook", "spin", "slam"]
 var info: Dictionary = {}
 var text_scale := 1.0
@@ -44,7 +45,7 @@ func _rule(a: Vector2, b: Vector2, color: Color) -> void:
 
 func _draw() -> void:
 	if not body_font or size.x < 1: return
-	factor = clampf(size.y / 780.0, 0.86, 1.35)
+	factor = clampf(size.y / 720.0, 0.86, 1.35)
 	view = size / factor
 	draw_set_transform(Vector2.ZERO,0,factor*Vector2.ONE)
 	var margin := clampf(view.x * 0.023,16,38)
@@ -131,8 +132,9 @@ func _location(margin: float, narrow: bool) -> void:
 	_rule(Vector2(x+w*0.55,y),Vector2(x+w,y),accent)
 	S.icon(self,"town" if region < 0 else ("forest" if region == 0 else "pin"),Vector2(x+13,y+13),25,accent)
 	var title := S.t("town") if region < 0 else S.t("region%d"%region)
-	_type(title,x+47,y+8,21,S.PAPER,w-120,HORIZONTAL_ALIGNMENT_LEFT,true)
 	var status := S.t("town_sub") if region < 0 else S.t("diff%d"%diff)
+	var status_w := body_font.get_string_size(status,HORIZONTAL_ALIGNMENT_LEFT,-1,maxi(10,roundi(14*text_scale))).x
+	_type(title,x+47,y+8,21,S.PAPER,maxf(64.0,w-status_w-70.0),HORIZONTAL_ALIGNMENT_LEFT,true)
 	_type(status,x+8,y+13,14,accent,w-23,HORIZONTAL_ALIGNMENT_RIGHT)
 	var hint := S.t("claim_hint") if info.get("first_merge",false) else S.t("first_hint")
 	var quests: Array = info.get("quests",[])
@@ -144,7 +146,10 @@ func _location(margin: float, narrow: bool) -> void:
 		_type(hint,x+40,y+44*text_scale,16,S.PAPER,w-53)
 		return
 	var phase := str(world.get("phase","hunt"))
-	if phase == "mini": hint = S.t("mini_hint") % S.t("mini%d"%region)
+	if phase == "mini":
+		var mini_name := str(Monsters.NAMES.get_message(Monsters.display_key(region,"mini",int(world.get("minis",0)))))
+		if mini_name.is_empty(): mini_name = S.t("mini%d"%region)
+		hint = S.t("mini_hint") % mini_name
 	elif phase == "boss": hint = S.t("boss_hint") % S.t("boss%d"%region)
 	elif phase == "rest": hint = S.t("rest_hint") % int(world.get("rest",0))
 	else: hint = S.t("collect_hint") if region==0 and not info.get("first_merge",false) else S.t("hunt_hint")
@@ -180,11 +185,11 @@ func _boss(margin: float) -> void:
 	draw_rect(Rect2(x+11,y+h-11,(width-22)*ratio,5),S.HOT)
 
 func skill_row_rect(frame: Vector2) -> Rect2:
-	var ui_scale := clampf(frame.y / 780.0, 0.86, 1.35)
+	var ui_scale := clampf(frame.y / 720.0, 0.86, 1.35)
 	var virtual_size := frame/ui_scale
 	var width := minf((virtual_size.x-26)/5,(99 if virtual_size.x<1020 else 114)+78*(text_scale-1))
 	var w := width*5+20
-	var h := 75.0 + 22.0*(text_scale-1)
+	var h := 76.0 + 34.0*(text_scale-1)
 	return Rect2(Vector2((virtual_size.x-w)*0.5,virtual_size.y-h-18)*ui_scale,Vector2(w,h)*ui_scale)
 
 func _skills() -> void:
@@ -208,23 +213,28 @@ func _skills() -> void:
 		if not locked:
 			_rule(Vector2(x+6,y),Vector2(x+width-5,y),tint)
 		var illustration := S.skill_art(id) if not locked else null
+		var icon_y := y+6
 		if illustration:
-			draw_texture_rect(illustration,Rect2(x+width*0.5-19,y+5,38,38),false)
+			draw_texture_rect(illustration,Rect2(x+width*0.5-19,icon_y,38,38),false)
 		else:
-			S.icon(self,"skills" if locked else id,Vector2(x+width*0.5-12,y+8),30,tint.darkened(0.35) if locked else tint)
+			S.icon(self,"skills" if locked else id,Vector2(x+width*0.5-12,icon_y+3),30,tint.darkened(0.35) if locked else tint)
 		var key: String = keys.get(action,"")
-		var cap_w := minf(width*0.51,maxf(18,body_font.get_string_size(key,HORIZONTAL_ALIGNMENT_LEFT,-1,13).x+6))
-		draw_rect(Rect2(x+4,y+4,cap_w,17),S.RAISED)
-		draw_string(body_font,Vector2(x+4,y+17),key,HORIZONTAL_ALIGNMENT_CENTER,cap_w,13,S.PAPER)
+		var cap_px := roundi(12*minf(text_scale,1.25))
+		var cap_w := minf(width*0.44,maxf(18,body_font.get_string_size(key,HORIZONTAL_ALIGNMENT_LEFT,-1,cap_px).x+6))
+		var cap_h := float(cap_px + 5)
+		draw_rect(Rect2(x+4,y+4,cap_w,cap_h),S.RAISED)
+		draw_string(body_font,Vector2(x+4,y+4+body_font.get_ascent(cap_px)),key,HORIZONTAL_ALIGNMENT_CENTER,cap_w,cap_px,S.PAPER)
 		if locked:
 			if Rect2(x,y,width,h).has_point(get_local_mouse_position()/factor): locked_hint = S.t("empty_skill_hint")%keys.get("skills","K")
 		if cd > 0.01 and not locked:
-			draw_rect(Rect2(x+width*0.5-23,y+9,46,28),S.INK)
-			_type("%.1f" % cd,x+width*0.5-23,y+9,16,S.GOLD,46,HORIZONTAL_ALIGNMENT_CENTER,true)
+			var cd_w := minf(width-8.0,maxf(46.0,38.0*text_scale))
+			var cd_h := maxf(28.0,22.0*text_scale)
+			draw_rect(Rect2(x+width*0.5-cd_w*0.5,y+8,cd_w,cd_h),S.INK)
+			_type("%.1f" % cd,x+width*0.5-cd_w*0.5,y+9,16,S.GOLD,cd_w,HORIZONTAL_ALIGNMENT_CENTER,true)
 		var skill_name := S.t("empty_slot" if locked else id)
 		if i>=2 and not locked and body_font.get_string_size(skill_name,HORIZONTAL_ALIGNMENT_LEFT,-1,roundi(17*text_scale)).x > width-6:
 			skill_name = S.t("short_"+id)
-		_type(skill_name,x+3,y+h-30*text_scale,17,tint if not locked else S.MUTED,width-6,HORIZONTAL_ALIGNMENT_CENTER)
+		_type(skill_name,x+3,y+h-roundi(23*text_scale)-6,17,tint if not locked else S.MUTED,width-6,HORIZONTAL_ALIGNMENT_CENTER)
 
 	if locked_hint!="" and message=="" and str(info.get("service","")).is_empty():
 		var hint_width := body_font.get_string_size(locked_hint,HORIZONTAL_ALIGNMENT_LEFT,-1,roundi(16*text_scale)).x+26

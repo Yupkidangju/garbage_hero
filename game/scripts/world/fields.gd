@@ -3,10 +3,12 @@ extends "res://scripts/world/props.gd"
 const Terrain = preload("res://scripts/world/terrain.gd")
 const HeightMap = preload("res://scripts/world/height.gd")
 const Layout = preload("res://scripts/world/field_layout.gd")
+const VillageInk = preload("res://scripts/world/village_ink.gd")
 const FOREST := ["508358","719555","91ac67","a8b572"]
 const SWAMP := ["4b7766","5f8973","84a77a","9caf82"]
 const AUTUMN := ["946f51","ad875c","c3a16e","d1ac72"]
 const ROCKS := ["89917a","c2916c","8a8c8d","71897e","8dabad","695956"]
+const ROCK_TINTS := ["f5f6ee","ffd5b4","e6eae8","cfe6d8","d8f0f2","bfa8a0"]
 var area:int
 var terrain:Terrain
 var cache_lids:Dictionary={}
@@ -16,9 +18,51 @@ func _init(painter:Painter,id:int,ground:Terrain) -> void:
 	area=id
 	terrain=ground
 
+func _place_glb_mesh(path:String,pos:Vector3,yaw:=0.0,sc:=1.0,can_occlude:=true,tint:=Color.WHITE) -> bool:
+	var mesh := VillageInk.get_instanced_mesh(path, can_occlude, g.extra_fade, tint)
+	if mesh == null:
+		return false
+	g.at(pos, yaw, sc, can_occlude)
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.transform = g.frame
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	g.node.add_child(mi)
+	return true
+
+func conifer(pos:Vector3,scale:float,snow:=false) -> void:
+	var yaw := g.rng.randf() * TAU
+	g.at(pos, yaw, scale, true)
+	g.shadow(.16, .14, 1.62, 1.47, .31)
+	if Layout.BOUNDS.has_point(Vector2(pos.x, pos.z)):
+		g.solid(Vector3(0, .82, 0), Vector3(.38, 1.64, .38))
+	var path := "res://assets/models/field/field_conifer_snow.glb" if snow else "res://assets/models/field/field_conifer.glb"
+	if not _place_glb_mesh(path, pos, yaw, scale, true):
+		super.conifer(pos, scale, snow)
+
+func broadleaf(pos:Vector3,scale:float,colors:Array) -> void:
+	var yaw := g.rng.randf() * TAU
+	g.at(pos, yaw, scale, true)
+	g.shadow(.18, .13, 1.91, 1.57, .33)
+	if Layout.BOUNDS.has_point(Vector2(pos.x, pos.z)):
+		g.solid(Vector3(.02, .90, 0), Vector3(.45, 1.80, .43))
+	var path := "res://assets/models/field/field_broadleaf_forest.glb"
+	if colors == AUTUMN:
+		path = "res://assets/models/field/field_broadleaf_autumn.glb"
+	elif colors == SWAMP:
+		path = "res://assets/models/field/field_broadleaf_swamp.glb"
+	if not _place_glb_mesh(path, pos, yaw, scale, true):
+		super.broadleaf(pos, scale, colors)
+
 func rocks(pos:Vector3,sc:float,color:String,count:=4) -> void:
-	g.at(pos,g.rng.randf()*TAU,sc,true)
-	g.shadow(0,.06,1.13,.91,.24)
+	var yaw := g.rng.randf() * TAU
+	g.at(pos, yaw, sc, true)
+	g.shadow(0, .06, 1.13, .91, .24)
+	if sc >= 1.15 and Layout.BOUNDS.has_point(Vector2(pos.x, pos.z)):
+		g.solid(Vector3(0, .42, 0), Vector3(.95, .84, .82))
+	var tint := Color(ROCK_TINTS[clampi(area, 0, ROCK_TINTS.size() - 1)])
+	if _place_glb_mesh("res://assets/models/field/field_rock.glb", pos, yaw, sc, false, tint):
+		return
 	for i in count:
 		var r:=g.rng.randf_range(.23,.75)
 		var x:=g.rng.randf_range(-.78,.78)
@@ -26,8 +70,18 @@ func rocks(pos:Vector3,sc:float,color:String,count:=4) -> void:
 		g.blob(Vector3(x,r*.36,z),Vector3(r*1.26,r*.72,r),color,6,.15)
 
 func crystal(pos:Vector3,sc:float,colors:Array) -> void:
-	g.at(pos,g.rng.randf()*TAU,sc,true)
-	g.shadow(0,0,.80,.70,.28)
+	var yaw := g.rng.randf() * TAU
+	g.at(pos, yaw, sc, true)
+	g.shadow(0, 0, .80, .70, .28)
+	if Layout.BOUNDS.has_point(Vector2(pos.x, pos.z)):
+		g.solid(Vector3(0, .75, 0), Vector3(.72, 1.50, .72))
+	var path := "res://assets/models/field/field_crystal_teal.glb"
+	if area == 4:
+		path = "res://assets/models/field/field_crystal_ice.glb"
+	elif area == 5:
+		path = "res://assets/models/field/field_crystal_ember.glb"
+	if _place_glb_mesh(path, pos, yaw, sc, true):
+		return
 	for j in 5:
 		var a:=TAU*j/5
 		var bottom:=Vector3(cos(a)*.35,0,sin(a)*.32)
@@ -37,8 +91,11 @@ func crystal(pos:Vector3,sc:float,colors:Array) -> void:
 		g.tube(mid,mid+Vector3(cos(a)*.11,r*1.83,sin(a)*.11),r,0,colors[(j+1)%colors.size()],5)
 
 func fungus(pos:Vector3,sc:float) -> void:
-	g.at(pos,g.rng.randf()*TAU,sc,true)
-	g.shadow(0,0,.86,.81,.25)
+	var yaw := g.rng.randf() * TAU
+	g.at(pos, yaw, sc, true)
+	g.shadow(0, 0, .86, .81, .25)
+	if _place_glb_mesh("res://assets/models/field/field_fungus.glb", pos, yaw, sc, true):
+		return
 	for j in 4:
 		var x:=cos(TAU*j/4)*.50
 		var z:=sin(TAU*j/4)*.57
@@ -51,28 +108,20 @@ func fungus(pos:Vector3,sc:float) -> void:
 			g.blob(Vector3(x+cos(a)*s*.19,s*.80,z+sin(a)*s*.18),Vector3(s*.054,s*.023,s*.05),"eed5ad",6)
 
 func cactus(pos:Vector3,sc:float) -> void:
-	g.at(pos,g.rng.randf()*TAU,sc,true)
-	g.shadow(.03,0,.63,.55,.28)
+	var yaw := g.rng.randf() * TAU
+	g.at(pos, yaw, sc, true)
+	g.shadow(.03, 0, .63, .55, .28)
+	if _place_glb_mesh("res://assets/models/field/field_cactus.glb", pos, yaw, sc, true):
+		return
 	g.column(0,0,0,1.56,.26,.235,"669779",8)
-	g.blob(Vector3(0,1.55,0),Vector3(.236,.15,.235),"7da77d",8)
-	for j in 2:
-		var side:float=-1.0 if j==0 else 1.0
-		var y:=.55+j*.32
-		g.tube(Vector3(0,y,0),Vector3(side*.41,y+.15,0),.13,.123,"669779",7)
-		g.tube(Vector3(side*.41,y+.15,0),Vector3(side*.42,y+.62,0),.13,.10,"78a080",7)
-		g.blob(Vector3(side*.42,y+.62,0),Vector3(.105,.083,.105),"89aa7e",6)
-	g.blob(Vector3(.02,1.75,0),Vector3(.15,.115,.12),"d78a77",7)
 
 func headstone(pos:Vector3,sc:float) -> void:
-	g.at(pos,g.rng.randf_range(-.37,.37),sc,true)
-	g.shadow(.06,.01,.57,.44,.32)
-	var tone:String=["8d9490","92978e","89938f","a0a399"][g.rng.randi()%4]
+	var yaw := g.rng.randf_range(-.37, .37)
+	g.at(pos, yaw, sc, true)
+	g.shadow(.06, .01, .57, .44, .32)
+	if _place_glb_mesh("res://assets/models/field/field_headstone.glb", pos, yaw, sc, true):
+		return
 	g.block(Vector3(0,.10,0),Vector3(.85,.20,.52),"727d78")
-	g.block(Vector3(0,.51,0),Vector3(.65,.73,.26),tone)
-	g.blob(Vector3(0,.87,0),Vector3(.324,.23,.13),tone,8,0.015)
-	g.ring(Vector3(0,.76,.139),Vector3.BACK,.13,.031,"c0bba5",8)
-	for j in 2:
-		g.block(Vector3(0,.43+.11*j,.14),Vector3(.32-.07*j,.029,.012),"666f6b")
 
 func reeds(pos:Vector3,sc:float) -> void:
 	g.at(pos,0,sc)
@@ -86,8 +135,13 @@ func reeds(pos:Vector3,sc:float) -> void:
 		g.tri(root-Vector3.RIGHT*.032,root+Vector3.RIGHT*.032,root+offset,Vector3.BACK,g.clr("a0aa73"))
 
 func basalt(pos:Vector3,sc:float) -> void:
-	g.at(pos,g.rng.randf()*TAU,sc,true)
-	g.shadow(.10,.09,1.01,.95,.33)
+	var yaw := g.rng.randf() * TAU
+	g.at(pos, yaw, sc, true)
+	g.shadow(.10, .09, 1.01, .95, .33)
+	if Layout.BOUNDS.has_point(Vector2(pos.x, pos.z)):
+		g.solid(Vector3(0, .75, 0), Vector3(.88, 1.50, .88))
+	if _place_glb_mesh("res://assets/models/field/field_basalt.glb", pos, yaw, sc, true):
+		return
 	for j in 7:
 		var a:=TAU*j/7
 		var x:=cos(a)*.55
@@ -95,18 +149,12 @@ func basalt(pos:Vector3,sc:float) -> void:
 		var h:=g.rng.randf_range(.5,1.97)
 		var color:String=["665657","76615e","84706a"][j%3]
 		g.column(x,z,0,h,.33,.29,color,6)
-		g.column(x,z,h,.045,.29,.28,"a08171",6)
 
 func return_shrine() -> void:
 	g.at(Vector3(-1.25,0,10.05),.17,1.0,true)
-	g.block(Vector3(0,.09,0),Vector3(1.12,.18,.88),"9b9b87")
-	g.block(Vector3(0,.23,0),Vector3(.89,.15,.64),"bdbaa2")
-	g.column(0,0,.28,1.17,.33,.29,"799894",6)
-	g.column(0,0,1.45,.15,.34,.30,CREAM,6)
-	g.column(0,0,1.60,.28,.16,0,"7ed9c1",5)
-	g.ring(Vector3(0,1.02,.306),Vector3.BACK,.20,.048,"d9e8c3",12)
-	g.tube(Vector3(.02,.82,.314),Vector3(.02,1.03,.316),.032,.032,"d9e8c3",5)
 	g.solid(Vector3(0,.75,0),Vector3(.66,1.5,.62))
+	if not _place_glb_mesh("res://assets/models/field/field_return_shrine.glb", Vector3(-1.25,0,10.05), .17, 1.0, true):
+		g.block(Vector3(0,.09,0),Vector3(1.12,.18,.88),"9b9b87")
 	g.at(Vector3(1.73,0,9.9),-.08)
 	g.column(0,0,0,1.24,.083,.07,EDGE,6)
 	g.block(Vector3(-.08,1.02,.015),Vector3(.94,.22,.088),TIMBER,Vector3(0,0,.09))
@@ -115,12 +163,12 @@ func return_shrine() -> void:
 	g.ring(Vector3(0,.039,9.2),Vector3.UP,1.57,.06,"c8d6a7",32)
 
 func mill() -> void:
+	g.at(Vector3(-12.3,0,-2.85),.19,1.0,true)
+	g.shadow(.1,.25,3.4*.70,2.87*.77,.39)
+	g.solid(Vector3(0,2.48*.5,0),Vector3(3.4,2.48,2.87))
+	if _place_glb_mesh("res://assets/models/field/field_mill.glb", Vector3(-12.3,0,-2.85), .19, 1.0, true):
+		return
 	house(Vector3(-12.3,0,-2.85),.19,3.4,2.87,2.48,"d3bb94",["876d55","ac8a68","a18768","a98865"],2)
-	g.at(Vector3(-11.85,0,-.96),.14,1.0,true)
-	wheel(Vector3(0,1.20,0),1.15,Vector3.BACK)
-	for k in 10:
-		var a:=TAU*k/10
-		g.block(Vector3(cos(a)*1.04,1.20+sin(a)*1.04,.07),Vector3(.13,.36,.63),"9f7e53",Vector3(0,0,a))
 
 func crossing(pos:Vector3) -> void:
 	g.at(pos,HeightMap.BRIDGE_YAW)
@@ -154,49 +202,30 @@ func crossing(pos:Vector3) -> void:
 
 func belfry(pos:Vector3) -> void:
 	g.at(pos,.11,1.24,true)
+	g.solid(Vector3(0,1.35,0),Vector3(1.85,2.70,.72))
+	if _place_glb_mesh("res://assets/models/field/field_belfry.glb", pos, .11, 1.24, true):
+		return
 	for side:float in [-.85,.85]:
 		g.block(Vector3(side,1.35,0),Vector3(.24,2.70,.29),TIMBER)
-	g.block(Vector3(0,2.70,0),Vector3(2.24,.26,.53),EDGE)
-	roof(Vector3(0,2.87,0),2.62,1.72,.66,["586b73","6c7c7e","758482"])
-	g.column(0,0,1.73,.64,.48,.22,"958c68",10)
-	g.column(0,0,1.68,.09,.55,.49,"b0a375",10)
-	g.column(0,0,2.37,.28,.09,.07,IRON,6)
-	g.blob(Vector3(0,1.60,0),Vector3(.105,.13,.105),TIMBER,6)
 
 func ruin(pos:Vector3,sc:float,snow:=false) -> void:
 	g.at(pos,-.19,sc,true)
-	var stone:="97a9a8" if snow else "bf8e69"
-	var highlight:="e2e5d8" if snow else "e1ac75"
-	for side:float in [-1.,1.]:
-		var x:=side*1.10
-		g.block(Vector3(x,.13,0),Vector3(1.0,.26,.91),stone)
-		for j in 5:
-			g.block(Vector3(x+sin(j+side)*.028,.45+j*.39,0),Vector3(.64-.022*j,.38,.61),stone,Vector3(0,.025*j,0))
-		g.block(Vector3(x,2.24,0),Vector3(.88,.19,.82),highlight)
-	g.block(Vector3(-.35,2.47,0),Vector3(2.35,.33,.74),stone,Vector3(0,0,.03))
-	g.block(Vector3(-.34,2.65,0),Vector3(2.42,.11,.79),highlight)
+	g.solid(Vector3(0,1.0,0),Vector3(1.75,2.0,1.25))
+	var path := "res://assets/models/field/field_ruin_snow.glb" if snow else "res://assets/models/field/field_ruin_sand.glb"
+	if _place_glb_mesh(path, pos, -.19, sc, true):
+		return
 
 func water_gate(pos:Vector3) -> void:
 	g.at(pos,.18,1.14,true)
-	for x:float in [-1.0,1.0]:
-		g.block(Vector3(x,1.26,0),Vector3(.39,2.53,.49),"8c8271")
-		g.block(Vector3(x,2.5,0),Vector3(.56,.16,.65),"aba48f")
-	g.block(Vector3(0,2.25,0),Vector3(2.32,.26,.40),TIMBER)
-	for j in 7:
-		g.block(Vector3(-.73+j*.24,.73,0),Vector3(.22,1.44,.15),"718577")
-	g.block(Vector3(0,.99,.11),Vector3(1.67,.14,.13),IRON)
-	wheel(Vector3(.96,1.7,.35),.50,Vector3.BACK)
+	g.solid(Vector3(0,1.25,0),Vector3(2.30,2.50,.95))
+	if _place_glb_mesh("res://assets/models/field/field_water_gate.glb", pos, .18, 1.14, true):
+		return
 
 func furnace(pos:Vector3) -> void:
 	g.at(pos,-.20,1.16,true)
-	g.column(0,0,0,1.88,1.19,.90,"806961",9)
-	g.column(0,0,1.88,1.21,.9,.39,"77615b",9)
-	g.column(0,0,3.08,.77,.39,.35,"65595a",9)
-	g.column(0,0,3.78,.18,.46,.46,"a1876e",9)
-	g.block(Vector3(0,.67,1.02),Vector3(1.13,1.16,.22),IRON)
-	g.block(Vector3(0,.55,1.15),Vector3(.85,.82,.045),"e79350")
-	for x:float in [-.30,-.10,.10,.30]:
-		g.block(Vector3(x,.57,1.19),Vector3(.054,.84,.05),IRON)
+	g.solid(Vector3(0,1.25,0),Vector3(1.85,2.50,1.65))
+	if _place_glb_mesh("res://assets/models/field/field_furnace.glb", pos, -.20, 1.16, true):
+		return
 
 func aqueduct() -> void:
 	var stream:=terrain.layout.stream
@@ -217,18 +246,11 @@ func aqueduct() -> void:
 		crossing(Vector3(bridge.x,0,bridge.y))
 
 func fallen_log(pos:Vector3,angle:float) -> void:
-	g.at(pos,angle,1.0,true)
-	g.shadow(.1,.1,1.9,.59,.32)
+	g.at(pos, angle, 1.0, true)
+	g.shadow(.1, .1, 1.9, .59, .32)
+	if _place_glb_mesh("res://assets/models/field/field_fallen_log.glb", pos, angle, 1.0, true):
+		return
 	g.tube(Vector3(-1.54,.36,0),Vector3(1.46,.28,0),.41,.28,"8c6b49",9,.12)
-	for side:float in [-1.,1.]:
-		var x:float=-1.54 if side<0 else 1.46
-		var y:float=.36 if side<0 else .28
-		var r:float=.36 if side<0 else .25
-		g.tube(Vector3(x,y,0),Vector3(x+side*.009,y,0),r,r,"c39f69",9)
-		g.ring(Vector3(x+side*.013,y,0),Vector3.RIGHT*side,r*.73,.017,"9d8158",9)
-	g.tube(Vector3(.36,.49,0),Vector3(.03,.82,-.26),.16,.10,"866944",7)
-	for j in 7:
-		g.blob(Vector3(-1.25+j*.35,.62+sin(j)*.038,-.03),Vector3(.32,.095,.18),["82965e","929f60"][j%2],6)
 
 func rusted_rails(start:Vector2,angle:float,length:float) -> void:
 	g.at(Vector3(start.x,0,start.y),angle)
@@ -251,13 +273,10 @@ func pond(pos:Vector3,rx:float,rz:float) -> void:
 			g.blob(Vector3(v.x,.096,v.y),Vector3(.083,.065,.068),"e1b1b6",6)
 
 func beacon_flag(pos:Vector3,color:String,shape:=0) -> void:
+	if _place_glb_mesh("res://assets/models/field/field_beacon_flag.glb", pos, -.25, 1.0, true):
+		return
 	g.at(pos,-.25,1.0,true)
 	g.column(0,0,0,2.49,.085,.055,EDGE,7)
-	g.tube(Vector3(-.12,2.35,0),Vector3(.78,2.35,0),.042,.042,TIMBER,5)
-	g.quad(Vector3(.08,2.34,0),Vector3(.69,2.34,0),Vector3(.74,1.69,.07),Vector3(.10,1.72,.115),Vector3.BACK,g.clr(color))
-	g.tri(Vector3(.10,1.72,.115),Vector3(.74,1.69,.07),Vector3(.42,1.4,.11),Vector3.BACK,g.clr(color))
-	g.ring(Vector3(.40,2.03,.075),Vector3.BACK,.125,.035,CREAM,8 if shape==0 else 4)
-	g.column(0,0,2.48,.14,.069,0,BRASS,6)
 
 func trailhead() -> void:
 	match area:
@@ -459,6 +478,8 @@ func grotto(center:Vector2) -> void:
 	g.patch(0,0,2.4,1.1,"b7b393",.045,12,.12)
 
 func treasure_caches() -> void:
+	var base_mesh := VillageInk.get_instanced_mesh("res://assets/models/field/field_cache_base.glb", false, g.extra_fade)
+	var lid_mesh := VillageInk.get_instanced_mesh("res://assets/models/field/field_cache_lid.glb", false, g.extra_fade)
 	for cache in terrain.layout.caches:
 		var p:Vector2=cache.pos
 		var holder:=Node3D.new()
@@ -468,21 +489,31 @@ func treasure_caches() -> void:
 		var chest:=Painter.new(holder,924+area)
 		chest.at(Vector3.ZERO)
 		chest.shadow(0,0,.73,.52,.34)
-		chest.block(Vector3(0,.28,0),Vector3(1.12,.56,.68),"779281")
-		for x:float in [-.47,.47]:
-			chest.block(Vector3(x,.29,0),Vector3(.10,.58,.72),BRASS)
-		chest.block(Vector3(0,.31,.36),Vector3(.18,.22,.065),IRON)
+		if base_mesh != null:
+			var mi_b := MeshInstance3D.new()
+			mi_b.mesh = base_mesh
+			holder.add_child(mi_b)
+		else:
+			chest.block(Vector3(0,.28,0),Vector3(1.12,.56,.68),"779281")
+			for x:float in [-.47,.47]:
+				chest.block(Vector3(x,.29,0),Vector3(.10,.58,.72),BRASS)
+			chest.block(Vector3(0,.31,.36),Vector3(.18,.22,.065),IRON)
 		chest.finish()
 		var lid:=Node3D.new()
 		lid.position=Vector3(0,.57,-.34)
 		holder.add_child(lid)
-		var top:=Painter.new(lid,824+area)
-		top.at(Vector3.ZERO)
-		top.block(Vector3(0,.055,.34),Vector3(1.16,.11,.74),"a0b096")
-		for x:float in [-.47,.47]:
-			top.block(Vector3(x,.12,.34),Vector3(.10,.05,.74),BRASS)
-		top.ring(Vector3(0,.13,.34),Vector3.UP,.17,.043,BRASS,8)
-		top.finish()
+		if lid_mesh != null:
+			var mi_l := MeshInstance3D.new()
+			mi_l.mesh = lid_mesh
+			lid.add_child(mi_l)
+		else:
+			var top:=Painter.new(lid,824+area)
+			top.at(Vector3.ZERO)
+			top.block(Vector3(0,.055,.34),Vector3(1.16,.11,.74),"a0b096")
+			for x:float in [-.47,.47]:
+				top.block(Vector3(x,.12,.34),Vector3(.10,.05,.74),BRASS)
+			top.ring(Vector3(0,.13,.34),Vector3.UP,.17,.043,BRASS,8)
+			top.finish()
 		cache_lids[cache.id]=lid
 		g.at(Vector3(holder.position.x,0,holder.position.z))
 		g.solid(Vector3(0,.3,0),Vector3(1.12,.6,.68))
@@ -500,7 +531,14 @@ func outer_ruins() -> void:
 		var p:Vector2=district.pos
 		for j in 4:
 			var offset:=Vector2.from_angle(j*TAU/4+.3)*8.0
-			flora(Vector3(p.x+offset.x,0,p.y+offset.y),1.45,j)
+			var spot_v := p + offset
+			var uv := (spot_v - terrain.texture_bounds.position) / terrain.texture_bounds.size
+			var cell_xy := Vector2i(uv * Vector2(terrain.tracks.get_size())).clamp(Vector2i.ZERO, terrain.tracks.get_size() - Vector2i.ONE)
+			if terrain.tracks.get_pixelv(cell_xy).r > 0.015:
+				continue
+			if not terrain.layout.walkable_at(spot_v):
+				continue
+			flora(Vector3(spot_v.x,0,spot_v.y),1.45,j)
 
 func flora(pos:Vector3,sc:float,index:int) -> void:
 	match area:
@@ -533,6 +571,7 @@ func _prototypes() -> Array:
 		g.fade=ground_painter.fade
 		g.opaque=ground_painter.opaque
 		g.contact=ground_painter.contact
+		g.extra_fade=ground_painter.extra_fade
 		if i<4: flora(Vector3.ZERO,1.0,i)
 		elif i==4: rocks(Vector3.ZERO,1.0,ROCKS[area],3)
 		elif i==5 and area in [0,3]: flowers(Vector3.ZERO,1.0,"e6cc88" if area==0 else "d4a9bf")
@@ -554,9 +593,7 @@ func _groves() -> void:
 	# 풀·바위·나무는 셀 단위로 묶어 같은 메시를 공유하고 화면 밖 무리는 컬링한다.
 	var shapes:=_prototypes()
 	var cells:={}
-	var body:=StaticBody3D.new()
-	body.collision_mask=0
-	g.node.add_child(body)
+	var cell_bodies:Dictionary={}
 	var banks:=PackedVector2Array()
 	var water:=terrain.layout.stream
 	for i in water.size()-1:
@@ -578,6 +615,14 @@ func _groves() -> void:
 				var variation:=grove if tall else g.rng.randi_range(4,7)
 				var sc:=g.rng.randf_range(.82,1.36) if tall else g.rng.randf_range(.6,1.25)
 				if tall and (absf(p.x)<2.5 or _beside_landmark(p) or p.distance_squared_to(Layout.bridge_at(area))<16): continue
+				var blocks_crossing := false
+				if tall:
+					for crossing in terrain.layout.crossings:
+						var cpos: Vector2 = crossing.pos
+						if absf(p.x - cpos.x) < 12.0 and absf(p.y - cpos.y) < 3.6:
+							blocks_crossing = true
+							break
+				if blocks_crossing: continue
 				var on_bank:=false
 				for bank in banks:
 					if p.distance_squared_to(bank)<4.4:
@@ -589,12 +634,21 @@ func _groves() -> void:
 				var key:=Vector3i(floori(p.x/24),floori(p.y/24),variation)
 				if not cells.has(key): cells[key]=[]
 				cells[key].append(pose)
-				if Layout.BOUNDS.has_point(p):
-					for solid in shapes[variation].solids:
-						var collision:=CollisionShape3D.new()
-						collision.shape=solid[1]
-						collision.transform=pose*solid[0]
-						body.add_child(collision)
+				if variation < 4 and Layout.BOUNDS.has_point(p):
+					var solids: Array = shapes[variation].solids
+					if not solids.is_empty():
+						var ckey := Vector2i(key.x, key.y)
+						var cbody: StaticBody3D = cell_bodies.get(ckey)
+						if cbody == null:
+							cbody = StaticBody3D.new()
+							cbody.collision_mask = 0
+							g.node.add_child(cbody)
+							cell_bodies[ckey] = cbody
+						for solid in solids:
+							var collision:=CollisionShape3D.new()
+							collision.shape=solid[1]
+							collision.transform=pose*solid[0]
+							cbody.add_child(collision)
 	for key:Vector3i in cells:
 		var poses:Array=cells[key]
 		for part in shapes[key.z].parts:
@@ -606,6 +660,8 @@ func _groves() -> void:
 			var grove:=MultiMeshInstance3D.new()
 			grove.multimesh=instances
 			grove.cast_shadow=part[1]
+			grove.visibility_range_end=58.0
+			grove.visibility_range_end_margin=6.0
 			g.node.add_child(grove)
 
 func _beside_landmark(point:Vector2) -> bool:

@@ -20,7 +20,8 @@ func launch(style: String, origin: Vector3, direction: Vector3, speed: float, re
 	_pierce_remaining = clampi(pierce,0,3)
 	_excluded = excluded.duplicate()
 	global_position = origin
-	look_at(origin + _direction)
+	var up := Vector3.FORWARD if absf(_direction.dot(Vector3.UP)) > 0.99 else Vector3.UP
+	look_at(origin + _direction, up)
 	if not _meshes.has(style):
 		_meshes[style] = _make_mesh(style)
 	mesh = _meshes[style]

@@ -42,8 +42,9 @@ func _levels_and_stats() -> void:
 	check(geared.atk == 15 and geared.crit == 100 and geared.defense == 2 and geared.max_hp == 130 and is_equal_approx(geared.speed, 5.35), "equipment totals and critical cap")
 	var overlapped := Growth.fresh()
 	check(Growth.gain(overlapped, 4, "boss") == 3, "one kill gains three levels")
-	check(overlapped.level == 4 and overlapped.xp == 9 and overlapped.stat_points == 9 and overlapped.skill_points == 3, "multi-level reward and remainder")
-	check(Growth.gain(overlapped, 4, "mini") == 0 and overlapped.xp == 69, "mini XP multiplier")
+	check(overlapped.level == 4 and overlapped.xp == 5 and overlapped.stat_points == 9 and overlapped.skill_points == 3, "multi-level reward and remainder")
+	check(Growth.gain(overlapped, 4, "mini") == 0 and overlapped.xp == 65, "mini XP multiplier")
+	check(Growth.MAX_LEVEL == 70 and is_equal_approx(Growth.crit_damage_multiplier(overlapped, {"crit": 125}), 1.75), "level 70 cap and crit overflow bonus")
 	check(Growth.valid(overlapped) and Growth.valid(p), "earned and spent points validate")
 
 

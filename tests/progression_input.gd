@@ -158,6 +158,8 @@ func _verify() -> void:
 	if game.snapshot.stats.atk!=previous_atk+2: _failure("Strength did not change actual combat stats")
 	await _press(KEY_K)
 	await _click("Quickskills")
+	if game.hud.section!="attributes": _failure("Growth tab should be remembered when reopened")
+	await _click("Tabtree")
 	await _click("Skillhook")
 	await _click("Assign2")
 	if game.snapshot.progression.loadout!=["","volley","hook"]: _failure("Skill reassignment")

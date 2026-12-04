@@ -1,0 +1,27 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+Vulkan 1.3.262 - Forward+ - Using Device #0: AMD - AMD Radeon 780M Graphics
+
+WORKSHOP_CHECK 1 PASS wide native window uses 1920x1080 pixels
+WORKSHOP_LAYOUT 1920x1080 inventory 100% viewport=[P: (0.0, 0.0), S: (1920.0, 1080.0)] window=(1920, 1080) modal=[P: (350.0, 130.0), S: (1220.0, 820.0)] minimum=(991.0, 565.0)
+WORKSHOP_CHECK 2 PASS modal remains inside viewport 1920x1080 inventory 100%
+WORKSHOP_CHECK 3 PASS no horizontal content overflow 1920x1080 inventory 100%
+WORKSHOP_CHECK 4 PASS graphic controls have accessible names 1920x1080 inventory 100%
+WORKSHOP_CHECK 5 PASS native viewport capture menu-workshop-wide-inventory
+WORKSHOP_CHECK 6 PASS no horizontal overflow menu-workshop-wide-inventory
+WORKSHOP_LAYOUT 1920x1080 skills 100% viewport=[P: (0.0, 0.0), S: (1920.0, 1080.0)] window=(1920, 1080) modal=[P: (350.0, 130.0), S: (1220.0, 820.0)] minimum=(786.0, 565.0)
+WORKSHOP_CHECK 7 PASS modal remains inside viewport 1920x1080 skills 100%
+WORKSHOP_CHECK 8 PASS no horizontal content overflow 1920x1080 skills 100%
+WORKSHOP_CHECK 9 PASS graphic controls have accessible names 1920x1080 skills 100%
+WORKSHOP_LAYOUT 1920x1080 skills 150% viewport=[P: (0.0, 0.0), S: (1920.0, 1080.0)] window=(1920, 1080) modal=[P: (350.0, 130.0), S: (1220.0, 820.0)] minimum=(794.0, 599.0)
+WORKSHOP_CHECK 10 PASS modal remains inside viewport 1920x1080 skills 150%
+WORKSHOP_CHECK 11 PASS no horizontal content overflow 1920x1080 skills 150%
+WORKSHOP_CHECK 12 PASS graphic controls have accessible names 1920x1080 skills 150%
+WORKSHOP_CHECK 13 PASS native viewport capture menu-workshop-wide-skills-150
+WORKSHOP_CHECK 14 PASS no horizontal overflow menu-workshop-wide-skills-150
+WORKSHOP_LAYOUT 1920x1080 inventory 150% viewport=[P: (0.0, 0.0), S: (1920.0, 1080.0)] window=(1920, 1080) modal=[P: (350.0, 130.0), S: (1220.0, 820.0)] minimum=(926.0, 599.0)
+WORKSHOP_CHECK 15 PASS modal remains inside viewport 1920x1080 inventory 150%
+WORKSHOP_CHECK 16 PASS no horizontal content overflow 1920x1080 inventory 150%
+WORKSHOP_CHECK 17 PASS graphic controls have accessible names 1920x1080 inventory 150%
+WORKSHOP_CHECK 18 PASS native viewport capture menu-workshop-wide-inventory-150
+WORKSHOP_CHECK 19 PASS no horizontal overflow menu-workshop-wide-inventory-150
+WORKSHOP_UI 19 checks, 0 failures, 5 actual clicks; prepared isolated fixture

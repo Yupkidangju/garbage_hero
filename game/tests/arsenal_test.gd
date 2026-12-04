@@ -120,7 +120,7 @@ func _run() -> void:
 	stage.add_child(hero)
 	build("sword")
 	check(hero.hp == 145 and hero.max_hp == 145,"A new actor starts at the equipped maximum")
-	check(hero.take_damage(20) and hero.hp == 131,"Armor removes six incoming damage")
+	check(hero.take_damage(20) and hero.hp == 127,"Percentage defense K=60 mitigates incoming damage")
 	build("mace",20,1,["volley","nova","rush"],110)
 	build("sword")
 	check(hero.hp == 110 and hero.max_hp == 145,"Removing and replacing vitality gear cannot heal")

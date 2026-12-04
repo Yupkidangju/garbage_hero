@@ -12,6 +12,8 @@ const SKILLS := {
 }
 const LEGACY_SLOTS := {"spin":1, "slam":2}
 const MAX_RANK := 5
+const MAX_LEVEL := 70
+const LEGACY_MAX_LEVEL := 999
 const XP_MULTIPLIERS := {"normal":1, "mini":5, "boss":12}
 
 
@@ -34,17 +36,23 @@ static func from_legacy(first_merge: bool, forest_clear: bool) -> Dictionary:
 
 
 static func _xp_next(level: int) -> int:
-	return 30 + 15 * (level - 1)
+	var n := maxi(0, level - 1)
+	return roundi(30.0 + 15.0 * float(n) + 0.8 * float(n * n))
 
 
 static func gain(p: Dictionary, field_level: int, kind: String) -> int:
 	if not XP_MULTIPLIERS.has(kind) or field_level < 1 or field_level > 70:
 		return 0
+	if p.level >= MAX_LEVEL:
+		p.xp = 0
+		return 0
 	var old_level: int = p.level
 	p.xp += (6 + 2 * (field_level - 1)) * XP_MULTIPLIERS[kind]
-	while p.xp >= _xp_next(p.level):
+	while p.level < MAX_LEVEL and p.xp >= _xp_next(p.level):
 		p.xp -= _xp_next(p.level)
 		p.level += 1
+	if p.level >= MAX_LEVEL:
+		p.xp = 0
 	var gained: int = p.level - old_level
 	p.stat_points += 3 * gained
 	p.skill_points += gained
@@ -90,16 +98,26 @@ static func equip(p: Dictionary, slot: int, skill: String) -> bool:
 
 
 static func grant_legacy(p: Dictionary, skill: String) -> bool:
-	if not LEGACY_SLOTS.has(skill) or p.ranks[skill] > 0:
+	if not LEGACY_SLOTS.has(skill) or skill in p.grants:
 		return false
-	p.ranks[skill] = 1
-	# 최초 합성과 숲 클리어로 얻은 한 등급은 소비 포인트에서 제외한다.
 	p.grants.append(skill)
+	if p.ranks[skill] > 0:
+		# 이미 레벨업 포인트로 선습득한 경우 스킬 포인트 1점을 환급해 영구 손실을 방지한다.
+		p.skill_points += 1
+		return true
+	p.ranks[skill] = 1
 	var preferred: int = LEGACY_SLOTS[skill]
 	var free_slot: int = preferred if p.loadout[preferred] == "" else p.loadout.find("")
 	if free_slot >= 0:
 		p.loadout[free_slot] = skill
 	return true
+
+
+static func has_learnable_skill(p: Dictionary) -> bool:
+	for id: String in SKILLS:
+		if _can_learn(p, id):
+			return true
+	return false
 
 
 static func damage_multiplier(rank: int) -> float:
@@ -129,6 +147,12 @@ static func describe(p: Dictionary) -> Dictionary:
 		"loadout":p.loadout.duplicate(), "catalog":catalog}
 
 
+static func crit_damage_multiplier(p: Dictionary, bonuses: Dictionary) -> float:
+	var raw_crit: int = int(bonuses.get("crit", 0)) + int(p.attributes.get("agility", 0))
+	var overflow := maxi(0, raw_crit - 100)
+	return 1.5 + float(overflow) * 0.01
+
+
 static func stats(p: Dictionary, bonuses: Dictionary) -> Dictionary:
 	return {"atk":int(bonuses.get("atk", 4)) + 2 * p.attributes.strength,
 		"crit":clampi(int(bonuses.get("crit", 0)) + p.attributes.agility, 0, 100),
@@ -138,13 +162,22 @@ static func stats(p: Dictionary, bonuses: Dictionary) -> Dictionary:
 		"effects":bonuses.get("effects", {}).duplicate()}
 
 
+static func normalize_legacy(p: Dictionary) -> bool:
+	if int(p.get("level", 1)) >= MAX_LEVEL and int(p.get("xp", 0)) > 0:
+		p.xp = 0
+		return true
+	return false
+
+
 static func valid(p: Variant) -> bool:
 	if not p is Dictionary:
 		return false
 	for key in ["level", "xp", "stat_points", "skill_points"]:
 		if not p.get(key) is int or p[key] < 0:
 			return false
-	if p.level < 1 or p.xp >= _xp_next(p.level):
+	if p.level < 1 or p.level > LEGACY_MAX_LEVEL:
+		return false
+	if p.xp >= _xp_next(p.level):
 		return false
 	return _valid_attributes(p) and _valid_ranks(p) and _valid_loadout(p)
 

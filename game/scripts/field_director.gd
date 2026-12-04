@@ -5,10 +5,11 @@ signal announcement(message: String)
 signal save_failed(retry: Callable)
 
 const Book=preload("res://data/monsters.gd")
-const SPECIES := [10,10,10,10,10,10]
+const Loot=preload("res://data/loot_rules.gd")
 const POPULATION := [16,24,32,40]
 const SPAWN_RADIUS := 39.0
 const RETIRE_RADIUS := 48.0
+const REST_BATCH_SECONDS := 5
 # 지역마다 앞줄의 방어·근접형과 뒤에서 지원하는 원거리·회복형을 짝짓는다.
 const PARTNERS := [Vector2i(3,1),Vector2i(8,1),Vector2i(2,6),Vector2i(4,6),Vector2i(8,6),Vector2i(2,3)]
 const QUALITY_COLORS := ["beb4a1", "fae7b6", "99dd92", "86dce5", "b59ef3", "ffc06a", "ff92b0"]
@@ -34,7 +35,10 @@ var loot_nodes := {}
 var loot_retry_at := {}
 var state := {}
 var halted := false
+var pending_rest_ticks := 0
 var pending_kills: Array[Dictionary] = []
+var bag_full_toast_at := -10.0
+var last_bag_size := -1
 var loot_mesh := PrismMesh.new()
 var loot_materials: Array[StandardMaterial3D] = []
 var enemy_script: Script
@@ -78,9 +82,22 @@ func sync() -> void:
 			announcement.emit(tr("FIELD_MINI") if state.phase == "mini" else tr("FIELD_BOSS"))
 			cue.emit("warning")
 	_sync_loot()
+	var current_bag := int(session._data.get("bag", []).size()) if session != null and session._data is Dictionary else -1
+	if current_bag != last_bag_size:
+		last_bag_size = current_bag
+		bag_full_toast_at = -10.0
+
+func display_state() -> Dictionary:
+	if state.is_empty():
+		return {}
+	if str(state.get("phase", "")) != "rest":
+		return state
+	var view := state.duplicate()
+	view.rest = maxi(0, int(state.get("rest", 0)) - int(floor(rest_clock)))
+	return view
 
 func _physics_process(delta: float) -> void:
-	if halted or state.is_empty() or not is_instance_valid(hero):
+	if halted or state.is_empty() or not is_instance_valid(hero) or hero.hp <= 0:
 		return
 	elapsed += delta
 	spawn_clock -= delta
@@ -96,17 +113,37 @@ func _physics_process(delta: float) -> void:
 			boss = _spawn(str(state.phase), int(state.minis) if state.phase=="mini" else 0, boss_key, world.boss_point(), -1)
 	if state.phase == "rest":
 		rest_clock += delta
-		if rest_clock >= 1.0:
-			rest_clock -= 1.0
-			if not session.tick_rest(region, difficulty, 1):
-				halted = true
-				save_failed.emit(_retry_rest)
+		var remaining := int(state.get("rest", 0))
+		var batch := mini(REST_BATCH_SECONDS, maxi(1, remaining))
+		if rest_clock >= float(batch):
+			var ticks := mini(remaining, int(rest_clock))
+			rest_clock -= float(ticks)
+			pending_rest_ticks += ticks
+			if not session.tick_rest(region, difficulty, pending_rest_ticks):
+				if session.last_error == Loot.caption("SAVE_FAILED"):
+					halted = true
+					save_failed.emit(_retry_rest)
+				else:
+					pending_rest_ticks = 0
+			else:
+				pending_rest_ticks = 0
 	else:
-		rest_clock = 0
+		rest_clock = 0.0
+		pending_rest_ticks = 0
+
+func flush_rest() -> void:
+	if state.get("phase", "") == "rest" and rest_clock >= 1.0:
+		var ticks := mini(int(state.get("rest", 0)), int(rest_clock))
+		if ticks > 0 and session.tick_rest(region, difficulty, ticks):
+			rest_clock -= float(ticks)
 
 func _retry_rest() -> bool:
-	halted = not session.tick_rest(region, difficulty, 1)
-	return not halted and _drain_kills()
+	if pending_rest_ticks > 0:
+		if not session.tick_rest(region, difficulty, pending_rest_ticks):
+			halted = true
+			return false
+		pending_rest_ticks = 0
+	return _drain_kills()
 
 func _fill_slots() -> void:
 	if candidates.is_empty():
@@ -131,7 +168,7 @@ func _fill_slots() -> void:
 		var chosen := Vector3.INF
 		var distance := INF
 		var partner
-		if slot%7 in [1,2]:
+		if difficulty >= 1 and slot%7 in [1,2]:
 			partner=enemies[slot-slot%7]
 		for offset in nearby.size():
 			var pos := nearby[(slot * 7 + spawn_counter * 3 + offset) % nearby.size()]
@@ -141,8 +178,9 @@ func _fill_slots() -> void:
 				score=pos.distance_to(partner.position)+maxf(from_hero-32,0)
 			if score>=distance: continue
 			var clear := true
+			var min_sep_sq := 9.0 if difficulty == 0 else 2.25
 			for other in enemies:
-				if is_instance_valid(other) and pos.distance_squared_to(other.position) < 2.25:
+				if is_instance_valid(other) and pos.distance_squared_to(other.position) < min_sep_sq:
 					clear = false
 					break
 			if clear:
@@ -151,8 +189,12 @@ func _fill_slots() -> void:
 		if chosen.is_finite():
 			var district_id:String=world.district_at(chosen)
 			var district:=int(district_id.get_slice("_",1))
-			var roles:Vector3i=Book.GROUPS[region]
-			var index:int=roles[slot%7] if slot%7<3 else (district*2+slot%7-3)%10
+			var index:int
+			if difficulty == 0:
+				index = (district * 2 + slot) % 10
+			else:
+				var roles:Vector3i=Book.GROUPS[region]
+				index = roles[slot%7] if slot%7<3 else (district*2+slot%7-3)%10
 			spawn_counter += 1
 			enemies[slot] = _spawn("normal", index, field_id + "-" + str(spawn_counter), chosen, slot)
 
@@ -179,13 +221,17 @@ func _defeated(kind: String, id: String, pos: Vector3, slot: int, elite:=false, 
 		boss = null
 	pending_kills.append({"kind": kind, "id": id, "pos": pos,"elite":elite,"district":district})
 	if not halted and not _drain_kills():
-		save_failed.emit(_drain_kills)
+		if session.last_error == Loot.caption("SAVE_FAILED"):
+			save_failed.emit(_drain_kills)
+		else:
+			pending_kills.clear()
+			halted = false
 
 func _drain_kills() -> bool:
 	while not pending_kills.is_empty():
 		var event := pending_kills[0]
 		if not session.record_kill(region, difficulty, event.kind, event.id, event.pos,{"elite":event.elite,"district":event.district}):
-			halted = true
+			halted = session.last_error == Loot.caption("SAVE_FAILED")
 			return false
 		pending_kills.pop_front()
 	halted = false
@@ -239,16 +285,25 @@ func _sync_loot() -> void:
 			loot_retry_at.erase(id)
 
 func _collect_nearby() -> void:
+	if not is_instance_valid(hero) or hero.hp <= 0:
+		return
 	for id in loot_nodes.keys():
 		var shard = loot_nodes[id]
 		if elapsed < float(loot_retry_at.get(id, 0)):
 			continue
 		var gap: Vector3 = shard.position - hero.position
 		if Vector2(gap.x, gap.z).length_squared() <= 2.25:
+			if elapsed < bag_full_toast_at:
+				loot_retry_at[id] = bag_full_toast_at
+				continue
 			if session.pickup(id):
 				cue.emit("pickup")
 			else:
-				loot_retry_at[id] = elapsed + 3.0
+				if session.last_error == Loot.caption("BAG_FULL"):
+					bag_full_toast_at = elapsed + 6.0
+					loot_retry_at[id] = bag_full_toast_at
+				else:
+					loot_retry_at[id] = elapsed + 4.0
 
 func guardian_info() -> Dictionary:
 	if is_instance_valid(boss):

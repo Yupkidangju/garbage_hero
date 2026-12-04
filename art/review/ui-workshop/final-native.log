@@ -1,0 +1,98 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+Vulkan 1.3.262 - Forward+ - Using Device #0: AMD - AMD Radeon 780M Graphics
+
+WORKSHOP_CHECK 1 PASS shared graphic menu navigation is available
+WORKSHOP_CHECK 2 PASS cross-menu navigation retains game pause
+WORKSHOP_CHECK 3 PASS settings returns to selected skill
+WORKSHOP_CHECK 4 PASS inventory filter and selection survive a menu round trip
+WORKSHOP_CHECK 5 PASS inventory scroll survives a menu round trip
+WORKSHOP_CHECK 6 PASS menu navigation does not advance combat or transact
+WORKSHOP_CHECK 7 PASS equipment slot uses meaningful artwork weapon
+WORKSHOP_CHECK 8 PASS equipment slot uses meaningful artwork armor
+WORKSHOP_CHECK 9 PASS equipment slot uses meaningful artwork shield
+WORKSHOP_CHECK 10 PASS equipment slot uses meaningful artwork boots
+WORKSHOP_CHECK 11 PASS equipment slot uses meaningful artwork helmet
+WORKSHOP_CHECK 12 PASS equipment slot uses meaningful artwork ring
+WORKSHOP_CHECK 13 PASS equipment slot uses meaningful artwork necklace
+WORKSHOP_CHECK 14 PASS catalog search exists
+WORKSHOP_CHECK 15 PASS inventory shortcut is text while searching
+WORKSHOP_CHECK 16 PASS typed item name filters the actual item tiles
+WORKSHOP_CHECK 17 PASS search text is remembered per screen
+WORKSHOP_CHECK 18 PASS catalog search exists
+WORKSHOP_CHECK 19 PASS native viewport capture menu-workshop-inventory
+WORKSHOP_CHECK 20 PASS no horizontal overflow menu-workshop-inventory
+WORKSHOP_LAYOUT 720p inventory viewport=[P: (0.0, 0.0), S: (1280.0, 720.0)] window=(1280, 720) modal=[P: (30.0, 16.0), S: (1220.0, 688.0)] minimum=(999.0, 565.0)
+WORKSHOP_CHECK 21 PASS modal remains inside viewport 720p inventory
+WORKSHOP_CHECK 22 PASS no horizontal content overflow 720p inventory
+WORKSHOP_CHECK 23 PASS graphic controls have accessible names 720p inventory
+WORKSHOP_CHECK 24 PASS map shortcut switches directly from inventory
+WORKSHOP_CHECK 25 PASS merchant goods use an illustrated catalog grid
+WORKSHOP_CHECK 26 PASS graphic purchase commits once at the quoted price
+WORKSHOP_CHECK 27 PASS nearby service remains available during global navigation
+WORKSHOP_CHECK 28 PASS returning to merchant restores selected product
+WORKSHOP_CHECK 29 PASS native viewport capture menu-workshop-shop
+WORKSHOP_CHECK 30 PASS no horizontal overflow menu-workshop-shop
+WORKSHOP_CHECK 31 PASS illustrated storage deposits selected item
+WORKSHOP_CHECK 32 PASS illustrated storage withdraws the same item
+WORKSHOP_CHECK 33 PASS native viewport capture menu-workshop-chest
+WORKSHOP_CHECK 34 PASS no horizontal overflow menu-workshop-chest
+WORKSHOP_CHECK 35 PASS graphic skill tree learns and equips an actual skill
+WORKSHOP_CHECK 36 PASS native viewport capture menu-workshop-skills
+WORKSHOP_CHECK 37 PASS no horizontal overflow menu-workshop-skills
+WORKSHOP_CHECK 38 PASS large type settings preserve the parent menu
+WORKSHOP_CHECK 39 PASS native viewport capture menu-workshop-skills-150
+WORKSHOP_CHECK 40 PASS no horizontal overflow menu-workshop-skills-150
+WORKSHOP_CHECK 41 PASS quest journal uses graphic status marks
+WORKSHOP_CHECK 42 PASS native viewport capture menu-workshop-elder-150
+WORKSHOP_CHECK 43 PASS no horizontal overflow menu-workshop-elder-150
+WORKSHOP_CHECK 44 PASS native viewport capture menu-workshop-coach-150
+WORKSHOP_CHECK 45 PASS no horizontal overflow menu-workshop-coach-150
+WORKSHOP_CHECK 46 PASS native viewport capture menu-workshop-map-150
+WORKSHOP_CHECK 47 PASS no horizontal overflow menu-workshop-map-150
+WORKSHOP_CHECK 48 PASS native viewport capture menu-workshop-inventory-150
+WORKSHOP_CHECK 49 PASS no horizontal overflow menu-workshop-inventory-150
+WORKSHOP_LAYOUT 800x600 150% inventory viewport=[P: (0.0, 0.0), S: (800.0, 600.0)] window=(800, 600) modal=[P: (16.0, 16.0), S: (768.0, 568.0)] minimum=(466.0, 223.0)
+WORKSHOP_CHECK 50 PASS modal remains inside viewport 800x600 150% inventory
+WORKSHOP_CHECK 51 PASS no horizontal content overflow 800x600 150% inventory
+WORKSHOP_CHECK 52 PASS graphic controls have accessible names 800x600 150% inventory
+WORKSHOP_LAYOUT 800x600 150% skills viewport=[P: (0.0, 0.0), S: (800.0, 600.0)] window=(800, 600) modal=[P: (16.0, 16.0), S: (768.0, 568.0)] minimum=(482.0, 223.0)
+WORKSHOP_CHECK 53 PASS modal remains inside viewport 800x600 150% skills
+WORKSHOP_CHECK 54 PASS no horizontal content overflow 800x600 150% skills
+WORKSHOP_CHECK 55 PASS graphic controls have accessible names 800x600 150% skills
+WORKSHOP_LAYOUT 800x600 150% map viewport=[P: (0.0, 0.0), S: (800.0, 600.0)] window=(800, 600) modal=[P: (16.0, 16.0), S: (768.0, 568.0)] minimum=(443.0, 223.0)
+WORKSHOP_CHECK 56 PASS modal remains inside viewport 800x600 150% map
+WORKSHOP_CHECK 57 PASS no horizontal content overflow 800x600 150% map
+WORKSHOP_CHECK 58 PASS graphic controls have accessible names 800x600 150% map
+WORKSHOP_LAYOUT 800x600 150% settings viewport=[P: (0.0, 0.0), S: (800.0, 600.0)] window=(800, 600) modal=[P: (16.0, 16.0), S: (768.0, 568.0)] minimum=(421.0, 223.0)
+WORKSHOP_CHECK 59 PASS modal remains inside viewport 800x600 150% settings
+WORKSHOP_CHECK 60 PASS no horizontal content overflow 800x600 150% settings
+WORKSHOP_CHECK 61 PASS graphic controls have accessible names 800x600 150% settings
+WORKSHOP_LAYOUT 800x600 150% pause viewport=[P: (0.0, 0.0), S: (800.0, 600.0)] window=(800, 600) modal=[P: (16.0, 16.0), S: (768.0, 568.0)] minimum=(443.0, 223.0)
+WORKSHOP_CHECK 62 PASS modal remains inside viewport 800x600 150% pause
+WORKSHOP_CHECK 63 PASS no horizontal content overflow 800x600 150% pause
+WORKSHOP_CHECK 64 PASS graphic controls have accessible names 800x600 150% pause
+WORKSHOP_CHECK 65 PASS keyboard focus remains on an available control
+WORKSHOP_CHECK 66 PASS keyboard focus remains on an available control
+WORKSHOP_CHECK 67 PASS keyboard focus remains on an available control
+WORKSHOP_CHECK 68 PASS keyboard focus remains on an available control
+WORKSHOP_CHECK 69 PASS keyboard focus remains on an available control
+WORKSHOP_CHECK 70 PASS keyboard focus remains on an available control
+WORKSHOP_CHECK 71 PASS keyboard focus remains on an available control
+WORKSHOP_CHECK 72 PASS keyboard focus remains on an available control
+WORKSHOP_CHECK 73 PASS keyboard focus remains on an available control
+WORKSHOP_CHECK 74 PASS keyboard focus remains on an available control
+WORKSHOP_CHECK 75 PASS keyboard focus remains on an available control
+WORKSHOP_CHECK 76 PASS keyboard focus remains on an available control
+WORKSHOP_CHECK 77 PASS keyboard focus remains on an available control
+WORKSHOP_CHECK 78 PASS keyboard focus remains on an available control
+WORKSHOP_CHECK 79 PASS keyboard focus remains on an available control
+WORKSHOP_CHECK 80 PASS keyboard focus remains on an available control
+WORKSHOP_CHECK 81 PASS keyboard focus remains on an available control
+WORKSHOP_CHECK 82 PASS keyboard focus remains on an available control
+WORKSHOP_CHECK 83 PASS keyboard focus remains on an available control
+WORKSHOP_CHECK 84 PASS keyboard focus remains on an available control
+WORKSHOP_CHECK 85 PASS keyboard focus remains on an available control
+WORKSHOP_CHECK 86 PASS keyboard focus remains on an available control
+WORKSHOP_CHECK 87 PASS native viewport capture menu-workshop-small-150
+WORKSHOP_CHECK 88 PASS no horizontal overflow menu-workshop-small-150
+WORKSHOP_UI 88 checks, 0 failures, 36 actual clicks; prepared isolated fixture

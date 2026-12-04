@@ -22,6 +22,8 @@ func worker(slot:String,channel:String,label:String) -> void:
 	var game=MAIN.instantiate()
 	root.add_child(game)
 	var status:="active" if is_instance_valid(game.player) else "blocked:"+str(game.session.last_error)
+	if is_instance_valid(game.player) and (game.save_guard.bound_port < 20000 or game.save_guard.bound_port >= 32000):
+		status = "bad_port:%d" % game.save_guard.bound_port
 	write_message(channel.path_join(label+".ready"),status)
 	var until:=Time.get_ticks_msec()+90000
 	while Time.get_ticks_msec()<until:

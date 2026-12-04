@@ -77,7 +77,7 @@ func _run() -> void:
 			var drops:int=hunt.state.drops.size()
 			elite.take_hit(100000)
 			elite.take_hit(100000)
-			check(main.session.ui_state().coins==coins+3 and hunt.state.drops.size()==drops+1,"One elite receipt persists triple coins and a guaranteed item exactly once")
+			check(main.session.ui_state().coins==coins+6 and hunt.state.drops.size()==drops+1,"One elite receipt persists difficulty-scaled triple coins and a guaranteed item exactly once")
 		await process_frame
 	main._enter(0,0)
 	freeze()

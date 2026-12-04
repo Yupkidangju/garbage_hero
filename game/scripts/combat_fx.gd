@@ -4,6 +4,7 @@ const MINT := Color("#7ee9d0")
 const CREAM := Color("#fff2bb")
 const AMBER := Color("#ffd46d")
 const IMPACT := Color("#ff8d69")
+const LABEL_FONT := preload("res://assets/fonts/NotoSansKR.ttf")
 var reduced_flash := false
 var _mesh := ImmediateMesh.new()
 var _ink := StandardMaterial3D.new()
@@ -54,7 +55,7 @@ func interrupt() -> void:
 	end_ribbon()
 	_trail.clear()
 	for i in range(_effects.size()-1, -1, -1):
-		if _effects[i].kind in ["hook","spin","arc"]:
+		if _effects[i].kind in ["hook","spin","arc","thrust","ring"]:
 			_effects.remove_at(i)
 	_mesh.clear_surfaces()
 
@@ -116,6 +117,7 @@ func impact(origin: Vector3, direction: Vector3, amount: int, critical: bool, hu
 		if _labels.size() >= 20:
 			return
 		label = Label3D.new()
+		label.font = LABEL_FONT
 		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		label.font_size = 54
 		label.outline_size = 13

@@ -5,7 +5,11 @@ const MAGIC = "GH01"
 const SCHEMA = 3
 const Growth = preload("res://data/progression.gd")
 const Equipment = preload("res://scripts/equipment.gd")
+const Loot = preload("res://data/loot_rules.gd")
 const Quests = preload("res://data/quest_book.gd")
+const BAG_LIMIT = 30
+const CHEST_LIMIT = 120
+const VALID_PHASES := ["hunt", "mini", "boss", "rest"]
 var directory: String
 var active_bank := -1
 var unreadable := false
@@ -46,6 +50,8 @@ func _read(path: String, schema: int = SCHEMA) -> Dictionary:
 	for claimed in decoded.claimed:
 		if not claimed is bool:
 			return {}
+	if not _core_schema_valid(decoded, schema):
+		return {}
 	if schema >= 2:
 		if not decoded.get("gear_slots") is Dictionary or not Equipment.valid_slots(decoded):
 			return {}
@@ -54,6 +60,129 @@ func _read(path: String, schema: int = SCHEMA) -> Dictionary:
 	if schema == SCHEMA and not _cache_records_valid(decoded):
 		return {}
 	return decoded
+
+func _valid_item(item: Variant, seen: Dictionary, require_pos: bool, max_id_ref: Array) -> bool:
+	if not item is Dictionary or item.is_empty():
+		return false
+	if not item.get("id") is int or item.id <= 0 or seen.has(item.id):
+		return false
+	if not item.get("design") is int or item.design < 0 or item.design >= Loot.BLUEPRINTS.size():
+		return false
+	if not item.get("grade") is int or item.grade < 0 or item.grade > 6:
+		return false
+	if not item.get("order") is int or item.order < 0 or not item.get("locked") is bool:
+		return false
+	if not item.get("atk") is int or item.atk < 0 or not item.get("crit") is int or item.crit < 0:
+		return false
+	for stat in ["max_hp", "defense"]:
+		var v: Variant = item.get(stat, 0)
+		if not v is int or v < 0:
+			return false
+	var spd: Variant = item.get("speed", 0.0)
+	if typeof(spd) not in [TYPE_FLOAT, TYPE_INT] or not is_finite(float(spd)) or float(spd) < 0.0:
+		return false
+	if require_pos:
+		var pos: Variant = item.get("pos")
+		if not pos is Vector3 or not pos.is_finite():
+			return false
+	seen[item.id] = true
+	if item.id > max_id_ref[0]:
+		max_id_ref[0] = item.id
+	return true
+
+func _core_schema_valid(data: Dictionary, schema: int) -> bool:
+	if not data.coins is int or data.coins < 0:
+		return false
+	if not data.next_id is int or data.next_id < 1:
+		return false
+	if not data.active_route is int or data.active_route < -1 or data.active_route >= 24:
+		return false
+	if not data.pending_traveler is int or data.pending_traveler < -1 or data.pending_traveler >= 6:
+		return false
+	if not data.auto is bool or not data.first_merge is bool:
+		return false
+	if not data.forest_kills is int or data.forest_kills < 0:
+		return false
+	if not data.bonus_stage is int or data.bonus_stage < 0 or data.bonus_stage > 3:
+		return false
+	if not data.bag is Array or data.bag.size() > BAG_LIMIT:
+		return false
+	if not data.chest is Array or data.chest.size() > CHEST_LIMIT:
+		return false
+	if not data.rng is Dictionary:
+		return false
+	for ch in ["loot", "merge", "shop"]:
+		if not data.rng.get(ch) is int:
+			return false
+	if not data.traveler is Dictionary or not data.traveler.get("available") is bool:
+		return false
+	var t_reg: Variant = data.traveler.get("region", -1)
+	if not t_reg is int or t_reg < -1 or t_reg >= 6:
+		return false
+	if data.traveler.has("sold_designs"):
+		if not data.traveler.sold_designs is Array:
+			return false
+		for d_id in data.traveler.sold_designs:
+			if not d_id is int or d_id < 0 or d_id >= Loot.BLUEPRINTS.size():
+				return false
+	if data.has("traveler_visits") and (not data.traveler_visits is int or data.traveler_visits < 0):
+		return false
+	if not data.normal_receipts is Dictionary:
+		return false
+	if data.has("normal_runs"):
+		if not data.normal_runs is Dictionary:
+			return false
+		for prefix in data.normal_runs:
+			if not prefix is String or not data.normal_runs[prefix] is Array:
+				return false
+			for pair in data.normal_runs[prefix]:
+				if not pair is Array or pair.size() != 2 or not pair[0] is int or not pair[1] is int or pair[0] < 0 or pair[1] < pair[0]:
+					return false
+	var seen := {}
+	var max_id := [0]
+	if not data.equipped is Dictionary:
+		return false
+	if not data.equipped.is_empty():
+		if not _valid_item(data.equipped, seen, false, max_id):
+			return false
+		if schema == 1 and Loot.slot(data.equipped.design) != "weapon":
+			return false
+	if schema >= 2:
+		var gs: Variant = data.get("gear_slots", {})
+		if not gs is Dictionary:
+			return false
+		for slot in gs:
+			if not gs[slot] is Dictionary:
+				return false
+			if not gs[slot].is_empty() and not _valid_item(gs[slot], seen, false, max_id):
+				return false
+	for item in data.bag:
+		if not _valid_item(item, seen, false, max_id):
+			return false
+	for item in data.chest:
+		if not _valid_item(item, seen, false, max_id):
+			return false
+	for route in data.routes:
+		if not route is Dictionary:
+			return false
+		if not route.get("phase") is String or route.phase not in VALID_PHASES:
+			return false
+		if not route.get("trace") is int or route.trace < 0 or route.trace >= 12:
+			return false
+		if not route.get("minis") is int or route.minis < 0 or route.minis > 2:
+			return false
+		if not route.get("cycle") is int or route.cycle < 1:
+			return false
+		if not route.get("rest") is int or route.rest < 0:
+			return false
+		if not route.get("cleared") is bool:
+			return false
+		if not route.get("drops") is Array:
+			return false
+		for drop in route.drops:
+			if not _valid_item(drop, seen, true, max_id):
+				return false
+	return data.next_id > max_id[0]
 
 func load_slot() -> Dictionary:
 	unreadable = false
@@ -114,10 +243,31 @@ func commit(data: Dictionary) -> bool:
 	var success := file.get_error() == OK
 	file.close()
 	if not success or _read(temp_path) != data:
+		if FileAccess.file_exists(temp_path):
+			DirAccess.remove_absolute(temp_path)
 		return false
-	if FileAccess.file_exists(path) and DirAccess.remove_absolute(path) != OK:
+	var backup_path := path + ".bak"
+	var backed_up := false
+	if FileAccess.file_exists(path):
+		if FileAccess.file_exists(backup_path):
+			DirAccess.remove_absolute(backup_path)
+		if DirAccess.rename_absolute(path, backup_path) == OK:
+			backed_up = true
+		elif DirAccess.remove_absolute(path) != OK:
+			DirAccess.remove_absolute(temp_path)
+			return false
+	var renamed := false
+	for attempt in 3:
+		if DirAccess.rename_absolute(temp_path, path) == OK:
+			renamed = true
+			break
+	if not renamed:
+		if backed_up and FileAccess.file_exists(backup_path):
+			DirAccess.rename_absolute(backup_path, path)
+		if FileAccess.file_exists(temp_path):
+			DirAccess.remove_absolute(temp_path)
 		return false
-	if DirAccess.rename_absolute(temp_path, path) != OK:
-		return false
+	if backed_up and FileAccess.file_exists(backup_path):
+		DirAccess.remove_absolute(backup_path)
 	active_bank = bank
 	return true

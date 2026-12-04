@@ -19,14 +19,14 @@ static func render(hud) -> void:
 	var avatar: Control
 	var inventory: Control
 	var detail: Control
-	if hud.screen.size.x>=1050:
+	if hud.content_width()>=1000:
 		var columns: HBoxContainer = hud._row(hud.body,14)
 		inventory = hud._col(columns,8)
 		avatar = hud._col(columns,8)
 		detail = hud._col(columns,8)
 		for column in [inventory,avatar,detail]: column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		inventory.custom_minimum_size.x = 282
-		avatar.custom_minimum_size.x = 330
+		inventory.custom_minimum_size.x = 264
+		avatar.custom_minimum_size.x = 320
 		detail.size_flags_stretch_ratio = 1.15
 	else:
 		var sides: Array = hud._columns()
@@ -34,63 +34,88 @@ static func render(hud) -> void:
 		inventory = sides[1]
 		detail = inventory
 	_avatar(hud,avatar,worn)
-	hud._label(avatar,hud.GrowthMenu.stats_text(hud.info.get("stats",{})),15,S.MINT,false,true)
-	hud._label(avatar,S.t("equipment_hint"),14,S.MUTED,false,true)
+	hud.Shell.stats(hud,avatar,hud.info.get("stats",{}))
 	if hud.section=="equipped":
 		_worn(hud,inventory,worn)
-		if detail!=inventory:
-			var shown: Dictionary = worn.get("weapon",{})
-			for piece in worn.values():
-				if not piece.is_empty() and hud._item_category(piece)==hud.inventory_filter: shown = piece
-			if not shown.is_empty(): hud._details(detail,shown)
+		var shown: Dictionary = worn.get(hud.selected_slot,{})
+		if shown.is_empty():
+			for slot_id in Equipment.SLOTS:
+				var candidate: Dictionary = worn.get(slot_id,{})
+				if not candidate.is_empty():
+					shown = candidate
+					hud.selected_slot = slot_id
+					break
+		if not shown.is_empty(): hud._details(detail,shown)
 		return
 	var auto := bool(hud.info.get("auto",true))
 	hud._button(inventory,S.t("auto_on" if auto else "auto_off"),hud._act.bind("auto",{"enabled":not auto}),"ToggleAuto",auto)
 	hud._item_filter(inventory,bag)
+	var list_host: VBoxContainer = hud._col(inventory,8)
+	list_host.name = "BagResultsHost"
+	var detail_host: VBoxContainer = hud._col(detail,8)
+	detail_host.name = "BagDetailHost"
+	hud._register_search_refresh(render_bag_results.bind(hud,list_host,detail_host))
+	render_bag_results(hud,list_host,detail_host)
+
+static func render_bag_results(hud, list_host: VBoxContainer, detail_host: VBoxContainer) -> void:
+	hud._clear_children(list_host)
+	hud._clear_children(detail_host)
+	var bag: Array = hud.info.get("bag",[])
+	var worn: Dictionary = hud.info.get("equipment",{})
+	var chest: Array = hud.info.get("chest",[])
+	var auto := bool(hud.info.get("auto",true))
 	var shown: Array = hud._filtered_items(bag)
-	var item := _grid(hud,inventory,shown,"BagItem")
+	var item := _grid(hud,list_host,shown,"BagItem")
 	var valid_ids: Array = []
 	for candidate in bag:
 		if not candidate.get("locked",false): valid_ids.append(int(candidate.id))
 	hud.materials = hud.materials.filter(func(id): return valid_ids.has(id))
 	if not item.is_empty():
-		hud._details(detail,item)
-		var actions: HBoxContainer = hud._row(detail)
+		hud._details(detail_host,item)
+		var actions: HBoxContainer = hud._row(detail_host)
 		var conflict: bool = item.get("slot","weapon")=="shield" and worn.get("weapon",{}).get("two_handed",false)
 		hud._button(actions,S.t("equip"),hud._act.bind("equip",{"id":item.id}),"Equip",true,conflict).size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		hud._button(actions,S.t("unlock" if item.locked else "lock"),hud._act.bind("lock",{"id":item.id}),"Lock").size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var lock_btn: Button = hud._button(actions,S.t("unlock" if item.locked else "lock"),hud._act.bind("lock",{"id":item.id}),"Lock")
+		lock_btn.icon = S.glyph("unlock" if item.locked else "lock")
+		lock_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if item.get("two_handed",false) and not worn.get("shield",{}).is_empty():
-			hud._label(detail,S.t("shield_stowed"),15,S.GOLD,false,true)
+			hud._label(detail_host,S.t("shield_stowed"),15,S.GOLD,false,true)
 		var design_count := 0
 		var fusion_count := 0
 		for candidate in bag:
 			if candidate.design==item.design:
 				design_count += 1
 				if candidate.grade==item.grade and not candidate.locked: fusion_count += 1
-		hud._label(detail,S.t("design_quantity")%[design_count,fusion_count],15,S.MINT,false,true).name = "DesignQuantity"
+		for piece in worn.values():
+			if not piece.is_empty() and int(piece.get("design",-1))==int(item.design):
+				design_count += 1
+		for stored in chest:
+			if int(stored.get("design",-1))==int(item.design):
+				design_count += 1
+		hud._label(detail_host,S.t("design_quantity")%[design_count,fusion_count],15,S.MINT,false,true).name = "DesignQuantity"
 	if not auto:
 		var reason: String = hud._material_reason(item,bag)
 		if not item.is_empty():
-			hud._button(detail,S.t("manual_remove" if hud.materials.has(hud.selected) else "manual_pick"),hud._toggle_material.bind(hud.selected),"Material",false,not reason.is_empty())
+			hud._button(detail_host,S.t("manual_remove" if hud.materials.has(hud.selected) else "manual_pick"),hud._toggle_material.bind(hud.selected),"Material",false,not reason.is_empty())
 			if int(item.grade)<6:
-				hud._label(detail,S.t("next_fusion")%str(item.get("next_stat_text","")),15,S.MUTED,false,true)
-		var materials: HBoxContainer = hud._row(detail,7)
+				hud._label(detail_host,S.t("next_fusion")%str(item.get("next_stat_text","")),15,S.MUTED,false,true)
+		var materials: HBoxContainer = hud._row(detail_host,7)
 		for index in 3:
 			var art: TextureRect = hud._image(materials,"",Vector2(44,44))
 			art.name = "FusionMaterial%d"%index
 			if index<hud.materials.size():
 				for candidate in bag:
 					if int(candidate.id)==int(hud.materials[index]): art.texture = S.item_art(candidate)
-		hud._label(detail,S.t(reason) if not reason.is_empty() else S.t("fusion_help"),15,S.MUTED,false,true)
-		hud._button(detail,S.t("fusion")%hud.materials.size(),hud._act.bind("merge",{"ids":hud.materials.duplicate()}),"Merge",true,hud.materials.size()!=3)
+		hud._label(detail_host,S.t(reason) if not reason.is_empty() else S.t("fusion_help"),15,S.MUTED,false,true)
+		hud._button(detail_host,S.t("fusion")%hud.materials.size(),hud._act.bind("merge",{"ids":hud.materials.duplicate()}),"Merge",true,hud.materials.size()!=3)
 	var merged: Dictionary = hud.info.get("last_merge",{})
 	if not merged.is_empty() and merged.has("item"):
-		hud._line(detail)
-		var latest: HBoxContainer = hud._row(detail,8)
+		hud._line(detail_host)
+		var latest: HBoxContainer = hud._row(detail_host,8)
 		var picture: TextureRect = hud._image(latest,"",Vector2(52,52))
 		picture.texture = S.item_art(merged.item)
 		hud._label(latest,"%s\n%s"%[S.t("fusion_last"),hud._weapon_name(merged.item)],16,S.MINT,false,true).size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		hud._label(detail,S.t("fusion_delta")%str(merged.comparison),15,S.MUTED,false,true).name = "LastFusionComparison"
+		hud._label(detail_host,S.t("fusion_delta")%str(merged.comparison),15,S.MUTED,false,true).name = "LastFusionComparison"
 
 static func _avatar(hud, parent: Control, worn: Dictionary) -> void:
 	var title: HBoxContainer = hud._row(parent)
@@ -101,16 +126,15 @@ static func _avatar(hud, parent: Control, worn: Dictionary) -> void:
 	frame.add_theme_stylebox_override("panel",S.box(S.DEEP,S.BRASS,1,4))
 	parent.add_child(frame)
 	var stage := Control.new()
-	stage.custom_minimum_size = Vector2(330,386)
+	stage.custom_minimum_size = Vector2(316,406)
 	frame.add_child(stage)
-	var preview = hud.Preview.new()
-	preview.build = hud._preview_build()
+	var preview = hud.take_preview("hero", hud._preview_build(), "")
 	stage.add_child(preview)
 	preview.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	preview.offset_left = 77
 	preview.offset_right = -77
-	preview.offset_top = 50
-	preview.offset_bottom = -12
+	preview.offset_top = 96
+	preview.offset_bottom = -10
 	var places := {"helmet":Vector2(0.5,0.02),"weapon":Vector2(0.0,0.20),"armor":Vector2(1.0,0.20),"shield":Vector2(0.0,0.47),"boots":Vector2(1.0,0.47),"ring":Vector2(0.0,0.74),"necklace":Vector2(1.0,0.74)}
 	for slot: String in Equipment.SLOTS:
 		var item: Dictionary = worn.get(slot,{})
@@ -126,21 +150,17 @@ static func _avatar(hud, parent: Control, worn: Dictionary) -> void:
 		var button: Button = hud._button(column,"",_slot_select.bind(hud,slot),"Slot"+slot,false,item.is_empty())
 		button.custom_minimum_size = Vector2(74,62)
 		button.expand_icon = true
-		button.icon = S.item_art(item) if not item.is_empty() else null
+		button.icon = S.item_art(item) if not item.is_empty() else S.glyph(slot)
 		button.add_theme_constant_override("icon_max_width",54)
 		button.tooltip_text = Loot.caption("SLOT_"+slot.to_upper())+"\n"+(hud._weapon_name(item) if not item.is_empty() else S.t("empty_slot"))
-		if item.is_empty():
-			button.text = "◇"
-		else:
+		if not item.is_empty():
 			button.add_theme_stylebox_override("normal",S.box(S.PANEL,S.GRADE[clampi(int(item.grade),0,6)]))
 		var label: Label = hud._label(column,Loot.caption("SLOT_"+slot.to_upper()),12,S.MUTED)
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 static func _slot_select(hud, slot: String) -> void:
 	hud.section = "equipped"
-	var item: Dictionary = hud.info.get("equipment",{}).get(slot,{})
-	hud.inventory_filter = hud._item_category(item) if slot=="weapon" and not item.is_empty() else slot
-	if hud.inventory_filter not in hud.ITEM_FILTERS: hud.inventory_filter = "all"
+	hud.selected_slot = slot
 	hud._render()
 
 static func _worn(hud, parent: Control, worn: Dictionary) -> void:
@@ -148,7 +168,7 @@ static func _worn(hud, parent: Control, worn: Dictionary) -> void:
 		var item: Dictionary = worn.get(slot,{})
 		var row: HBoxContainer = hud._row(parent,8)
 		var picture: TextureRect = hud._image(row,"",Vector2(46,46))
-		picture.texture = S.item_art(item) if not item.is_empty() else null
+		picture.texture = S.item_art(item) if not item.is_empty() else S.glyph(slot)
 		var labels: VBoxContainer = hud._col(row,1)
 		labels.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		hud._label(labels,Loot.caption("SLOT_"+slot.to_upper()),14,S.GOLD,true)
@@ -158,28 +178,4 @@ static func _worn(hud, parent: Control, worn: Dictionary) -> void:
 		hud._line(parent)
 
 static func _grid(hud, parent: Control, items: Array, prefix: String) -> Dictionary:
-	if items.is_empty():
-		hud._label(parent,S.t("bag_empty" if hud.inventory_filter=="all" else "filter_empty"),17,S.MUTED,false,true)
-		return {}
-	var selected: Dictionary = hud._selected_in(items)
-	if selected.is_empty():
-		selected = items[0]
-		hud.selected = int(selected.id)
-	var list: VBoxContainer = hud._scroll_list(parent,194)
-	var grid := GridContainer.new()
-	grid.name = "BagGrid"
-	grid.columns = 4
-	grid.add_theme_constant_override("h_separation",6)
-	grid.add_theme_constant_override("v_separation",6)
-	list.add_child(grid)
-	for item in items:
-		var id := int(item.id)
-		var mark := "◆" if hud.materials.has(id) else ("▣" if item.get("locked",false) else "")
-		var button: Button = hud._button(grid,mark,hud._choose.bind(id),prefix+str(id),id==hud.selected)
-		button.icon = S.item_art(item)
-		button.expand_icon = true
-		button.add_theme_constant_override("icon_max_width",52)
-		button.custom_minimum_size = Vector2(66,66)
-		button.tooltip_text = "%s\n%s\n%s"%[hud._weapon_name(item),hud._type_name(item),hud._stats(item)]
-		button.add_theme_stylebox_override("normal",S.box(S.RAISED if id==hud.selected else S.DEEP,S.GOLD if id==hud.selected else S.GRADE[clampi(int(item.grade),0,6)].darkened(0.35)))
-	return selected
+	return hud.Catalog.render(hud,parent,items,prefix,"bag_empty" if hud.inventory_filter=="all" else "filter_empty")

@@ -1,9 +1,12 @@
 extends RefCounted
 
 # 루프백 수신 소켓 하나를 저장 폴더에 대응시킨다. 운영체제가 소유 프로세스 종료 시 소켓을 회수한다.
+const PORT_MIN := 20000
+const PORT_SPAN := 12000 # 20000..31999 (Linux 기본 ephemeral 32768..60999 대역 회피)
 var _listener: TCPServer
 var _key := ""
 var directory := ""
+var bound_port := 0
 
 func acquire(folder: String) -> Error:
 	var path := _resolve_links(_absolute(folder))
@@ -18,13 +21,14 @@ func acquire(folder: String) -> Error:
 	var address := "127.0.0.1"
 	if OS.get_name() in ["Windows","Linux"]:
 		address="127.%d.%d.%d" % [1+int(digest[0])%254,digest[1],1+int(digest[2])%254]
-	var port := 23000 + ((int(digest[3])<<8)|int(digest[4]))%22000
+	var port := PORT_MIN + ((int(digest[3])<<8)|int(digest[4]))%PORT_SPAN
 	var candidate := TCPServer.new()
 	var result := candidate.listen(port,address)
 	if result==OK:
 		_listener=candidate
 		directory=path
 		_key=key
+		bound_port=port
 	return result
 
 static func _absolute(path: String) -> String:

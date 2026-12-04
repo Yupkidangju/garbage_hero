@@ -3,7 +3,11 @@ extends RefCounted
 const Loot = preload("res://data/loot_rules.gd")
 const SLOTS = ["weapon", "armor", "shield", "boots", "helmet", "ring", "necklace"]
 const TOWN_PRICES = [8, 10, 12, 10, 10, 12, 10, 8, 9, 13, 12]
-const REGIONAL_PRICES = [18, 24, 20]
+const TRAVELER_G1_MULT := 2.2
+
+static func sell_price(grade: int) -> int:
+	var g := clampi(grade, 0, 6)
+	return maxi(2, roundi(2.0 * pow(2.2, float(g))))
 
 static func _worn(data: Dictionary, slot: String) -> Dictionary:
 	if slot == "weapon":
@@ -46,7 +50,30 @@ static func compare_text(item: Dictionary, equipment: Dictionary) -> String:
 		delta.atk -= 4
 	if Loot.kind(item.design) in Loot.TWO_HANDED:
 		_add_stats(delta, equipment.get("shield", {}), -1)
-	return Loot.stat_delta_text(delta)
+	var base_text := Loot.stat_delta_text(delta)
+	var eff_delta := {"pierce":0.0, "lifesteal":0.0, "area":0.0}
+	var new_eff := Loot.effects(int(item.get("design", -1)))
+	var old_eff := Loot.effects(int(equipment.get(slot, {}).get("design", -1)))
+	for k: String in new_eff:
+		eff_delta[k] = float(eff_delta.get(k, 0.0)) + float(new_eff[k])
+	for k: String in old_eff:
+		eff_delta[k] = float(eff_delta.get(k, 0.0)) - float(old_eff[k])
+	if Loot.kind(item.design) in Loot.TWO_HANDED:
+		var sh_eff := Loot.effects(int(equipment.get("shield", {}).get("design", -1)))
+		for k: String in sh_eff:
+			eff_delta[k] = float(eff_delta.get(k, 0.0)) - float(sh_eff[k])
+	var eff_parts := PackedStringArray()
+	if roundi(eff_delta.pierce) != 0:
+		eff_parts.append(Loot.caption("DELTA_PIERCE") % roundi(eff_delta.pierce))
+	if not is_zero_approx(eff_delta.lifesteal):
+		eff_parts.append(Loot.caption("DELTA_LIFESTEAL") % roundi(eff_delta.lifesteal * 100.0))
+	if not is_zero_approx(eff_delta.area):
+		eff_parts.append(Loot.caption("DELTA_AREA") % roundi(eff_delta.area * 100.0))
+	if eff_parts.is_empty():
+		return base_text
+	if base_text == Loot.caption("SAME_STATS"):
+		return " · ".join(eff_parts)
+	return base_text + " · " + " · ".join(eff_parts)
 
 static func equipped_item(data: Dictionary, id: int) -> Dictionary:
 	for slot: String in SLOTS:
@@ -75,12 +102,14 @@ static func valid_slots(data: Dictionary) -> bool:
 			return false
 		if not item.get("order") is int or not item.get("locked") is bool:
 			return false
-		if not item.get("atk") is int or not item.get("crit") is int:
+		if not item.get("atk") is int or item.atk < 0 or not item.get("crit") is int or item.crit < 0:
 			return false
 		for stat in ["max_hp", "defense"]:
-			if not item.get(stat, 0) is int:
+			var sv: Variant = item.get(stat, 0)
+			if not sv is int or sv < 0:
 				return false
-		if typeof(item.get("speed", 0)) not in [TYPE_FLOAT, TYPE_INT] or not is_finite(float(item.get("speed", 0))):
+		var spdv: Variant = item.get("speed", 0)
+		if typeof(spdv) not in [TYPE_FLOAT, TYPE_INT] or not is_finite(float(spdv)) or float(spdv) < 0.0:
 			return false
 		seen[item.id] = true
 	return _worn(data, "shield").is_empty() or Loot.kind(data.equipped.get("design", -1)) not in Loot.TWO_HANDED
@@ -139,17 +168,19 @@ static func town_designs(data: Dictionary) -> Array:
 			designs.append_array(Loot.regional_pool(region))
 	return designs
 
-static func _offer_price(design: int, regional: bool, index: int) -> int:
-	if regional and index < REGIONAL_PRICES.size():
-		return REGIONAL_PRICES[index]
+static func _offer_price(design: int, regional: bool, _index: int = 0) -> int:
 	var base_index := Loot.TOWN_DESIGNS.find(design)
-	if not regional and base_index >= 0:
-		return TOWN_PRICES[base_index]
-	var profile := Loot.catalog(design)
-	var price := 34 if profile.artifact else 18 + int(profile.region) * 2
-	if Loot.kind(design) in ["staff", "armor", "necklace"]:
-		price += 4
-	return price + (4 if regional else 0)
+	var base_price := 0
+	if base_index >= 0:
+		base_price = TOWN_PRICES[base_index]
+	else:
+		var profile := Loot.catalog(design)
+		base_price = 34 if profile.artifact else 18 + int(profile.region) * 2
+		if Loot.kind(design) in ["staff", "armor", "necklace"]:
+			base_price += 4
+	if regional:
+		return roundi(float(base_price) * TRAVELER_G1_MULT)
+	return base_price
 
 static func offers(vendor: String, traveler: Dictionary, data: Dictionary = {}) -> Array[Dictionary]:
 	var products: Array[Dictionary] = []

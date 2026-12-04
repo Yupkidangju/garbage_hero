@@ -48,7 +48,7 @@ func configure(enemy, origin:Vector3, dir:Vector3, form:String, extent:float, br
 
 func _ready() -> void:
 	terrain = get_tree().get_first_node_in_group("world")
-	if terrain:
+	if is_instance_valid(terrain):
 		var bounds := Rect2(-length,-length,length*2.0,length*2.0)
 		if shape == "lane":
 			bounds = Rect2(-width*0.5,-length,width,length)
@@ -155,7 +155,7 @@ static func projectile_mesh(key:String) -> Mesh:
 	return result
 
 func on_ground(point:Vector3) -> Vector3:
-	if not terrain:
+	if not is_instance_valid(terrain):
 		return point
 	if flat_surface:
 		point.y = floor_offset
@@ -167,7 +167,7 @@ func on_ground(point:Vector3) -> Vector3:
 	return point
 
 func dry_at(point:Vector3) -> bool:
-	if not terrain or not terrain.has_method("surface_at"):
+	if not is_instance_valid(terrain) or not terrain.has_method("surface_at"):
 		return true
 	var key:=Vector2i(roundi(point.x*64),roundi(point.z*64))
 	if not dry_samples.has(key):
@@ -183,7 +183,7 @@ func triangle(a:Vector3,b:Vector3,c:Vector3,color:Color) -> void:
 func quad(a:Vector3,b:Vector3,c:Vector3,d:Vector3,color:Color) -> void:
 	var cols := 1
 	var rows := 1
-	if terrain and (not flat_surface or shoreline):
+	if is_instance_valid(terrain) and (not flat_surface or shoreline):
 		cols = maxi(1,ceili(maxf(a.distance_to(b),d.distance_to(c))/.48))
 		rows = maxi(1,ceili(maxf(a.distance_to(d),b.distance_to(c))/.48))
 		# 작은 도형은 기존 격자가 더 싸다. 큰 면만 증명해 지형 조회·분할을 줄인다.
@@ -219,7 +219,7 @@ func paint() -> void:
 	carpet.material_override=area_mat
 	var cache_key:Array=[]
 	if flat_surface and not shoreline:
-		cache_key=[shape,length,width,angle,effect,floor_offset]
+		cache_key=[shape,roundi(length*20.0),roundi(width*20.0),roundi(angle*20.0),effect,roundi(floor_offset*100.0)]
 		if flat_geometry.has(cache_key):
 			var shared:Mesh=flat_geometry[cache_key]
 			flat_geometry.erase(cache_key)
@@ -273,7 +273,7 @@ func paint() -> void:
 		flat_geometry[cache_key]=mesh
 
 func contains_point(point:Vector3, fraction_from:=0., fraction_to:=1.) -> bool:
-	if terrain and terrain.has_method("surface_at"):
+	if is_instance_valid(terrain) and terrain.has_method("surface_at"):
 		var walkable:bool=terrain.walkable_at(point) if terrain.has_method("walkable_at") else bool(terrain.surface_at(point).walkable)
 		if not walkable: return false
 	var offset := to_local(point)

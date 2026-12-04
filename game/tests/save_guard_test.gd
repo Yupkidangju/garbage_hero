@@ -3,6 +3,7 @@ extends SceneTree
 const MAIN = preload("res://scenes/main.tscn")
 var sandbox: DirAccess
 var children: Array[int]=[]
+var reaped: Dictionary={}
 var failures:=0
 
 func _initialize() -> void:
@@ -80,10 +81,16 @@ func expect(ok:bool,detail:String) -> bool:
 	return ok
 
 func stopped(pid:int) -> bool:
+	if pid<=0 or reaped.has(pid): return true
 	var until:=Time.get_ticks_msec()+8000
-	while OS.is_process_running(pid) and Time.get_ticks_msec()<until:
+	var running:=OS.is_process_running(pid)
+	while running and Time.get_ticks_msec()<until:
 		await create_timer(.05,true).timeout
-	return not OS.is_process_running(pid)
+		running=OS.is_process_running(pid)
+	if not running:
+		reaped[pid]=true
+		children.erase(pid)
+	return not running
 
 func run() -> void:
 	sandbox=DirAccess.create_temp("garbagehero-writer-")
@@ -105,15 +112,24 @@ func run() -> void:
 		expect(await stopped(owner),"첫 창 정상 종료")
 		send("second.retry")
 		expect(await receive("second.retry.result")=="restored","정상 종료 후 대기 창에서 이전 저장을 재개해야 한다")
-		if second>0 and OS.is_process_running(second):
-			OS.kill(second)
-			expect(await stopped(second),"시험용 두 번째 창 강제 종료")
+		if second>0 and not reaped.has(second) and OS.is_process_running(second):
+			var kill_err:=OS.kill(second)
+			expect(kill_err==OK,"시험용 두 번째 창 강제 종료")
+			if OS.get_name()=="Windows":
+				expect(await stopped(second),"시험용 두 번째 창 종료 확인")
+			else:
+				# Unix의 OS.kill()은 process_map에서 즉시 제거하므로 재조회 없이 소켓 회수 대기만 수행한다.
+				reaped[second]=true
+				children.erase(second)
+				await create_timer(.1,true).timeout
 		launch(slot,"restart")
 		expect(await receive("restart.ready")=="active","강제 종료 뒤 같은 저장이 열려야 한다")
 		send("restart.quit")
 		send("other.quit")
-	for child:int in children:
+	for child:int in children.duplicate():
+		if reaped.has(child): continue
 		if OS.is_process_running(child) and not await stopped(child):
 			OS.kill(child)
+			reaped[child]=true
 	print("save guard: cross-process ownership, separate slot, first writer, normal exit, force-stop and retry: %s failures"%failures)
 	quit(1 if failures else 0)

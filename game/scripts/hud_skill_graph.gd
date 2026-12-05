@@ -34,7 +34,7 @@ static func render(hud, parent: Control, catalog: Array, selected: String) -> vo
 			var surface := style.duplicate() as StyleBoxFlat
 			if state=="hover": surface.bg_color = S.RAISED
 			button.add_theme_stylebox_override(state,surface)
-		var caption: Label = hud._label(button,S.t("short_"+id),12,S.GOLD if id==selected else S.PAPER,id==selected)
+		var caption: Label = hud._label(button,S.skill_label(id),12,S.GOLD if id==selected else S.PAPER,id==selected)
 		caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		caption.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 		caption.offset_top = -(label_h + 11)
@@ -65,7 +65,7 @@ static func render(hud, parent: Control, catalog: Array, selected: String) -> vo
 		var pad_x := half_w + 4.0
 		var pad_y := half_h + 2.0
 		for id in cards:
-			var at: Vector2 = PLACES.get(id,Vector2(0.5,0.5))
+			var at: Vector2 = PLACES.get(id,Vector2(0,0))
 			var button: Button = cards[id]
 			button.position = Vector2(pad_x+at.x*maxf(0,graph.size.x-pad_x*2.0),pad_y+at.y*maxf(0,graph.size.y-pad_y*2.0))-button.custom_minimum_size/2
 		graph.queue_redraw()

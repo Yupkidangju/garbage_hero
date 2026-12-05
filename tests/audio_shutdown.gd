@@ -8,6 +8,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	folder = DirAccess.create_temp("garbagehero-audio-exit")
+	ProjectSettings.set_setting("garbage_hero/test_auto_start", true)
 	OS.set_environment("GARBAGEHERO_SAVE_DIR", folder.get_current_dir())
 	var game = load("res://scenes/main.tscn").instantiate()
 	root.add_child(game)

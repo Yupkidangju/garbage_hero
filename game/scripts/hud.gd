@@ -14,11 +14,13 @@ const GrowthMenu = preload("res://scripts/hud_growth.gd")
 const Equipment = preload("res://scripts/equipment.gd")
 const Loot = preload("res://data/loot_rules.gd")
 const InventoryMenu = preload("res://scripts/hud_inventory.gd")
+const PotionMenu = preload("res://scripts/hud_potion.gd")
 const Preview = preload("res://scripts/hud_hero_preview.gd")
 const Workshop = preload("res://scripts/hud_workshop.gd")
 const Shell = preload("res://scripts/hud_shell.gd")
 const Catalog = preload("res://scripts/hud_catalog.gd")
 const Monsters = preload("res://data/monsters.gd")
+const Difficulty = preload("res://data/difficulty_rules.gd")
 const ITEM_FILTERS = ["all","sword","bow","mace","staff","spear","armor","shield","boots","helmet","ring","necklace"]
 
 var info: Dictionary = {}
@@ -61,6 +63,9 @@ var merge_signature := 0
 var celebration: PanelContainer
 var celebration_clock := 0.0
 var service_context := ""
+var service_allowed: Callable
+var appraisal_result_id := -1
+const FIELD_PANELS := ["coach","elder","shop","traveler","chest","healer","field_merchant"]
 var query := ""
 var detail_expanded := false
 var view_states: Dictionary = {}
@@ -100,7 +105,11 @@ func _exit_tree() -> void:
 	_free_previews()
 
 func _wallet_stamp() -> int:
-	return hash([info.get("coins"),info.get("bag"),info.get("chest"),info.get("equipment"),info.get("progression"),info.get("auto"),info.get("quests"),info.get("offers"),info.get("traveler"),info.get("cleared"),info.get("unlocked"),info.get("last_merge")])
+	var state := [info.get("coins"),info.get("bag"),info.get("chest"),info.get("equipment"),info.get("progression"),info.get("auto"),info.get("quests"),info.get("offers"),info.get("traveler"),info.get("cleared"),info.get("unlocked"),info.get("last_merge"),info.get("potion"),info.get("difficulty_selected")]
+	if active == "inventory" and section == "potion":
+		state.append(info.get("potion_cooldown", 0.0))
+		state.append(info.get("hp", 0))
+	return hash(state)
 
 func _stash_previews() -> void:
 	if not is_instance_valid(modal): return
@@ -189,18 +198,21 @@ func refresh(data: Dictionary) -> void:
 			_schedule()
 
 func open_panel(kind: String, remember_parent := true) -> void:
-	if kind not in ["inventory","skills","map","pause","settings","coach","elder","shop","traveler","chest"]: return
+	if kind not in ["inventory","skills","map","pause","settings"] and kind not in FIELD_PANELS: return
 	if not panel_open() and int(info.get("hp", 1)) <= 0: return
 	var was_open := panel_open()
 	_remember_view()
 	if not was_open:
 		history.clear()
 		service_context = str(info.get("service",""))
-		if service_context not in ["coach","elder","shop","traveler","chest"]: service_context = ""
+		if service_context not in FIELD_PANELS: service_context = ""
+		if service_context in ["field_merchant","healer"] and service_allowed.is_valid() and not service_allowed.call(service_context):
+			service_context = ""
 	elif remember_parent and kind!=active and (kind=="settings" or active=="pause" or (kind=="skills" and active=="inventory")):
 		history.append(active)
 		if history.size()>8: history.pop_front()
-	if kind in ["coach","elder","shop","traveler","chest"]: service_context = kind
+	if kind in FIELD_PANELS: service_context = kind
+	appraisal_result_id = -1
 	return_to = history.back() if not history.is_empty() else ""
 	active = kind
 	var state: Dictionary = view_states.get(kind,{})
@@ -215,7 +227,7 @@ func open_panel(kind: String, remember_parent := true) -> void:
 	binding_target = ""
 	focus_after = str(state.get("focus",""))
 	pending_scroll = Vector2i(int(state.get("scroll",0)),int(state.get("list_scroll",0)))
-	difficulty = clampi(int(state.get("difficulty",info.get("difficulty",0))),0,3)
+	difficulty = int(info.get("difficulty_selected", 0))
 	route = clampi(int(state.get("route",info.get("region",0))),0,5)
 	quest = int(state.get("quest",0))
 	if kind=="elder" and state.is_empty():
@@ -245,7 +257,7 @@ func _remember_view() -> void:
 
 func navigate(kind: String) -> void:
 	if kind==active: return
-	if kind in ["coach","elder","shop","traveler","chest"] and kind!=service_context: return
+	if kind in FIELD_PANELS and kind!=service_context: return
 	if active=="settings" and not history.is_empty() and history.back()!="pause": history.pop_back()
 	var ancestor := history.find(kind)
 	if ancestor>=0: history.resize(ancestor)
@@ -465,7 +477,8 @@ func _render() -> void:
 		"inventory": _inventory()
 		"coach": _coach()
 		"elder": _elder()
-		"shop", "traveler": _shop()
+		"shop", "traveler", "field_merchant": _shop()
+		"healer": _healer()
 		"chest": _chest()
 	feedback = _label(foot,art.message,16,S.GOLD,false,true)
 	feedback.visible = not art.message.is_empty()
@@ -556,8 +569,12 @@ func _pause_menu() -> void:
 	grid.add_theme_constant_override("h_separation",10)
 	grid.add_theme_constant_override("v_separation",10)
 	body.add_child(grid)
-	for entry in [["Resume","resume","play"],["OpenInventory","open_bag","inventory"],["OpenSkills","skills","skills"],["OpenMap","map","map"],["OpenSettings","open_settings","settings"],["Quit","exit","quit"]]:
-		var callback: Callable = close_panel if entry[0]=="Resume" else (_act.bind("quit",{}) if entry[0]=="Quit" else open_panel.bind(str(entry[2])))
+	for entry in [["Resume","resume","play"],["OpenInventory","open_bag","inventory"],["OpenSkills","skills","skills"],["OpenMap","map","map"],["OpenSettings","open_settings","settings"],["Title","to_title","back"],["Quit","exit","quit"]]:
+		var callback: Callable = open_panel.bind(str(entry[2]))
+		match entry[0]:
+			"Resume": callback = close_panel
+			"Title": callback = _act.bind("title", {})
+			"Quit": callback = _act.bind("quit", {})
 		var button := _button(grid,S.t(entry[1]),callback,entry[0],entry[0]=="Resume")
 		button.icon = S.glyph(entry[2])
 		button.add_theme_constant_override("icon_max_width",46)
@@ -608,14 +625,14 @@ func _item_filter(parent: Control, items: Array) -> void:
 	previous.tooltip_text = S.t("filter_previous")
 	previous.accessibility_name = previous.tooltip_text
 	previous.text = ""
-	previous.custom_minimum_size.x = 40
+	previous.custom_minimum_size.x = 44
 	var filter := OptionButton.new()
 	filter.name = "ItemFilter"
 	filter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	filter.add_theme_font_size_override("font_size",roundi(16*float(prefs.prefs.text_scale)))
 	filter.add_theme_stylebox_override("normal",S.box(S.PANEL,S.LINE))
 	filter.add_theme_stylebox_override("focus",S.box(S.PANEL,S.MINT,2))
-	filter.custom_minimum_size.y = 42
+	filter.custom_minimum_size.y = 44
 	filter.expand_icon = true
 	filter.add_theme_constant_override("icon_max_width",24)
 	var popup := filter.get_popup()
@@ -641,7 +658,7 @@ func _item_filter(parent: Control, items: Array) -> void:
 	next.tooltip_text = S.t("filter_next")
 	next.accessibility_name = next.tooltip_text
 	next.text = ""
-	next.custom_minimum_size.x = 40
+	next.custom_minimum_size.x = 44
 	next.icon = S.glyph("forward")
 	filter.accessibility_name = S.t("filter")
 	filter.tooltip_text = S.t("filter")
@@ -655,7 +672,7 @@ func _search(parent: Control) -> void:
 	edit.placeholder_text = S.t("search_items")
 	edit.clear_button_enabled = true
 	edit.right_icon = S.glyph("search_field")
-	edit.custom_minimum_size.y = 40
+	edit.custom_minimum_size.y = 44
 	edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	edit.accessibility_name = S.t("search_items")
 	edit.tooltip_text = S.t("search_hint")
@@ -703,6 +720,7 @@ func _meter(parent: Control, current: float, maximum: float, tone: Color) -> voi
 func _scroll_list(parent: Control, height: int) -> VBoxContainer:
 	var scroll := ScrollContainer.new()
 	scroll.name = "GearList"
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_RESERVE
 	scroll.follow_focus = true
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.custom_minimum_size.y = height
@@ -825,7 +843,14 @@ func _details(parent: Control, item: Dictionary) -> void:
 	var copy := _col(display,4)
 	copy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_label(copy,_weapon_name(item),21,S.GRADE[grade],true,true)
-	_label(copy,_type_name(item),15,S.GOLD,false,true)
+	var category := _type_name(item)
+	var affinity := Equipment.affinity_label(item, str(info.get("progression",{}).get("job","warrior")))
+	if not affinity.is_empty():
+		category += " · " + affinity
+	_label(copy,category,15,S.GOLD,false,true)
+	if not Loot.is_identified(item):
+		_label(parent,Loot.caption("APPRAISAL_REQUIRED"),16,S.GOLD,false,true)
+		return
 	var offer := not item.has("id")
 	if offer:
 		var bounds: Array = Loot._ranges(int(item.design),grade)
@@ -838,9 +863,15 @@ func _details(parent: Control, item: Dictionary) -> void:
 	var profile := str(item.get("combat_profile_text",""))
 	var source := str(item.get("source_text",""))
 	var worn: Dictionary = info.get("equipment",{})
-	var comparison := Equipment.compare_text(item,worn)
+	var progression: Dictionary = info.get("progression", {})
+	var comparison := "" if offer else Equipment.compare_text(item,worn,progression)
 	var blocked: bool = item.get("slot","weapon")=="shield" and worn.get("weapon",{}).get("two_handed",false)
 	_label(parent,S.t("merchant_roll") if offer else (comparison if blocked else S.t("worn_delta")%comparison),14,S.GOLD if blocked else S.MUTED,false,true)
+	if not offer and not blocked:
+		var after := Equipment.compared_stats(item, worn, progression)
+		if not after.is_empty():
+			var summary := Loot.caption("AFTER_EQUIP") % [after.atk, after.get("spell_power",0), after.defense, after.speed]
+			_label(parent,summary,14,S.MINT,false,true).name = "EffectiveGearStats"
 	var inspect := _button(parent,S.t("item_less" if detail_expanded else "item_more"),_toggle_details,"ItemInformation")
 	inspect.icon = S.glyph("search")
 	inspect.tooltip_text = "\n".join(PackedStringArray([description,profile,source]))
@@ -884,6 +915,7 @@ func _worn_slots(worn: Dictionary) -> void:
 
 func _material_reason(item: Dictionary, items: Array) -> String:
 	if item.is_empty() or materials.has(selected): return ""
+	if not Loot.is_identified(item): return "fusion_unidentified"
 	if item.locked: return "fusion_protect"
 	if int(item.grade)>=6: return "fusion_max"
 	if materials.size()>=3: return "fusion_help"
@@ -902,21 +934,15 @@ func _route_select(index: int) -> void:
 	route = index
 	_render()
 
-func _diff_select(index: int) -> void:
-	difficulty = index
-	_render()
-
 func _route_flag(key: String, region: int, level: int) -> bool:
 	var flags: Array = info.get(key,[])
-	var index := level*6+region
-	return bool(flags[index]) if index >= 0 and index < flags.size() else key=="unlocked" and index==0
+	var index := Difficulty.route_index(region, level)
+	return bool(flags[index]) if index >= 0 and index < flags.size() else key == "unlocked" and region == 0
 
 func _coach() -> void:
-	var bar := _row(body,5)
-	for tier in range(4):
-		var b := _button(bar,S.t("diff%d"%tier),_diff_select.bind(tier),"Difficulty%d"%tier,difficulty==tier)
-		b.icon = S.glyph("shield" if tier<2 else "critical")
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	difficulty = int(info.get("difficulty_selected", 0))
+	_label(body, S.t("difficulty_current") % Difficulty.caption(difficulty), 19, S.GOLD, true)
+	_label(body, S.t("coach_difficulty"), 14, S.MUTED, false, true)
 	_line(body)
 	var sides := _columns()
 	var list: Control = sides[0]
@@ -928,7 +954,7 @@ func _coach() -> void:
 	cards.add_theme_constant_override("h_separation",8)
 	cards.add_theme_constant_override("v_separation",8)
 	list.add_child(cards)
-	for i in range(6):
+	for i in Difficulty.REGION_COUNT:
 		var status := "cleared" if _route_flag("cleared",i,difficulty) else ("open" if _route_flag("unlocked",i,difficulty) else "closed")
 		var b := _button(cards,"",_route_select.bind(i),"Route%d"%i,i==route)
 		b.icon = S.region_art(i)
@@ -955,23 +981,34 @@ func _coach() -> void:
 	detail.add_child(stamp)
 	var unlocked := _route_flag("unlocked",route,difficulty)
 	_label(detail,S.t("region%d"%route),24,S.GEO[route],true,true)
-	_label(detail,"%s   ·   %s"%[S.t("diff%d"%difficulty),S.t("route_level")%(1+3*route+18*difficulty)],17,S.MUTED)
+	_label(detail,S.t("route_level") % Difficulty.region_level(route),17,S.MUTED)
 	var mini_a := str(Monsters.NAMES.get_message(Monsters.display_key(route,"mini",0)))
 	var mini_b := str(Monsters.NAMES.get_message(Monsters.display_key(route,"mini",1)))
 	var mini_names := "%s, %s" % [mini_a, mini_b] if not mini_b.is_empty() else S.t("mini%d"%route)
 	_label(detail,"%s   ·   %s"%[S.t("mini_marks"),mini_names],17,S.PAPER,false,true)
 	_label(detail,S.t("quest_boss_goal")%[S.t("region%d"%route),S.t("boss%d"%route)],17,S.PAPER,false,true)
 	if not unlocked:
-		var before := maxi(0,difficulty*6+route-1)
-		_label(detail,S.t("unlock_route")%[S.t("diff%d"%floori(before/6.0)),S.t("region%d"%(before%6)),S.t("boss%d"%(before%6))],16,S.GOLD,false,true)
-	_button(detail,S.t("depart"),_act.bind("travel",{"region":route,"difficulty":difficulty}),"Depart",true,not unlocked)
+		var before := route - 1
+		_label(detail,S.t("unlock_route") % [S.t("region%d" % before), S.t("boss%d" % before)],16,S.GOLD,false,true)
+	_button(detail,S.t("depart"),_act.bind("travel",{"region":route}),"Depart",true,not unlocked)
 
 func _quest_select(index: int) -> void:
 	quest = index
 	_render()
 
+func _quest_status(entry: Dictionary) -> String:
+	if entry.claimed: return "claimed"
+	if entry.eligible: return "eligible"
+	if entry.accepted: return "ongoing"
+	return "quest_available" if str(entry.prerequisite).is_empty() else "quest_locked"
+
 func _elder() -> void:
 	if not sidebar_mode(): _portrait(body,"elder",S.t("elder_greeting"),S.t("elder_caption"))
+	var choosing := section == "difficulty"
+	_tabs([S.t("quest_list"), S.t("difficulty_title")], ["quests", "difficulty"], "difficulty" if choosing else "quests")
+	if choosing:
+		_elder_difficulty()
+		return
 	var quests: Array = info.get("quests",[])
 	if quests.is_empty():
 		_label(body,S.t("quest_goal"),17,S.PAPER,false,true)
@@ -981,20 +1018,27 @@ func _elder() -> void:
 	var detail: Control = sides[1]
 	_label(list,S.t("quest_list"),16,S.GOLD,true)
 	if quests.size()>6: list = _scroll_list(list,roundi(255*float(prefs.prefs.text_scale)))
-	for entry in quests:
-		var id := int(entry.id)
-		var title := str(entry.name)
-		var b := _button(list,title,_quest_select.bind(id),"Quest%d"%id,id==quest)
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		var status := "claimed" if entry.get("claimed",false) else ("eligible" if entry.get("eligible",false) else "ongoing")
-		b.icon = S.glyph("check" if status!="ongoing" else "ongoing")
-		b.add_theme_color_override("icon_normal_color",S.MINT if status=="eligible" else (S.MUTED.darkened(0.25) if status=="claimed" else S.GOLD))
-		b.tooltip_text = "%s · %s\n%d / %d"%[title,S.t(status),int(entry.progress),int(entry.target)]
-		b.accessibility_name = b.tooltip_text
 	var entry: Dictionary = quests[0]
 	for candidate in quests:
-		if candidate.id==quest: entry = candidate
+		if candidate.id == quest or (candidate.repeatable and quest >= 24 and (quest - 24) % 6 == candidate.region):
+			entry = candidate
+			break
+	quest = entry.id
+	for group in range(-1, 6):
+		_label(list,S.t("quest_common" if group < 0 else "region%d" % group),16,S.MUTED,true)
+		for candidate: Dictionary in quests:
+			if candidate.region != group: continue
+			var id: int = candidate.id
+			var title: String = candidate.name
+			var b := _button(list,title,_quest_select.bind(id),"Quest%d"%id,id==quest)
+			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			var status := _quest_status(candidate)
+			var glyph := {"claimed":"check","eligible":"check","ongoing":"ongoing","quest_locked":"lock","quest_available":"elder"}
+			b.icon = S.glyph(glyph[status])
+			b.add_theme_color_override("icon_normal_color",S.MINT if status=="eligible" else (S.MUTED if status in ["claimed","quest_locked"] else S.GOLD))
+			b.tooltip_text = "%s · %s\n%d / %d"%[title,S.t(status),int(candidate.progress),int(candidate.target)]
+			b.accessibility_name = b.tooltip_text
 	var claimed := bool(entry.get("claimed",false))
 	var eligible := bool(entry.get("eligible",false))
 	_image(detail,"res://assets/ui/glyphs/%s.svg"%("check" if claimed or eligible else "elder"),Vector2(76,76))
@@ -1005,29 +1049,46 @@ func _elder() -> void:
 	_label(detail,S.t("reward")%int(entry.get("reward",12 if quest==0 else 20)),18,S.GOLD)
 	if not str(entry.prerequisite).is_empty():
 		_label(detail,entry.prerequisite,16,S.MUTED,false,true)
-	_button(detail,S.t("claimed" if claimed else ("eligible" if eligible else "ongoing")),_act.bind("claim",{"quest":entry.id}),"Claim",true,not eligible or claimed)
+	var status := _quest_status(entry)
+	if status == "quest_available":
+		_button(detail,S.t("quest_accept"),_act.bind("accept_quest",{"quest":entry.id}),"AcceptQuest",true)
+	else:
+		_button(detail,S.t(status),_act.bind("claim",{"quest":entry.id}),"Claim",true,not eligible or claimed)
 
-func _bag_has_room(design: int, grade: int, protected := false) -> bool:
-	var bag: Array = info.get("bag",[])
-	if bag.size()<30: return true
-	if protected or not info.get("auto",true) or grade==6: return false
-	var count := 0
-	for item in bag:
-		if not item.get("locked",false) and int(item.get("design",-1))==design and int(item.get("grade",-1))==grade:
-			count += 1
-	return count >= 2
+func _elder_difficulty() -> void:
+	var current := int(info.get("difficulty_selected", 0))
+	_label(body, S.t("difficulty_current") % Difficulty.caption(current), 19, S.GOLD, true).name = "CurrentDifficulty"
+	_label(body, S.t("difficulty_town_detail"), 15, S.MUTED, false, true)
+	for rank in Difficulty.COUNT:
+		var caption := Difficulty.caption(rank) + "  ·  " + S.difficulty_effects(rank)
+		var button := _button(body, caption, _act.bind("set_difficulty", {"difficulty":rank}),
+			"Difficulty%d" % rank, rank == current)
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		button.icon = S.glyph("check" if rank == current else "shield")
+
+func _bag_has_room(incoming: Dictionary) -> bool:
+	return Equipment.can_receive(info.get("bag", []), info.get("auto", true), incoming)
 
 func _shop() -> void:
-	var visit := active=="traveler"
-	var vendor: Dictionary = info.get("traveler",{})
+	var visit := active in ["traveler","field_merchant"]
+	var vendor: Dictionary = info.get("field_merchant" if active=="field_merchant" else "traveler",{})
 	if not sidebar_mode(): _portrait(body,"traveler" if visit else "shop",S.t("traveler_greeting" if visit else "shop_greeting"),S.t("traveler_caption" if visit else "shop_caption"))
 	_balance()
 	if visit and not vendor.get("available",false):
 		_label(body,S.t("absent"),19,S.MUTED,false,true)
 		return
-	if not visit: _tabs([S.t("tab_buy"),S.t("tab_sell")],["buy","sell"],"sell" if section=="sell" else "buy")
+	if active != "traveler":
+		_tabs([S.t("tab_buy"),S.t("tab_sell"),S.t("tab_appraise"),S.t("potion_tab")],
+			["buy","sell","appraise","potion"],section if section in ["sell","appraise","potion"] else "buy")
 	_line(body)
-	if section=="sell" and not visit:
+	if section == "potion" and active != "traveler":
+		PotionMenu.shop(self, active)
+		return
+	if section=="appraise" and active!="traveler":
+		_appraisal()
+		return
+	if section=="sell" and active!="traveler":
 		var sides := _columns()
 		var list: Control = sides[0]
 		var detail: Control = sides[1]
@@ -1039,13 +1100,47 @@ func _shop() -> void:
 		_register_search_refresh(_render_sell_results.bind(list_host,detail_host))
 		_render_sell_results(list_host,detail_host)
 		return
-	var vendor_id := "traveler" if visit else "shop"
+	var vendor_id := active
 	var all_offers: Array = info.get("offers",{}).get(vendor_id,[])
 	if all_offers.is_empty(): return
 	_item_filter(body,all_offers)
 	var results_host := _col(body,8)
 	_register_search_refresh(_render_shop_results.bind(results_host,vendor_id,visit,vendor))
 	_render_shop_results(results_host,vendor_id,visit,vendor)
+
+func _appraisal() -> void:
+	var sides := _columns()
+	var pending := []
+	var result: Dictionary = {}
+	for item: Dictionary in info.get("bag", []):
+		if not item.get("identified",true):
+			pending.append(item)
+		elif item.id == appraisal_result_id:
+			result = item
+	var target := Catalog.render(self,sides[0],pending,"AppraiseItem","appraise_empty")
+	if not result.is_empty():
+		_label(sides[1],S.t("appraise_result"),17,S.MINT,true)
+		_details(sides[1],result)
+	if target.is_empty():
+		return
+	_label(sides[1],_weapon_name(target),18,S.GOLD,true,true)
+	var cost := int(target.appraisal_cost)
+	_button(sides[1],S.t("appraise_price") % cost,_request_appraisal.bind(int(target.id)),
+		"Appraise",true,int(info.coins)<cost)
+	if int(info.coins)<cost: _label(sides[1],S.t("no_funds"),15,S.GOLD,false,true)
+
+func _request_appraisal(id: int) -> void:
+	appraisal_result_id = id
+	_act("appraise",{"id":id})
+
+func _healer() -> void:
+	_balance()
+	_label(body,S.t("heal_info"),17,S.PAPER,false,true)
+	var price := preload("res://data/field_services.gd").heal_cost(int(info.hp),int(info.max_hp))
+	_label(body,S.t("heal_hp") % [int(info.hp),int(info.max_hp)],19,S.MINT,true)
+	_button(body,S.t("heal_full") if price==0 else S.t("heal_price") % price,
+		_act.bind("heal",{}),"Heal",true,price==0 or int(info.coins)<price)
+	if price>int(info.coins): _label(body,S.t("no_funds"),15,S.GOLD,false,true)
 
 func _render_sell_results(list_host: VBoxContainer, detail_host: VBoxContainer) -> void:
 	_clear_children(list_host)
@@ -1096,7 +1191,7 @@ func _render_shop_results(host: VBoxContainer, vendor_id: String, visit: bool, v
 	var reason := ""
 	if sold: reason = "sold"
 	elif int(info.get("coins",0)) < price: reason = "no_funds"
-	elif not _bag_has_room(selected,int(offer.grade)): reason = "bag_full"
+	elif not _bag_has_room(offer): reason = "bag_full"
 	_button(detail,S.t("sold") if sold else S.t("buy")%price,_act.bind("buy",{"vendor":vendor_id,"design":selected}),"Buy",true,reason!="")
 	if reason!="" and not sold: _label(detail,S.t(reason),16,S.GOLD,false,true)
 
@@ -1122,7 +1217,7 @@ func _render_chest_results(list_host: VBoxContainer, detail_host: VBoxContainer,
 	var item := Catalog.render(self,list_host,_filtered_items(items),"ChestItem","filter_empty" if not items.is_empty() else ("stash_empty" if take else "bag_empty"))
 	if item.is_empty(): return
 	_details(detail_host,item)
-	var full: bool = not _bag_has_room(int(item.design),int(item.grade),item.locked) if take else info.get("chest",[]).size()>=120
+	var full: bool = not _bag_has_room(item) if take else info.get("chest",[]).size()>=120
 	var transfer := _button(detail_host,S.t("withdraw" if take else "store"),_act.bind("withdraw" if take else "store",{"id":item.id}),"Transfer",true,full)
 	transfer.icon = S.glyph("withdraw" if take else "store")
 	if full: _label(detail_host,S.t("bag_full" if take else "stash_full"),15,S.GOLD,false,true)

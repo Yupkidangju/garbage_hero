@@ -126,6 +126,8 @@ func _check_save_schema_security() -> void:
 	game.free()
 
 	var cases := [
+		["wrong_starter_design", func(d): d.tutorial_design = 12],
+		["string_starter_design", func(d): d.tutorial_design = "7"],
 		["bad_design", func(d): d.bag = [{"id": 10, "order": 1, "design": 999, "grade": 0, "atk": 5, "crit": 0, "locked": false}]],
 		["bad_pending_traveler", func(d): d.pending_traveler = 99],
 		["duplicate_item_id", func(d):
@@ -147,7 +149,7 @@ func _check_save_schema_security() -> void:
 		DirAccess.make_dir_absolute(folder)
 		var bad: Dictionary = valid_data.duplicate(true)
 		entry[1].call(bad)
-		_write_signed_slot(folder.path_join("slot-v3-0.sav"), bad)
+		_write_signed_slot(folder.path_join("slot-v4-0.sav"), bad)
 		var store := SlotStore.new(folder)
 		var loaded: Dictionary = store.load_slot()
 		check(loaded.is_empty() and store.unreadable, "SEC-F001 rejects tampered save: " + str(entry[0]))
@@ -163,6 +165,14 @@ func _check_save_schema_security() -> void:
 		var lv: int = legacy_case[1]
 		var legacy_xp: int = legacy_case[2]
 		var legacy_save: Dictionary = valid_data.duplicate(true)
+		legacy_save.schema = 3
+		legacy_save.routes.resize(24)
+		legacy_save.erase("difficulty_selected")
+		legacy_save.erase("potions")
+		legacy_save.progression.erase("job")
+		legacy_save.progression.attributes.erase("intelligence")
+		legacy_save.progression.ranks.erase("brace")
+		legacy_save.progression.loadout[1] = ""
 		legacy_save.progression.level = lv
 		legacy_save.progression.xp = legacy_xp
 		legacy_save.progression.stat_points = 3 * (lv - 1)
@@ -438,7 +448,7 @@ func _check_director_retry_rules() -> void:
 	var obs := [""]
 	var block_after_rest := func():
 		var next_bank := 1 - int(sess._slot.active_bank)
-		obs[0] = sess._slot.directory.path_join("slot-v3-%d.sav.tmp" % next_bank)
+		obs[0] = sess._slot.directory.path_join("slot-v4-%d.sav.tmp" % next_bank)
 		DirAccess.make_dir_absolute(obs[0])
 	sess.changed.connect(block_after_rest, CONNECT_ONE_SHOT)
 	var first_ok := d._retry_rest()

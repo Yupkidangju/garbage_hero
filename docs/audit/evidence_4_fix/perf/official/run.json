@@ -1,0 +1,28 @@
+{
+  "variant": "official",
+  "zip": "GarbageHero-v0.4.1-windows-x86_64.zip",
+  "zip_sha256": "94460f8a05ac1eb01b4082310fd39535a555e489d3a089bee19199cf4431f068",
+  "exe_sha256": "d34d36f3be1a6c49c56525ae86469b92e4f417ddf0b43cf00dd80c385c4b0562",
+  "pck_sha256": "dacf1f5b567353de0d64c777cd89c6077fa6c439e4caf575b1a666f72b99c120",
+  "argv": [
+    "--position",
+    "-2400,0",
+    "--resolution",
+    "1920x1080",
+    "--rendering-method",
+    "forward_plus",
+    "--disable-vsync",
+    "--log-file",
+    "D:\\godot\\garbagehero\\docs\\audit\\evidence_4_fix\\perf\\official\\engine.log",
+    "--",
+    "--benchmark",
+    "--benchmark-warmup=30",
+    "--benchmark-seconds=120",
+    "--benchmark-output=D:/godot/garbagehero/docs/audit/evidence_4_fix/perf/official/result.json"
+  ],
+  "windows": "Windows-11-10.0.26300-SP0",
+  "power_scheme_guid": "381b4222-f694-41f0-9685-ff5bb260df2e",
+  "started_unix": 1796462357.9673853,
+  "exit_code": 0,
+  "wall_s": 164.948
+}

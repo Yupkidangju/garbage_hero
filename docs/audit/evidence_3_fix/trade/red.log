@@ -1,0 +1,65 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+WORKSHOP_CHECK 1 PASS item speed keeps the actual additive m/s unit
+WORKSHOP_CHECK 2 PASS equipped item details remain available with large text and collapsed columns
+WORKSHOP_CHECK 3 PASS merchant zero-minimum nonzero-maximum stat ranges remain visible
+WORKSHOP_CHECK 4 PASS sell catalog exposes the category filter that limits its items
+WORKSHOP_CHECK 5 PASS sell category controls reveal another actual equipment family
+WORKSHOP_CHECK 6 PASS prepare a sealed item in the isolated review slot
+WORKSHOP_CHECK 7 PASS town merchant quotes the legendary appraisal fee
+WORKSHOP_CHECK 8 PASS town appraisal reveals the item and removes its paid action
+WORKSHOP_CHECK 9 PASS full bag fixture saved
+WORKSHOP_CHECK 10 PASS third actual appraisal leaves all 30 items in place
+WORKSHOP_CHECK 11 PASS lock one appraised material
+WORKSHOP_CHECK 12 PASS restore one_unidentified for shop
+WORKSHOP_CHECK 13 PASS rendering capacity consumes no save state buy one_unidentified
+WORKSHOP_CHECK 14 PASS actual button readiness buy one_unidentified
+WORKSHOP_CHECK 15 PASS session admission buy one_unidentified
+TRADE one_unidentified buy enabled=false dispatched=session bag=30->30 coins=960->960 chest=1->1
+WORKSHOP_CHECK 16 PASS full bag rejection preserves item IDs, coins, chest, stock and RNG buy one_unidentified
+WORKSHOP_CHECK 17 PASS restore one_locked for shop
+WORKSHOP_CHECK 18 PASS rendering capacity consumes no save state buy one_locked
+WORKSHOP_CHECK 19 PASS actual button readiness buy one_locked
+WORKSHOP_CHECK 20 PASS session admission buy one_locked
+TRADE one_locked buy enabled=false dispatched=session bag=30->30 coins=940->940 chest=1->1
+WORKSHOP_CHECK 21 PASS full bag rejection preserves item IDs, coins, chest, stock and RNG buy one_locked
+WORKSHOP_CHECK 22 PASS restore all_appraised for shop
+WORKSHOP_CHECK 23 PASS rendering capacity consumes no save state buy all_appraised
+WORKSHOP_CHECK 24 FAIL actual button readiness buy all_appraised
+ERROR: WORKSHOP actual button readiness buy all_appraised
+   at: push_error (core/variant/variant_utility.cpp:1023)
+   GDScript backtrace (most recent call first):
+       [0] check (res://../tests/ui_workshop.gd:9)
+       [1] _trade_button (res://../tests/ui_workshop_review.gd:118)
+       [2] _settle (res://../tests/progression_input.gd:44)
+WORKSHOP_CHECK 25 PASS session admission buy all_appraised
+TRADE all_appraised buy enabled=false dispatched=session bag=30->29 coins=940->932 chest=1->1
+WORKSHOP_CHECK 26 PASS transaction commits once buy
+WORKSHOP_CHECK 27 PASS other materials produce exactly one sealed mythic buy
+WORKSHOP_CHECK 28 PASS restore one_unidentified for chest
+WORKSHOP_CHECK 29 PASS rendering capacity consumes no save state withdraw one_unidentified
+WORKSHOP_CHECK 30 PASS actual button readiness withdraw one_unidentified
+WORKSHOP_CHECK 31 PASS session admission withdraw one_unidentified
+TRADE one_unidentified withdraw enabled=false dispatched=session bag=30->30 coins=960->960 chest=1->1
+WORKSHOP_CHECK 32 PASS full bag rejection preserves item IDs, coins, chest, stock and RNG withdraw one_unidentified
+WORKSHOP_CHECK 33 PASS restore one_locked for chest
+WORKSHOP_CHECK 34 PASS rendering capacity consumes no save state withdraw one_locked
+WORKSHOP_CHECK 35 PASS actual button readiness withdraw one_locked
+WORKSHOP_CHECK 36 PASS session admission withdraw one_locked
+TRADE one_locked withdraw enabled=false dispatched=session bag=30->30 coins=940->940 chest=1->1
+WORKSHOP_CHECK 37 PASS full bag rejection preserves item IDs, coins, chest, stock and RNG withdraw one_locked
+WORKSHOP_CHECK 38 PASS restore all_appraised for chest
+WORKSHOP_CHECK 39 PASS rendering capacity consumes no save state withdraw all_appraised
+WORKSHOP_CHECK 40 FAIL actual button readiness withdraw all_appraised
+ERROR: WORKSHOP actual button readiness withdraw all_appraised
+   at: push_error (core/variant/variant_utility.cpp:1023)
+   GDScript backtrace (most recent call first):
+       [0] check (res://../tests/ui_workshop.gd:9)
+       [1] _trade_button (res://../tests/ui_workshop_review.gd:118)
+       [2] _settle (res://../tests/progression_input.gd:44)
+WORKSHOP_CHECK 41 PASS session admission withdraw all_appraised
+TRADE all_appraised withdraw enabled=false dispatched=session bag=30->29 coins=940->940 chest=1->0
+WORKSHOP_CHECK 42 PASS transaction commits once withdraw
+WORKSHOP_CHECK 43 PASS other materials produce exactly one sealed mythic withdraw
+WORKSHOP_CHECK 44 PASS withdrawal preserves locked incoming item
+WORKSHOP_UI 44 checks, 2 failures, 29 actual clicks; prepared isolated fixture

@@ -1,8 +1,10 @@
 extends Node3D
 
 const FIELD_DIRECTOR := preload("res://scripts/field_director.gd")
+const EnemyActor := preload("res://scripts/enemy.gd")
 const GUARDIAN_POI := preload("res://scripts/guardian_poi.gd")
 const AREA_MAP := preload("res://scripts/area_map.gd")
+const Difficulty := preload("res://data/difficulty_rules.gd")
 
 var session
 var world
@@ -33,6 +35,7 @@ var shutting_down := false
 var poi
 var save_guard := preload("res://scripts/save_guard.gd").new()
 var benchmark_sandbox: DirAccess
+var title_screen: Control
 
 func _ready() -> void:
 	var benchmark_mode := "--benchmark" in OS.get_cmdline_user_args()
@@ -59,7 +62,11 @@ func _ready() -> void:
 	add_child(session)
 	session.notice.connect(hud.toast)
 	session.changed.connect(_session_changed)
+	session.potion_user = func(): return player
 	_setup_sound()
+	if not benchmark_mode and not ProjectSettings.get_setting("garbage_hero/test_auto_start", false):
+		_show_title()
+		return
 	if not _load_slot():
 		if benchmark_mode:
 			get_tree().quit(2)
@@ -70,16 +77,42 @@ func _ready() -> void:
 		scenario.configure(self,benchmark_sandbox)
 		get_tree().root.add_child.call_deferred(scenario)
 
-func _load_slot() -> bool:
+func _save_root() -> String:
 	var path := OS.get_environment("GARBAGEHERO_SAVE_DIR")
 	if path.is_empty():
 		path = ProjectSettings.get_setting("garbage_hero/save_directory", "user://save")
+	return path
+
+func _show_title() -> void:
+	hud.visible = false
+	hud.set_process_input(false)
+	title_screen = preload("res://scripts/title_screen.gd").new()
+	title_screen.save_root = _save_root()
+	title_screen.text_scale = float(hud.prefs.prefs.text_scale)
+	title_screen.requested.connect(_title_choice)
+	title_screen.exit_requested.connect(_request_exit)
+	add_child(title_screen)
+
+func _title_choice(index: int, mode: String, job: String, seq: int, initial_difficulty: int) -> void:
+	if not _load_slot(index, mode, job, seq, initial_difficulty):
+		# 실패한 시도에서 확보한 잠금은 슬롯 선택 화면으로 돌아가기 전에 해제한다.
+		save_guard = preload("res://scripts/save_guard.gd").new()
+		title_screen.show_error(session.last_error)
+		return
+	remove_child(title_screen)
+	title_screen.queue_free()
+	title_screen = null
+	hud.visible = true
+	hud.set_process_input(true)
+
+func _load_slot(index := 1, mode := "auto", job := "warrior", seq := -1, initial_difficulty := 0) -> bool:
+	var path: String = preload("res://scripts/slot_store.gd").profile_path(_save_root(), index)
 	var access := save_guard.acquire(path)
 	if access != OK:
 		session.last_error = tr("SAVE_SLOT_BUSY") if access == ERR_ALREADY_IN_USE else tr("SAVE_RETRY_TITLE")
 		session.notice.emit(session.last_error)
 		return false
-	if not session.start_slot(save_guard.directory):
+	if not session.start_slot(save_guard.directory, mode, job, seq, initial_difficulty):
 		return false
 	_session_changed()
 	_enter(-1, 0)
@@ -88,14 +121,15 @@ func _load_slot() -> bool:
 func _session_changed() -> void:
 	snapshot = session.ui_state()
 	unlocked.clear()
-	for rank in 4:
-		for theme in 6:
+	for rank in Difficulty.COUNT:
+		for theme in Difficulty.REGION_COUNT:
 			unlocked.append(session.can_travel(theme, rank))
 	_update_player_gear()
 	if region < 0 and is_instance_valid(world):
 		world.set_traveler_visible(snapshot.get("traveler", {}).get("available", false))
 	elif region >= 0 and is_instance_valid(world):
 		world.set_open_caches(session.world_state(region, difficulty).opened_caches)
+		world.merchant_discovered = snapshot.get("field_merchant", {}).get("discovered", false)
 	_refresh()
 
 func _update_player_gear() -> void:
@@ -116,7 +150,7 @@ func _enter(theme: int, rank: int) -> void:
 	player = null
 	director = null
 	region = theme
-	difficulty = rank
+	difficulty = rank if theme >= 0 else int(snapshot.get("difficulty_selected", 0))
 	service = ""
 	nearby_cache = ""
 	last_landmark = ""
@@ -128,7 +162,11 @@ func _enter(theme: int, rank: int) -> void:
 	world = load("res://scripts/world.gd").new()
 	world.name = "Landscape"
 	stage.add_child(world)
-	world.build(region)
+	var field_vendor: Dictionary = snapshot.get("field_merchant", {})
+	world.build(region, int(field_vendor.get("site", 0)))
+	world.merchant_discovered = field_vendor.get("discovered", false)
+	session.service_query = _service_context
+	hud.service_allowed = session.service_at
 	if region < 0:
 		world.set_traveler_visible(snapshot.get("traveler", {}).get("available", false))
 	player = load("res://scripts/player.gd").new()
@@ -162,6 +200,8 @@ func _physics_process(delta: float) -> void:
 	if not is_instance_valid(player) or transitioning or player.hp <= 0:
 		return
 	combat_lock = maxf(0, combat_lock - delta)
+	player.tick_recovery(delta,region>=0,_active_hostiles())
+	session.tick_potion_cooldown(delta)
 	ui_clock -= delta
 	if ui_clock <= 0:
 		ui_clock = 0.1
@@ -174,8 +214,29 @@ func _physics_process(delta: float) -> void:
 					_show_retry(session.discover.bind(region, difficulty, landmark))
 		_refresh()
 
+func _active_hostiles() -> bool:
+	if region<0 or not is_instance_valid(player):
+		return false
+	for enemy in get_tree().get_nodes_in_group("enemies"):
+		if enemy is EnemyActor and enemy.hp>0 and enemy.pursuing_hero:
+			return true
+	for attack in get_tree().get_nodes_in_group("hostile_attack_areas"):
+		if not attack.is_queued_for_deletion() and not attack.landed and is_instance_valid(attack.owner_enemy) and attack.owner_enemy.hp>0 and not attack.owner_enemy.is_safe(player.global_position) and attack.effect not in ["heal","haste"] and attack.contains_point(player.global_position):
+			return true
+	return false
+
+
+func has_field_threat() -> bool:
+	return region>=0 and is_instance_valid(player) and (player.combat_recent() or _active_hostiles())
+
+
 func _update_service() -> void:
 	service = world.service_near(player.position)
+	if region >= 0 and not world.merchant_discovered:
+		var merchant: Vector3 = world.anchors.field_merchant
+		if player.global_position.distance_squared_to(merchant) <= 8.0 * 8.0:
+			if not session.discover_field_merchant():
+				_show_retry(session.discover_field_merchant)
 	nearby_cache = ""
 	if region >= 0 and service.is_empty():
 		nearby_cache = world.cache_near(player.position)
@@ -183,6 +244,14 @@ func _update_service() -> void:
 			service = "cache"
 	if service == "traveler" and not snapshot.get("traveler", {}).get("available", false):
 		service = ""
+
+func _service_context() -> Dictionary:
+	if not is_instance_valid(player) or not is_instance_valid(world) or player.hp <= 0 or transitioning or shutting_down:
+		return {}
+	var id: String = world.service_near(player.global_position)
+	if id in ["field_merchant","healer"] and has_field_threat():
+		return {}
+	return {"id":id, "route":region + 6 * difficulty if region >= 0 else -1, "hero":player}
 
 func _refresh(force_map := false) -> void:
 	if not is_instance_valid(player) or snapshot.is_empty():
@@ -197,17 +266,21 @@ func _refresh(force_map := false) -> void:
 				break
 	var map_snap: Dictionary = AREA_MAP.snapshot(world, player, director) if (force_map or hud.active == "map") else {}
 	var world_view: Dictionary = director.display_state() if is_instance_valid(director) else {}
-	data.merge({"region": region, "difficulty": difficulty, "hp": player.hp, "max_hp": player.max_hp,
+	var service_blocked := service in ["field_merchant","healer"] and has_field_threat()
+	data.merge({"region": region, "difficulty": difficulty, "hp": player.hp, "max_hp": player.max_hp, "mp":floori(player.mp),"max_mp":player.max_mp,
+		"potion_cooldown": session.potion_cooldown(),
 		"world": world_view,
 		"area_map": map_snap,
-		"service": service, "unlocked": unlocked, "cooldowns": player.cooldowns(), "terrain": player.terrain_state(), "district": district_name,
+		"service":service, "service_blocked":service_blocked, "unlocked": unlocked, "cooldowns": player.cooldowns(), "terrain": player.terrain_state(), "district": district_name,
 		"boss": director.guardian_info() if is_instance_valid(director) else {}}, true)
 	hud.refresh(data)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not is_instance_valid(player) or transitioning or player.hp <= 0 or is_instance_valid(error_layer) or hud.panel_open():
 		return
-	if event.is_action_pressed("interact"):
+	if event.is_action_pressed("use_potion"):
+		_command("use_potion_slot", {})
+	elif event.is_action_pressed("interact"):
 		_update_service()
 		if service == "cache":
 			_open_nearby_cache()
@@ -217,8 +290,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			else:
 				hud.toast(tr("FIELD_COMBAT_RETURN"))
 		elif not service.is_empty():
-			_refresh()
-			hud.open_panel(service)
+			if service in ["field_merchant","healer"] and not session.service_at(service):
+				hud.toast(preload("res://data/hud_ko.tres").get_message("field_service_combat"))
+			else:
+				_refresh()
+				hud.open_panel(service)
 		else:
 			hud.toast(tr("FIELD_NEARBY"))
 	elif event.is_action_pressed("inventory"):
@@ -265,7 +341,7 @@ func _command(action: String, args: Dictionary) -> void:
 	match action:
 		"travel":
 			var target := int(args.get("region", -1))
-			var rank := int(args.get("difficulty", -1))
+			var rank := int(snapshot.get("difficulty_selected", 0))
 			if region == -1 and service == "coach" and session.act("depart", {"region": target, "difficulty": rank}):
 				hud.close_panel()
 				transitioning = true
@@ -279,12 +355,29 @@ func _command(action: String, args: Dictionary) -> void:
 				poi.text_scale = float(args.get("text_scale", 1.0))
 		"quit":
 			_request_exit()
+		"title":
+			if not _leave_for_title():
+				_show_retry(_leave_for_title)
 		_:
 			if session.act(action, args):
-				_sound("pickup" if action in ["claim", "merge", "buy"] else "menu")
+				_sound("pickup" if action in ["claim", "merge", "buy", "buy_potion", "drink_potion", "use_potion_slot"] else "menu")
 	_refresh()
 
+func _leave_for_title() -> bool:
+	if region >= 0:
+		director.flush_rest()
+		if not session.act("return", {}):
+			return false
+	transitioning = true
+	get_tree().paused = false
+	_stop_audio()
+	get_tree().change_scene_to_file.call_deferred("res://scenes/main.tscn")
+	return true
+
 func _player_cue(kind: String) -> void:
+	if kind == "low_mana":
+		hud.toast(preload("res://data/progression.gd").caption("LOW_MANA"))
+		return
 	if kind in ["hit", "hurt", "death"]:
 		combat_lock = 3.0
 	_sound(kind)

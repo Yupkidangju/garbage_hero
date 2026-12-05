@@ -15,6 +15,8 @@ func _initialize() -> void:
 		quit(1)
 		return
 	_distribution()
+	_difficulty_rewards()
+	_legacy_difficulty()
 	_campaign()
 	_inventory()
 	_recovery()
@@ -62,6 +64,78 @@ func _distribution() -> void:
 	check(history.normal_runs["out-of-order"] == [[1,8]] and not tester._accept_normal(history, "out-of-order-3"), "compact ordered receipts retain duplicate detection")
 	tester.free()
 
+func _difficulty_rewards() -> void:
+	var experience := [6, 15, 30, 60, 120]
+	var drop_rng := RandomNumberGenerator.new()
+	var sword_state := 0
+	for seed_value in 32:
+		drop_rng.seed = seed_value
+		var start_state := drop_rng.state
+		if Loot.draw_design(0, drop_rng) == 0:
+			sword_state = start_state
+			break
+	check(sword_state != 0, "deterministic sword drop fixture")
+	var previous_power := 0
+	for rank in experience.size():
+		var name := "difficulty-%d" % rank
+		var folder := temp.get_current_dir().path_join(name)
+		var run := Session.new()
+		if not check(run.start_slot(folder, "new", "mage", -1, rank), "create at selected rank %d" % rank):
+			run.free()
+			continue
+		check(run.ui_state().difficulty_selected == rank and run.can_travel(0, rank) and not run.can_travel(1, rank), "rank %d is selectable for the opening forest" % rank)
+		check(not run.act("set_difficulty", {"difficulty":4}), "difficulty setting needs elder proximity")
+		run.service_query = func(): return {"id":"elder"}
+		check(not run.act("set_difficulty", {"difficulty":5}) and not run.act("set_difficulty", {"difficulty":"1"}), "reject invalid ranks")
+		check(run.act("depart", {"region":0, "difficulty":rank}), "enter rank %d" % rank)
+		check(not run.act("set_difficulty", {"difficulty":0}), "cannot change difficulty in field")
+		check(run.record_kill(0, rank, "normal", "difficulty-first-1", Vector3.ONE), "record actual rewards for rank %d" % rank)
+		var growth: Dictionary = run.ui_state().progression
+		var earned: int = growth.xp
+		for level in range(1, growth.level):
+			earned += run.Growth._xp_next(level)
+		check(earned == experience[rank], "first normal creature XP at rank %d is %d" % [rank, earned])
+		run._data.rng.loot = sword_state
+		check(run.record_kill(0, rank, "normal", "difficulty-elite-2", Vector3.ONE, {"elite":true}), "elite drops at rank %d" % rank)
+		var drop: Dictionary = run._data.routes[rank * 6].drops.back()
+		check(drop.design == 0 and drop.grade >= rank and drop.atk > previous_power, "same sword roll yields higher attack at rank %d" % rank)
+		previous_power = drop.atk
+		for kill in range(3, 10):
+			check(run.record_kill(0, rank, "normal", "difficulty-first-%d" % kill, Vector3.ONE), "opening forest kill %d" % kill)
+		check(run._data.bonus_stage == 3 and run.world_state(0, rank).drops.filter(func(item): return item.design == 8 and item.grade == 0).size() >= 3,
+			"mage's guaranteed starter weapons remain viable at rank %d" % rank)
+		print("DIFFICULTY_REWARDS rank=%d XP=%d equipment_grade=%d equipment_power=%d" % [rank, earned, drop.grade, drop.get("atk", 0)])
+		check(run.act("return"), "return to elder")
+		var selected := (rank + 1) % experience.size()
+		check(run.act("set_difficulty", {"difficulty":selected}), "elder sets rank %d in town" % selected)
+		check(run.start_slot(folder, "continue") and run.ui_state().difficulty_selected == selected, "chosen rank survives reload")
+		run.free()
+
+func _legacy_difficulty() -> void:
+	var folder := temp.get_current_dir().path_join("difficulty-pre-expansion")
+	var run := Session.new()
+	var old: Dictionary = run._new_slot()
+	old.routes.resize(24)
+	old.erase("difficulty_selected")
+	old.erase("potions")
+	old.routes[23].cleared = true
+	old.routes[4].cleared = true
+	old.routes[23].trace = 11
+	var store = run.Slot.new(folder)
+	if not check(store.commit(old), "write prior schema4 payload with 24 routes"):
+		run.free()
+		return
+	var original: String = store._path(0)
+	var fingerprint := FileAccess.get_sha256(original)
+	check(run.start_slot(folder, "continue"), "load 24-route schema4 bank")
+	check(run._data.routes.size() == 30 and run._data.routes.slice(0, 24) == old.routes and run.ui_state().ending,
+		"24 old routes remain byte-equivalent as dictionaries and old ending remains complete")
+	check(run.can_travel(5, 4) and run.world_state(5, 4).trace == 0 and not run.world_state(5, 4).cleared,
+		"top-tier volcano is accessible with its own untouched progress")
+	check(FileAccess.get_sha256(original) == fingerprint, "migration writes the other bank")
+	check(run.start_slot(folder, "continue") and run.ui_state().cleared.size() == 30 and run.ui_state().ending, "expanded bank reloads")
+	run.free()
+
 func _normal(region: int, difficulty: int) -> bool:
 	serial += 1
 	return check(session.record_kill(region, difficulty, "normal", "rat-%d" % serial, Vector3.ONE), "normal %d" % serial)
@@ -89,7 +163,7 @@ func _campaign() -> void:
 	var initial: Dictionary = session.ui_state()
 	check(initial.coins == 0 and initial.bag.is_empty() and initial.auto and initial.equipped.atk == 10, "starting equipment")
 	check(not session.can_travel(1, 0) and not session.act("depart", {"region":1, "difficulty":0}), "locked route")
-	for index in 24:
+	for index in 30:
 		var region := index % 6
 		@warning_ignore("integer_division")
 		var difficulty := index / 6
@@ -129,26 +203,31 @@ func _campaign() -> void:
 		if index == 0:
 			var town: Dictionary = session.ui_state()
 			check(town.forest_clear and town.traveler.available and town.traveler.region == 0, "first clear and traveler")
-			check(session.act("claim", {"quest":0}) and session.act("claim", {"quest":1}), "retroactive claims")
+			session.service_query = func(): return {"id":"elder"}
+			check(session.act("accept_quest", {"quest":0}) and session.act("claim", {"quest":0}), "accept and redeem earlier first merge")
+			check(session.act("accept_quest", {"quest":1}) and session.act("claim", {"quest":1}), "accept and redeem earlier forest clear")
 			check(not session.act("claim", {"quest":1}), "one claim only")
+			session.service_query = func(): return {"id":"traveler"}
 			check(session.act("buy", {"vendor":"traveler"}) and not session.act("buy", {"vendor":"traveler"}), "one traveler purchase")
 			var bought: Dictionary = session.ui_state().bag.back()
 			check(bought.design == 1 and bought.grade == 1, "traveler blueprint")
 			check(session.act("store", {"id":bought.id}) and session.ui_state().chest[0] == bought, "chest identity")
 			check(session.act("withdraw", {"id":bought.id}), "withdraw")
-	check(session.ui_state().ending and session.ui_state().cleared.count(true) == 24, "24 cleared + ending")
+		if index == 23:
+			check(not session.ui_state().ending, "Hell does not complete a new profile")
+	check(session.ui_state().ending and session.ui_state().cleared.count(true) == 30, "30 cleared + ending")
 	if not _start("campaign"):
 		return
 	check(session.ui_state().ending, "saved ending")
-	check(session.act("depart", {"region":5,"difficulty":3}) and session.tick_rest(5, 3, 22), "revisit after ending")
+	check(session.act("depart", {"region":5,"difficulty":4}) and session.tick_rest(5, 4, 22), "revisit after ending")
 	for mini in 2:
 		for n in 12:
-			if not _normal(5, 3):
+			if not _normal(5, 4):
 				return
-		if not _boss(5, 3, "mini"):
+		if not _boss(5, 4, "mini"):
 			return
-	if _boss(5, 3, "boss"):
-		check(session.world_state(5, 3).cycle == 3, "second complete cycle")
+	if _boss(5, 4, "boss"):
+		check(session.world_state(5, 4).cycle == 3, "second complete cycle")
 
 # 경계 사례의 시작 상태만 구성하고 실제 거래 진입점에서 결과를 검증한다.
 func _add(design: int, grade: int, locked: bool = false) -> Dictionary:
@@ -185,7 +264,9 @@ func _inventory() -> void:
 	session._data.bag.clear()
 	for i in 729:
 		_add(0, 0)
-	check(session.act("auto", {"enabled":true}) and session.ui_state().bag.size() == 1 and session.ui_state().bag[0].grade == 6, "729 common materials to mythic")
+	check(session.act("auto", {"enabled":true}) and session.ui_state().bag.size() == 3
+		and session.ui_state().bag.all(func(item): return item.grade == 5 and not item.identified),
+		"729 common materials stop at three unappraised legendary items")
 	session._data.bag.clear()
 	for i in 4:
 		var item := _add(0, 0)
@@ -228,7 +309,7 @@ func _recovery() -> void:
 		return
 	var folder := temp.get_current_dir().path_join("recovery")
 	# 한쪽 세대를 보존한 채 임시 파일과 같은 이름의 폴더를 만들어 쓰기 실패를 재현한다.
-	var target := folder.path_join("slot-v3-1.sav.tmp")
+	var target := folder.path_join("slot-v4-1.sav.tmp")
 	check(DirAccess.make_dir_absolute(target) == OK, "inject save failure")
 	var before: Dictionary = session._data.duplicate(true)
 	check(not session.act("depart", {"region":0, "difficulty":0}) and session._data == before, "failed save is rolled back")
@@ -237,14 +318,14 @@ func _recovery() -> void:
 	check(session.record_kill(0, 0, "normal", "n", Vector3.ZERO), "record")
 	check(not session.record_kill(0, 0, "normal", "n", Vector3.ZERO), "duplicate normal")
 	check(session.record_kill(0, 0, "normal", "n2", Vector3.ZERO), "second record")
-	var latest := folder.path_join("slot-v3-%d.sav" % session._slot.active_bank)
+	var latest := folder.path_join("slot-v4-%d.sav" % session._slot.active_bank)
 	var bad := FileAccess.open(latest, FileAccess.WRITE)
 	bad.store_string("truncated by test")
 	bad.close()
 	if _start("recovery"):
 		check(session.ui_state().coins == 1, "previous intact bank recovered after corruption")
-	var active := folder.path_join("slot-v3-%d.sav" % session._slot.active_bank)
-	var inactive := folder.path_join("slot-v3-%d.sav" % (1 - session._slot.active_bank))
+	var active := folder.path_join("slot-v4-%d.sav" % session._slot.active_bank)
+	var inactive := folder.path_join("slot-v4-%d.sav" % (1 - session._slot.active_bank))
 	for path in [active, inactive]:
 		var damaged := FileAccess.open(path, FileAccess.WRITE)
 		damaged.store_string("damaged")

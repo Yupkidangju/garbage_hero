@@ -34,6 +34,8 @@ static func snapshot(world, player, director) -> Dictionary:
 	for key in services:
 		if key == "traveler" and not world.traveler_visible:
 			continue
+		if key == "field_merchant" and not world.merchant_discovered:
+			continue
 		points[key] = _flat(inverse * services[key])
 	data["points"] = points
 	data["opened_caches"] = director.state.get("opened_caches",[]) if is_instance_valid(director) else []

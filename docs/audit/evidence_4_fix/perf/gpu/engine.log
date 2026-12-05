@@ -1,0 +1,368 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+Vulkan 1.3.262 - Forward+ - Using Device #0: AMD - AMD Radeon 780M Graphics
+
+FRAME_TRACE bound res://scripts/runtime_benchmark.gd
+GPU PROFILE (total 6.663ms): 
+	-Prepare Render Frame: 0.01881818337874ms
+	-Cull DirectionalLight3D, Split 1: 0.06096967783841ms
+	-Render Depth Pre-Pass: 0.46809083765203ms
+	-Setup Shadows: 0.02790909463709ms
+	-Render Directional/SpotLight Shadows: 0.39763641357422ms
+	-Render Opaque Pass: 4.49548571037524ms
+	-Render 3D Transparent Pass: 0.08428789630081ms
+	-Resolve: 0.62518183390299ms
+	-Tonemap: 0.23700006080396ms
+	-Render CanvasItems: 0.13342422427553ms
+GPU PROFILE (total 7.579ms): 
+	-Prepare Render Frame: 0.01689041640661ms
+	-Cull DirectionalLight3D, Split 1: 0.0490411013773ms
+	-Render Depth Pre-Pass: 0.43679454228649ms
+	-Setup Shadows: 0.02552055006158ms
+	-Render Directional/SpotLight Shadows: 0.35958909335202ms
+	-Render Opaque Pass: 3.70801408323523ms
+	-Render 3D Transparent Pass: 0.05484931109703ms
+	-Resolve: 0.58267133529872ms
+	-Tonemap: 0.22643833944242ms
+	-Render CanvasItems: 0.12082193975579ms
+GPU PROFILE (total 7.404ms): 
+	-Prepare Render Frame: 0.02241026132535ms
+	-Cull DirectionalLight3D, Split 1: 0.10564102270664ms
+	-Render Depth Pre-Pass: 0.74020512898763ms
+	-Setup Shadows: 0.02979487333542ms
+	-Render Directional/SpotLight Shadows: 0.45158973106971ms
+	-Render Opaque Pass: 4.95912835536859ms
+	-Render 3D Transparent Pass: 0.25810256371131ms
+	-Resolve: 0.63869231786483ms
+	-Tonemap: 0.24694873125125ms
+	-Render CanvasItems: 0.14094871129745ms
+GPU PROFILE (total 7.228ms): 
+	-Prepare Render Frame: 0.02021053433418ms
+	-Cull DirectionalLight3D, Split 1: 0.10098685716328ms
+	-Render Depth Pre-Pass: 0.78323685495477ms
+	-Setup Shadows: 0.02825000411586ms
+	-Render Directional/SpotLight Shadows: 0.44974999678762ms
+	-Render Opaque Pass: 4.93427678158409ms
+	-Render 3D Transparent Pass: 0.14260525452463ms
+	-Resolve: 0.63784217834473ms
+	-Tonemap: 0.24426312195627ms
+	-Render CanvasItems: 0.14173688386616ms
+GPU PROFILE (total 7.572ms): 
+	-Prepare Render Frame: 0.02158666451772ms
+	-Cull DirectionalLight3D, Split 1: 0.10324001312256ms
+	-Render Depth Pre-Pass: 0.7841200764974ms
+	-Setup Shadows: 0.02677333196004ms
+	-Render Directional/SpotLight Shadows: 0.44788004557292ms
+	-Render Opaque Pass: 4.96067993164062ms
+	-Render 3D Transparent Pass: 0.10355997085571ms
+	-Resolve: 0.61452006022135ms
+	-Tonemap: 0.26184000651042ms
+	-Render CanvasItems: 0.13852002461751ms
+GPU PROFILE (total 7.379ms): 
+	-Prepare Render Frame: 0.02187837942227ms
+	-Cull DirectionalLight3D, Split 1: 0.10382433195372ms
+	-Render Depth Pre-Pass: 0.78678357923353ms
+	-Setup Shadows: 0.02768919274614ms
+	-Render Directional/SpotLight Shadows: 0.45952698991105ms
+	-Render Opaque Pass: 4.97525560533678ms
+	-Render 3D Transparent Pass: 0.10262162620957ms
+	-Resolve: 0.62293238253207ms
+	-Tonemap: 0.26129732905207ms
+	-Render CanvasItems: 0.13841895799379ms
+GPU PROFILE (total 6.991ms): 
+	-Prepare Render Frame: 0.02153750211ms
+	-Cull DirectionalLight3D, Split 1: 0.10141251087189ms
+	-Render Depth Pre-Pass: 0.77983765602112ms
+	-Setup Shadows: 0.02773750126362ms
+	-Render Directional/SpotLight Shadows: 0.44211254119873ms
+	-Render Opaque Pass: 4.95359954833984ms
+	-Render 3D Transparent Pass: 0.12030000686646ms
+	-Resolve: 0.62940001487732ms
+	-Tonemap: 0.3019499540329ms
+	-Render CanvasItems: 0.14115003347397ms
+GPU PROFILE (total 7.337ms): 
+	-Prepare Render Frame: 0.01992592693847ms
+	-Cull DirectionalLight3D, Split 1: 0.0930123505769ms
+	-Render Depth Pre-Pass: 0.69383950881016ms
+	-Setup Shadows: 0.02388889259762ms
+	-Render Directional/SpotLight Shadows: 0.41579003981602ms
+	-Render Opaque Pass: 4.52475239318094ms
+	-Render 3D Transparent Pass: 0.07280247888447ms
+	-Resolve: 0.61120991647979ms
+	-Tonemap: 0.23327161058967ms
+	-Render CanvasItems: 0.13040743933784ms
+GPU PROFILE (total 6.921ms): 
+	-Prepare Render Frame: 0.02129487960767ms
+	-Cull DirectionalLight3D, Split 1: 0.10210256698804ms
+	-Render Depth Pre-Pass: 0.72287187820826ms
+	-Setup Shadows: 0.02724358974359ms
+	-Render Directional/SpotLight Shadows: 0.43121792719914ms
+	-Render Opaque Pass: 4.9561286339393ms
+	-Render 3D Transparent Pass: 0.19338463514279ms
+	-Resolve: 0.62465398739546ms
+	-Tonemap: 0.26515386043451ms
+	-Render CanvasItems: 0.13864102730384ms
+GPU PROFILE (total 7.324ms): 
+	-Prepare Render Frame: 0.02141772040838ms
+	-Cull DirectionalLight3D, Split 1: 0.10102533992333ms
+	-Render Depth Pre-Pass: 0.77124076553538ms
+	-Setup Shadows: 0.02951899057702ms
+	-Render Directional/SpotLight Shadows: 0.44893670383888ms
+	-Render Opaque Pass: 4.92408926275712ms
+	-Render 3D Transparent Pass: 0.14910126939605ms
+	-Resolve: 0.63226588768295ms
+	-Tonemap: 0.25898730603954ms
+	-Render CanvasItems: 0.14054432398156ms
+GPU PROFILE (total 7.214ms): 
+	-Prepare Render Frame: 0.02184057926786ms
+	-Cull DirectionalLight3D, Split 1: 0.10604349081067ms
+	-Render Depth Pre-Pass: 0.7467971470045ms
+	-Setup Shadows: 0.02972464285035ms
+	-Render Directional/SpotLight Shadows: 0.42898556806039ms
+	-Render Opaque Pass: 5.02697046252264ms
+	-Render 3D Transparent Pass: 0.11575362993323ms
+	-Resolve: 0.63131885252137ms
+	-Tonemap: 0.26095655690069ms
+	-Render CanvasItems: 0.14765222521796ms
+GPU PROFILE (total 7.117ms): 
+	-Prepare Render Frame: 0.02201562561095ms
+	-Cull DirectionalLight3D, Split 1: 0.10145312547684ms
+	-Render Depth Pre-Pass: 0.73746871948242ms
+	-Setup Shadows: 0.03076562471688ms
+	-Render Directional/SpotLight Shadows: 0.46842187643051ms
+	-Render Opaque Pass: 4.7689380645752ms
+	-Render 3D Transparent Pass: 0.07395312190056ms
+	-Resolve: 0.61492198705673ms
+	-Tonemap: 0.25796881318092ms
+	-Render CanvasItems: 0.13856250047684ms
+GPU PROFILE (total 7.005ms): 
+	-Prepare Render Frame: 0.02156521790269ms
+	-Cull DirectionalLight3D, Split 1: 0.09817391547604ms
+	-Render Depth Pre-Pass: 0.70744926342066ms
+	-Setup Shadows: 0.02628986040751ms
+	-Render Directional/SpotLight Shadows: 0.46005801878114ms
+	-Render Opaque Pass: 4.79576796379642ms
+	-Render 3D Transparent Pass: 0.07205797969431ms
+	-Resolve: 0.61528988160949ms
+	-Tonemap: 0.29143482705821ms
+	-Render CanvasItems: 0.17450732079105ms
+GPU PROFILE (total 7.07ms): 
+	-Prepare Render Frame: 0.01934783095899ms
+	-Cull DirectionalLight3D, Split 1: 0.08243479417718ms
+	-Render Depth Pre-Pass: 0.61715213112209ms
+	-Setup Shadows: 0.02119565139646ms
+	-Render Directional/SpotLight Shadows: 0.3996522322945ms
+	-Render Opaque Pass: 4.17241237474524ms
+	-Render 3D Transparent Pass: 0.07533695905105ms
+	-Resolve: 0.59635871389638ms
+	-Tonemap: 0.24121736443561ms
+	-Render CanvasItems: 0.12568486255148ms
+GPU PROFILE (total 7.196ms): 
+	-Prepare Render Frame: 0.02090909728756ms
+	-Cull DirectionalLight3D, Split 1: 0.09007792039351ms
+	-Render Depth Pre-Pass: 0.69999997027509ms
+	-Setup Shadows: 0.03624675800274ms
+	-Render Directional/SpotLight Shadows: 0.42289614987064ms
+	-Render Opaque Pass: 4.6474680714793ms
+	-Render 3D Transparent Pass: 0.18631165987485ms
+	-Resolve: 0.62744165395761ms
+	-Tonemap: 0.2572078704834ms
+	-Render CanvasItems: 0.13764933796672ms
+GPU PROFILE (total 6.593ms): 
+	-Prepare Render Frame: 0.02079070030257ms
+	-Cull DirectionalLight3D, Split 1: 0.08406975657441ms
+	-Render Depth Pre-Pass: 0.6299534731133ms
+	-Setup Shadows: 0.02275581415309ms
+	-Render Directional/SpotLight Shadows: 0.40769763325536ms
+	-Render Opaque Pass: 4.38979108943496ms
+	-Render 3D Transparent Pass: 0.11347671996715ms
+	-Resolve: 0.62289552910383ms
+	-Tonemap: 0.26101165594057ms
+	-Render CanvasItems: 0.13106985979302ms
+GPU PROFILE (total 7.049ms): 
+	-Prepare Render Frame: 0.01766336672377ms
+	-Cull DirectionalLight3D, Split 1: 0.07632674793206ms
+	-Render Depth Pre-Pass: 0.56458418440111ms
+	-Setup Shadows: 0.02355445257508ms
+	-Render Directional/SpotLight Shadows: 0.36918802544622ms
+	-Render Opaque Pass: 3.76929708046488ms
+	-Render 3D Transparent Pass: 0.06709900940999ms
+	-Resolve: 0.58866323338877ms
+	-Tonemap: 0.22274255280447ms
+	-Render CanvasItems: 0.12909911882759ms
+GPU PROFILE (total 6.813ms): 
+	-Prepare Render Frame: 0.01834020663782ms
+	-Cull DirectionalLight3D, Split 1: 0.07580411065485ms
+	-Render Depth Pre-Pass: 0.56379385092824ms
+	-Setup Shadows: 0.02398968480297ms
+	-Render Directional/SpotLight Shadows: 0.38836083952914ms
+	-Render Opaque Pass: 4.02518486730831ms
+	-Render 3D Transparent Pass: 0.06774225923204ms
+	-Resolve: 0.59837121078649ms
+	-Tonemap: 0.22421644151825ms
+	-Render CanvasItems: 0.12367018473517ms
+GPU PROFILE (total 6.815ms): 
+	-Prepare Render Frame: 0.02117647002725ms
+	-Cull DirectionalLight3D, Split 1: 0.08594115201165ms
+	-Render Depth Pre-Pass: 0.62179991778205ms
+	-Setup Shadows: 0.02700000089758ms
+	-Render Directional/SpotLight Shadows: 0.44215294333065ms
+	-Render Opaque Pass: 4.68841193704044ms
+	-Render 3D Transparent Pass: 0.07424706851735ms
+	-Resolve: 0.59705868889304ms
+	-Tonemap: 0.23663527544807ms
+	-Render CanvasItems: 0.15768243004294ms
+GPU PROFILE (total 7.43ms): 
+	-Prepare Render Frame: 0.02097436250784ms
+	-Cull DirectionalLight3D, Split 1: 0.08591024080912ms
+	-Render Depth Pre-Pass: 0.62201294532189ms
+	-Setup Shadows: 0.02757692642701ms
+	-Render Directional/SpotLight Shadows: 0.45825635469877ms
+	-Render Opaque Pass: 4.85594803247696ms
+	-Render 3D Transparent Pass: 0.09252563501016ms
+	-Resolve: 0.61749996283115ms
+	-Tonemap: 0.26842308044434ms
+	-Render CanvasItems: 0.13939744998247ms
+GPU PROFILE (total 7.223ms): 
+	-Prepare Render Frame: 0.02071111599604ms
+	-Cull DirectionalLight3D, Split 1: 0.08477778434753ms
+	-Render Depth Pre-Pass: 0.61517783270942ms
+	-Setup Shadows: 0.02648888958825ms
+	-Render Directional/SpotLight Shadows: 0.41852217780219ms
+	-Render Opaque Pass: 4.68136766221788ms
+	-Render 3D Transparent Pass: 0.18058882819282ms
+	-Resolve: 0.61965552435981ms
+	-Tonemap: 0.24842219882541ms
+	-Render CanvasItems: 0.14743341869778ms
+GPU PROFILE (total 5.997ms): 
+	-Prepare Render Frame: 0.0190612248012ms
+	-Cull DirectionalLight3D, Split 1: 0.07857142175947ms
+	-Render Depth Pre-Pass: 0.58307153351453ms
+	-Setup Shadows: 0.02183673576433ms
+	-Render Directional/SpotLight Shadows: 0.39247956567881ms
+	-Render Opaque Pass: 4.09734702596859ms
+	-Render 3D Transparent Pass: 0.13075510336428ms
+	-Resolve: 0.62185707870795ms
+	-Tonemap: 0.23860201543691ms
+	-Render CanvasItems: 0.12682659771978ms
+GPU PROFILE (total 5.478ms): 
+	-Prepare Render Frame: 0.01726470507827ms
+	-Cull DirectionalLight3D, Split 1: 0.07257843017578ms
+	-Render Depth Pre-Pass: 0.55657843047497ms
+	-Setup Shadows: 0.02072549100016ms
+	-Render Directional/SpotLight Shadows: 0.38133344463274ms
+	-Render Opaque Pass: 3.7830987070121ms
+	-Render 3D Transparent Pass: 0.08255882824168ms
+	-Resolve: 0.59546066732968ms
+	-Tonemap: 0.23213724996529ms
+	-Render CanvasItems: 0.13200990826476ms
+GPU PROFILE (total 6.351ms): 
+	-Prepare Render Frame: 0.01830000162125ms
+	-Cull DirectionalLight3D, Split 1: 0.07533999919891ms
+	-Render Depth Pre-Pass: 0.5693900680542ms
+	-Setup Shadows: 0.0211699962616ms
+	-Render Directional/SpotLight Shadows: 0.39722991943359ms
+	-Render Opaque Pass: 3.93961853027344ms
+	-Render 3D Transparent Pass: 0.06543999671936ms
+	-Resolve: 0.60436000823975ms
+	-Tonemap: 0.235ms
+	-Render CanvasItems: 0.12411008834839ms
+GPU PROFILE (total 6.539ms): 
+	-Prepare Render Frame: 0.01909375314911ms
+	-Cull DirectionalLight3D, Split 1: 0.07868752380212ms
+	-Render Depth Pre-Pass: 0.58173962434133ms
+	-Setup Shadows: 0.02349999795357ms
+	-Render Directional/SpotLight Shadows: 0.39244786898295ms
+	-Render Opaque Pass: 4.24931208292643ms
+	-Render 3D Transparent Pass: 0.06813541551431ms
+	-Resolve: 0.60573955376943ms
+	-Tonemap: 0.22973960638046ms
+	-Render CanvasItems: 0.13992720842361ms
+GPU PROFILE (total 7.34ms): 
+	-Prepare Render Frame: 0.02115731426839ms
+	-Cull DirectionalLight3D, Split 1: 0.08156179042345ms
+	-Render Depth Pre-Pass: 0.59950560666202ms
+	-Setup Shadows: 0.0267415716407ms
+	-Render Directional/SpotLight Shadows: 0.39796627773328ms
+	-Render Opaque Pass: 4.63180953465151ms
+	-Render 3D Transparent Pass: 0.11511234754927ms
+	-Resolve: 0.63695500405987ms
+	-Tonemap: 0.24001125807173ms
+	-Render CanvasItems: 0.1462697447016ms
+GPU PROFILE (total 5.926ms): 
+	-Prepare Render Frame: 0.01929787245203ms
+	-Cull DirectionalLight3D, Split 1: 0.07932977980756ms
+	-Render Depth Pre-Pass: 0.58952132691728ms
+	-Setup Shadows: 0.02484042340137ms
+	-Render Directional/SpotLight Shadows: 0.38060634694201ms
+	-Render Opaque Pass: 4.27079675552693ms
+	-Render 3D Transparent Pass: 0.17700000519448ms
+	-Resolve: 0.63156379537379ms
+	-Tonemap: 0.24812763295275ms
+	-Render CanvasItems: 0.13346820181989ms
+GPU PROFILE (total 6.959ms): 
+	-Prepare Render Frame: 0.01946808302656ms
+	-Cull DirectionalLight3D, Split 1: 0.07789361730535ms
+	-Render Depth Pre-Pass: 0.6063083892173ms
+	-Setup Shadows: 0.02663829478812ms
+	-Render Directional/SpotLight Shadows: 0.43214895370159ms
+	-Render Opaque Pass: 4.21967104648022ms
+	-Render 3D Transparent Pass: 0.11323406341228ms
+	-Resolve: 0.621542585657ms
+	-Tonemap: 0.23355321681246ms
+	-Render CanvasItems: 0.12854260586678ms
+GPU PROFILE (total 6.833ms): 
+	-Prepare Render Frame: 0.0201666659779ms
+	-Cull DirectionalLight3D, Split 1: 0.08840000364516ms
+	-Render Depth Pre-Pass: 0.60133323669434ms
+	-Setup Shadows: 0.02739999559191ms
+	-Render Directional/SpotLight Shadows: 0.40634435017904ms
+	-Render Opaque Pass: 4.56960042317708ms
+	-Render 3D Transparent Pass: 0.08757777743869ms
+	-Resolve: 0.61075553894043ms
+	-Tonemap: 0.24768888685438ms
+	-Render CanvasItems: 0.14633340835571ms
+GPU PROFILE (total 6.767ms): 
+	-Prepare Render Frame: 0.02038298515563ms
+	-Cull DirectionalLight3D, Split 1: 0.09202127253756ms
+	-Render Depth Pre-Pass: 0.59885110246374ms
+	-Setup Shadows: 0.0249893563859ms
+	-Render Directional/SpotLight Shadows: 0.42384029956574ms
+	-Render Opaque Pass: 4.28444720329122ms
+	-Render 3D Transparent Pass: 0.07758510366399ms
+	-Resolve: 0.6149256280128ms
+	-Tonemap: 0.23676592238406ms
+	-Render CanvasItems: 0.16367031665559ms
+GPU PROFILE (total 7.692ms): 
+	-Prepare Render Frame: 0.019538465437ms
+	-Cull DirectionalLight3D, Split 1: 0.08439559202928ms
+	-Render Depth Pre-Pass: 0.61138467474298ms
+	-Setup Shadows: 0.02478021579784ms
+	-Render Directional/SpotLight Shadows: 0.40456046638908ms
+	-Render Opaque Pass: 4.32196749173678ms
+	-Render 3D Transparent Pass: 0.08303295911013ms
+	-Resolve: 0.61724186991597ms
+	-Tonemap: 0.23715386023888ms
+	-Render CanvasItems: 0.13478032835237ms
+GPU PROFILE (total 6.956ms): 
+	-Prepare Render Frame: 0.0204320969405ms
+	-Cull DirectionalLight3D, Split 1: 0.08691358566284ms
+	-Render Depth Pre-Pass: 0.62807412795079ms
+	-Setup Shadows: 0.02932099059776ms
+	-Render Directional/SpotLight Shadows: 0.41904943960684ms
+	-Render Opaque Pass: 4.64945738992573ms
+	-Render 3D Transparent Pass: 0.10265432758096ms
+	-Resolve: 0.6280371112588ms
+	-Tonemap: 0.25944450755178ms
+	-Render CanvasItems: 0.15300000744101ms
+GPU PROFILE (total 7.085ms): 
+	-Prepare Render Frame: 0.02188571861812ms
+	-Cull DirectionalLight3D, Split 1: 0.09185714040484ms
+	-Render Depth Pre-Pass: 0.63431418282645ms
+	-Setup Shadows: 0.0298428603581ms
+	-Render Directional/SpotLight Shadows: 0.42892862047468ms
+	-Render Opaque Pass: 4.74970049176897ms
+	-Render 3D Transparent Pass: 0.22251427514212ms
+	-Resolve: 0.63525723048619ms
+	-Tonemap: 0.26102858952114ms
+	-Render CanvasItems: 0.15598569597517ms
+FIELD_PERFORMANCE {"action_signals":{"hit":112,"hurt":37,"slam":1,"swing1":37,"swing2":15},"assets_valid":true,"debug_build":false,"difficulty_rank":3,"editor_binary":false,"frames":2077,"gpu":"AMD Radeon 780M Graphics","max_actors":41,"median_ms":12.639,"min_actors":41,"p95_ms":17.226,"p99_ms":19.594,"renderer":"forward_plus","sample_s":24.0,"size":"(1920, 1080)","version":"0.4.1","warmup_s":8.0}

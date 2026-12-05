@@ -40,6 +40,7 @@ func percentile(values:Array[float],share:float)->float:
 
 func _run()->void:
 	slot=DirAccess.create_temp("garbagehero-cpu-probe")
+	ProjectSettings.set_setting("garbage_hero/test_auto_start", true)
 	OS.set_environment("GARBAGEHERO_SAVE_DIR",slot.get_current_dir())
 	Engine.max_fps=0
 	main=load("res://scenes/main.tscn").instantiate()

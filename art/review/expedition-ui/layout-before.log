@@ -1,0 +1,30 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+Vulkan 1.3.262 - Forward+ - Using Device #0: AMD - AMD Radeon 780M Graphics
+MENU_METRIC inventory-800x600-100 columns=4 grid=350.0 tile=(66.0, 70.0) unused=68.0
+MENU_METRIC shop-800x600-100 columns=3 grid=350.0 tile=(86.0, 104.0) unused=80.0
+MENU_METRIC chest-800x600-100 columns=4 grid=350.0 tile=(66.0, 70.0) unused=68.0
+MENU_METRIC inventory-800x600-125 columns=4 grid=350.0 tile=(66.0, 70.0) unused=68.0
+MENU_METRIC shop-800x600-125 columns=3 grid=350.0 tile=(86.0, 110.0) unused=80.0
+MENU_METRIC chest-800x600-125 columns=4 grid=350.0 tile=(66.0, 70.0) unused=68.0
+MENU_METRIC inventory-800x600-150 columns=6 grid=728.0 tile=(66.0, 70.0) unused=302.0
+MENU_METRIC shop-800x600-150 columns=6 grid=728.0 tile=(86.0, 115.0) unused=182.0
+MENU_METRIC chest-800x600-150 columns=6 grid=728.0 tile=(66.0, 70.0) unused=302.0
+MENU_METRIC inventory-1280x720-100 columns=4 grid=332.0 tile=(66.0, 70.0) unused=50.0
+MENU_METRIC shop-1280x720-100 columns=5 grid=537.0 tile=(86.0, 104.0) unused=83.0
+MENU_METRIC chest-1280x720-100 columns=6 grid=537.0 tile=(66.0, 70.0) unused=111.0
+MENU_METRIC inventory-1280x720-125 columns=4 grid=342.0 tile=(66.0, 70.0) unused=60.0
+MENU_METRIC shop-1280x720-125 columns=5 grid=537.0 tile=(86.0, 110.0) unused=83.0
+MENU_METRIC chest-1280x720-125 columns=6 grid=537.0 tile=(66.0, 70.0) unused=111.0
+MENU_METRIC inventory-1280x720-150 columns=5 grid=369.0 tile=(66.0, 70.0) unused=15.0
+MENU_METRIC shop-1280x720-150 columns=5 grid=533.0 tile=(86.0, 115.0) unused=79.0
+MENU_METRIC chest-1280x720-150 columns=6 grid=537.0 tile=(66.0, 70.0) unused=111.0
+MENU_METRIC inventory-1920x1080-100 columns=4 grid=332.0 tile=(66.0, 70.0) unused=50.0
+MENU_METRIC shop-1920x1080-100 columns=5 grid=537.0 tile=(86.0, 104.0) unused=83.0
+MENU_METRIC chest-1920x1080-100 columns=6 grid=537.0 tile=(66.0, 70.0) unused=111.0
+MENU_METRIC inventory-1920x1080-125 columns=4 grid=342.0 tile=(66.0, 70.0) unused=60.0
+MENU_METRIC shop-1920x1080-125 columns=5 grid=537.0 tile=(86.0, 110.0) unused=83.0
+MENU_METRIC chest-1920x1080-125 columns=6 grid=537.0 tile=(66.0, 70.0) unused=111.0
+MENU_METRIC inventory-1920x1080-150 columns=5 grid=369.0 tile=(66.0, 70.0) unused=15.0
+MENU_METRIC shop-1920x1080-150 columns=5 grid=533.0 tile=(86.0, 115.0) unused=79.0
+MENU_METRIC chest-1920x1080-150 columns=6 grid=537.0 tile=(66.0, 70.0) unused=111.0
+WORKSHOP_UI 1127 checks, 27 failures, 0 actual clicks; prepared isolated fixture

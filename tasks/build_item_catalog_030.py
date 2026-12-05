@@ -196,7 +196,7 @@ MODIFIERS = {
 EFFECTS = {29: {"area": 0.12}, 34: {"pierce": 2}, 40: {"area": 0.2},
            46: {"area": 0.12}, 51: {"lifesteal": 0.06}, 57: {"lifesteal": 0.02},
            63: {"area": 0.06}, 69: {"area": 0.04}, 75: {"area": 0.06},
-           78: {"lifesteal": 0.02}, 81: {"lifesteal": 0.06}, 87: {"area": 0.12}}
+           78: {"lifesteal": 0.02}, 81: {"lifesteal": 0.06}, 83: {"pierce": 1}, 87: {"area": 0.12}}
 COLORS = ["#859393", "#4e7549", "#bd9250", "#615c70", "#3b8174", "#80b8d2", "#7d4c44", "#b59959"]
 ACCENTS = ["#bc8b55", "#b9ad69", "#7de0d4", "#d1ac67", "#b5d689", "#e3f5ff", "#ff813b", "#70e3d3"]
 MATERIALS = ["salvaged_iron_leather", "wood_brass", "brass_glass", "aged_iron_bronze", "reed_copper", "ice_fur_silver", "slag_iron_ember", "clockwork_brass_crystal"]
@@ -224,13 +224,29 @@ def generate():
             text[f"DESC_{item_id}"] = LORE[kind][variant]
             text[f"ROLE_{item_id}"] = ROLES[kind][variant]
     assert all(items) and len({x["visual"]["shape"] for x in items}) == 88
+    for item_id, armor_class in {11:"heavy", 27:"cloth", 52:"light", 53:"heavy", 54:"heavy",
+                                 55:"light", 56:"heavy", 57:"heavy"}.items():
+        items[item_id]["armor_class"] = armor_class
+    for item_id, armor_class, variant, name, role, lore, shape, body, trim, feature, modifiers in [
+        (88, "cloth", 8, "별실 작업복", "주문 위력을 돋우는 천옷", "수리공이 남은 천 조각에 별자리를 수놓았다.",
+         "starweave_coat", "#3e567b", "#ffcb73", "flared split indigo robe with embroidered stars and a cream collar", {"defense":0.42, "max_hp":0.65}),
+        (89, "light", 9, "길잡이 조끼", "기동성을 살리는 경갑", "접힌 지도와 예비 화살촉을 앞주머니에 담을 수 있다.",
+         "trailfinder_vest", "#506957", "#cda471", "short moss green vest with a crossed leather strap and a pocket", {"defense":0.80, "max_hp":0.85}),
+    ]:
+        items.append({"id":item_id, "kind":"armor", "region":-1, "district":0, "artifact":False,
+                      "name_key":f"DESIGN_{item_id}", "role_key":f"ROLE_{item_id}", "description_key":f"DESC_{item_id}",
+                      "effect_id":"", "effects":{}, "modifiers":modifiers, "armor_class":armor_class,
+                      "visual":{"variant":variant, "shape":shape, "material":"dyed_canvas_leather", "color":body,
+                                "accent":trim, "feature":feature}})
+        text.update({f"DESIGN_{item_id}":name, f"ROLE_{item_id}":role, f"DESC_{item_id}":lore})
     (DATA / "item_catalog.json").write_text(json.dumps(items, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     translation_path = DATA / "session_ko.tres"
     original = translation_path.read_text(encoding="utf-8-sig")
     original = original[:original.rfind("}")].rstrip()
     if not original.endswith(","):
         original += ","
-    text.update({"EFFECT_PIERCE": "기본 투사체가 적 %d명을 추가 관통합니다.",
+    text["ROLE_83"] = "치명타와 관통을 높이고 체력을 줄인 목걸이"
+    text.update({"EFFECT_PIERCE": "기본 투사체와 파편 사격이 적 %d명을 추가 관통합니다.",
                  "EFFECT_LIFESTEAL": "실제 가한 피해의 %d%%만큼 체력을 회복합니다.",
                  "EFFECT_AREA": "범위 기술 반경이 %d%% 증가합니다.",
                  "CACHE_EMPTY": "이 보물 지점은 이미 조사했습니다.",

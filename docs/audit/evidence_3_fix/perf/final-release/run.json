@@ -1,0 +1,21 @@
+{
+  "exe_sha256": "d34d36f3be1a6c49c56525ae86469b92e4f417ddf0b43cf00dd80c385c4b0562",
+  "pck_sha256": "4126058d108ca918e4981ebf81771042961878c64c915c34760d82c1d5a668dc",
+  "windows": "Windows-11-10.0.26300-SP0",
+  "arguments": [
+    "--resolution",
+    "1920x1080",
+    "--disable-vsync",
+    "--log-file",
+    "D:\\godot\\garbagehero\\docs\\audit\\evidence_3_fix\\perf\\final-release\\engine.log",
+    "--",
+    "--benchmark",
+    "--benchmark-warmup=30",
+    "--benchmark-seconds=120",
+    "--benchmark-output=D:\\godot\\garbagehero\\docs\\audit\\evidence_3_fix\\perf\\final-release\\result.json"
+  ],
+  "power": "�쟾�썝 援ъ꽦�몴 GUID: 381b4222-f694-41f0-9685-ff5bb260df2e  (洹좏삎 議곗젙)",
+  "started_unix": 1796458652.018698,
+  "exit_code": 0,
+  "wall_s": 158.216
+}

@@ -1,7 +1,9 @@
 extends RefCounted
 
 const TEXT: Translation = preload("res://data/progression_ko.tres")
-const ATTRIBUTES := ["strength", "vitality", "agility"]
+const Difficulty = preload("res://data/difficulty_rules.gd")
+const ATTRIBUTES := ["strength", "vitality", "agility", "intelligence"]
+const JOB_SKILLS := {"warrior":"brace", "mage":"ember", "archer":"piercing_arrow"}
 const SKILLS := {
 	"hook": {"level":1, "prerequisite":""},
 	"spin": {"level":2, "prerequisite":"hook"},
@@ -13,21 +15,33 @@ const SKILLS := {
 const LEGACY_SLOTS := {"spin":1, "slam":2}
 const MAX_RANK := 5
 const MAX_LEVEL := 70
-const LEGACY_MAX_LEVEL := 999
+const INT64_MAX := 9223372036854775807
 const XP_MULTIPLIERS := {"normal":1, "mini":5, "boss":12}
 
 
-static func fresh() -> Dictionary:
+static func fresh(job: String = "warrior") -> Dictionary:
 	var ranks := {}
 	for id in SKILLS:
 		ranks[id] = 1 if id == "hook" else 0
-	return {"level":1, "xp":0, "stat_points":0, "skill_points":0,
+	var p := {"level":1, "xp":0, "stat_points":0, "skill_points":0,
 		"attributes":{"strength":0, "vitality":0, "agility":0},
 		"ranks":ranks, "loadout":["hook", "", ""], "grants":[]}
+	migrate_class(p,job)
+	p.loadout[1] = JOB_SKILLS[job]
+	return p
+
+
+static func migrate_class(p: Dictionary, job: String) -> void:
+	p.job = job
+	p.attributes.intelligence = int(p.attributes.get("intelligence",0))
+	for skill in JOB_SKILLS.values():
+		p.ranks.erase(skill)
+	p.ranks[JOB_SKILLS[job]] = 1
 
 
 static func from_legacy(first_merge: bool, forest_clear: bool) -> Dictionary:
 	var p := fresh()
+	p.loadout[1] = ""
 	if first_merge:
 		grant_legacy(p, "spin")
 	if forest_clear:
@@ -36,18 +50,19 @@ static func from_legacy(first_merge: bool, forest_clear: bool) -> Dictionary:
 
 
 static func _xp_next(level: int) -> int:
-	var n := maxi(0, level - 1)
-	return roundi(30.0 + 15.0 * float(n) + 0.8 * float(n * n))
+	var n := float(maxi(0, level - 1))
+	var threshold := 30.0 + 15.0 * n + 0.8 * n * n
+	return INT64_MAX if threshold >= float(INT64_MAX) else roundi(threshold)
 
 
-static func gain(p: Dictionary, field_level: int, kind: String) -> int:
-	if not XP_MULTIPLIERS.has(kind) or field_level < 1 or field_level > 70:
+static func gain(p: Dictionary, field_level: int, kind: String, difficulty: int = 0) -> int:
+	if not XP_MULTIPLIERS.has(kind) or field_level < 1 or field_level > 70 or not Difficulty.valid_rank(difficulty):
 		return 0
 	if p.level >= MAX_LEVEL:
 		p.xp = 0
 		return 0
 	var old_level: int = p.level
-	p.xp += (6 + 2 * (field_level - 1)) * XP_MULTIPLIERS[kind]
+	p.xp += roundi((6 + 2 * (field_level - 1)) * XP_MULTIPLIERS[kind] * Difficulty.XP_MULTIPLIERS[difficulty])
 	while p.level < MAX_LEVEL and p.xp >= _xp_next(p.level):
 		p.xp -= _xp_next(p.level)
 		p.level += 1
@@ -142,24 +157,43 @@ static func describe(p: Dictionary) -> Dictionary:
 			"prerequisite":rule.prerequisite, "can_learn":_can_learn(p, id), "cost":1,
 			"damage_percent":roundi(100 * damage_multiplier(rank)),
 			"next_damage_percent":roundi(100 * damage_multiplier(rank + 1)) if rank < MAX_RANK else 0})
-	return {"level":p.level, "xp":p.xp, "xp_next":_xp_next(p.level), "stat_points":p.stat_points,
+	if JOB_SKILLS.has(p.get("job","")):
+		var skill: String = JOB_SKILLS[p.job]
+		catalog.append({"id":skill, "name":caption("SKILL_"+skill), "description":caption("DESC_"+skill),
+			"rank":1,"max_rank":1,"level_required":1,"prerequisite":"","can_learn":false,"cost":0,
+			"damage_percent":100,"next_damage_percent":100})
+	return {"job":p.get("job","warrior"),"level":p.level, "xp":p.xp, "xp_next":_xp_next(p.level), "stat_points":p.stat_points,
 		"skill_points":p.skill_points, "attributes":p.attributes.duplicate(), "ranks":p.ranks.duplicate(),
 		"loadout":p.loadout.duplicate(), "catalog":catalog}
 
 
 static func crit_damage_multiplier(p: Dictionary, bonuses: Dictionary) -> float:
-	var raw_crit: int = int(bonuses.get("crit", 0)) + int(p.attributes.get("agility", 0))
+	var raw_crit: int = int(bonuses.get("crit", 0)) + int(p.get("attributes",{}).get("agility", 0))
 	var overflow := maxi(0, raw_crit - 100)
 	return 1.5 + float(overflow) * 0.01
 
 
 static func stats(p: Dictionary, bonuses: Dictionary) -> Dictionary:
-	return {"atk":int(bonuses.get("atk", 4)) + 2 * p.attributes.strength,
+	var base := float(bonuses.get("atk",4))
+	var affinity := float(bonuses.get("weapon_factor",1.0))
+	var intelligence := int(p.attributes.get("intelligence",0))
+	var family: String = bonuses.get("weapon_family","")
+	var stat := int(p.attributes.agility if family == "bow" else p.attributes.strength)
+	var magic := maxi(1,roundi((base + 2 * intelligence) * affinity * float(bonuses.get("magic_factor",1.0))))
+	return {"atk":magic if family=="staff" else maxi(1,roundi((base + 2 * stat) * affinity)),
+		"spell_power":magic, "max_mp":_resource_max(50 if p.get("job","")=="mage" else 30, intelligence, 5),
 		"crit":clampi(int(bonuses.get("crit", 0)) + p.attributes.agility, 0, 100),
-		"defense":int(bonuses.get("defense", 0)),
-		"max_hp":100 + int(bonuses.get("max_hp", 0)) + 10 * p.attributes.vitality,
-		"speed":5.0 + float(bonuses.get("speed", 0.0)),
+		"crit_damage_multiplier":crit_damage_multiplier(p, bonuses),
+		"defense":roundi(float(bonuses.get("defense", 0))*float(bonuses.get("defense_factor",1.0))),
+		"max_hp":_resource_max(100 + mini(int(bonuses.get("max_hp", 0)), INT64_MAX - 100), p.attributes.vitality, 10),
+		"speed":(5.0 + float(bonuses.get("speed", 0.0)))*float(bonuses.get("speed_factor",1.0)),
 		"effects":bonuses.get("effects", {}).duplicate()}
+
+static func _resource_max(base: int, points: int, per_point: int) -> int:
+	@warning_ignore("integer_division")
+	if points > (INT64_MAX - base) / per_point:
+		return INT64_MAX
+	return base + points * per_point
 
 
 static func normalize_legacy(p: Dictionary) -> bool:
@@ -169,32 +203,42 @@ static func normalize_legacy(p: Dictionary) -> bool:
 	return false
 
 
-static func valid(p: Variant) -> bool:
+static func valid(p: Variant, legacy: bool = false) -> bool:
 	if not p is Dictionary:
 		return false
 	for key in ["level", "xp", "stat_points", "skill_points"]:
 		if not p.get(key) is int or p[key] < 0:
 			return false
-	if p.level < 1 or p.level > LEGACY_MAX_LEVEL:
+	if p.level < 1:
 		return false
-	if p.xp >= _xp_next(p.level):
+	var earned: int = p.level - 1
+	# 구형 작성기는 64비트 정수로 30 + 15 × (level - 1)을 계산했다.
+	# 유효했던 구간에서만 곱셈하므로 XP와 3점씩의 능력치 예산이 넘치지 않는다.
+	@warning_ignore("integer_division")
+	if earned > (INT64_MAX - 30) / 15 or p.skill_points > earned:
 		return false
-	return _valid_attributes(p) and _valid_ranks(p) and _valid_loadout(p)
+	var threshold := 30 + 15 * earned if legacy and p.level >= MAX_LEVEL else _xp_next(p.level)
+	if p.xp >= threshold:
+		return false
+	return (legacy or JOB_SKILLS.has(p.get("job",""))) and _valid_attributes(p,legacy) and _valid_ranks(p,legacy) and _valid_loadout(p)
 
 
-static func _valid_attributes(p: Dictionary) -> bool:
-	if not p.get("attributes") is Dictionary or p.attributes.size() != ATTRIBUTES.size():
+static func _valid_attributes(p: Dictionary, legacy: bool) -> bool:
+	var attributes := ATTRIBUTES.slice(0,3) if legacy else ATTRIBUTES
+	if not p.get("attributes") is Dictionary or p.attributes.size() != attributes.size():
 		return false
 	var remaining: int = 3 * (p.level - 1) - p.stat_points
-	for key in ATTRIBUTES:
+	for key in attributes:
 		if not p.attributes.get(key) is int or p.attributes[key] < 0 or p.attributes[key] > remaining:
 			return false
 		remaining -= p.attributes[key]
 	return remaining == 0
 
 
-static func _valid_ranks(p: Dictionary) -> bool:
-	if not p.get("ranks") is Dictionary or p.ranks.size() != SKILLS.size() or not p.get("grants") is Array:
+static func _valid_ranks(p: Dictionary, legacy: bool) -> bool:
+	if not p.get("ranks") is Dictionary or p.ranks.size() != SKILLS.size() + int(not legacy) or not p.get("grants") is Array:
+		return false
+	if not legacy and (not p.ranks.get(JOB_SKILLS[p.job]) is int or p.ranks[JOB_SKILLS[p.job]] != 1):
 		return false
 	var free_ranks := ["hook"]
 	for granted in p.grants:
@@ -228,7 +272,7 @@ static func _valid_loadout(p: Dictionary) -> bool:
 			return false
 		if skill == "":
 			continue
-		if not SKILLS.has(skill) or p.ranks[skill] < 1 or skill in equipped:
+		if int(p.ranks.get(skill,0)) < 1 or skill in equipped:
 			return false
 		equipped.append(skill)
 	return true

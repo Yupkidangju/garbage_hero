@@ -34,6 +34,7 @@ static var flat_geometry:Dictionary={}
 func configure(enemy, origin:Vector3, dir:Vector3, form:String, extent:float, breadth:float,
 		aperture:float, delay:float, duration:float, theme:String, extra:String="") -> void:
 	owner_enemy = enemy
+	add_to_group("hostile_attack_areas")
 	shape = form
 	length = extent
 	width = breadth
@@ -52,8 +53,14 @@ func _ready() -> void:
 		var bounds := Rect2(-length,-length,length*2.0,length*2.0)
 		if shape == "lane":
 			bounds = Rect2(-width*0.5,-length,width,length)
-		flat_surface = terrain.flat_below(global_transform,bounds)
-		if terrain.has_method("surface_at"):
+		var sample_walkability := terrain.has_method("surface_at")
+		if terrain.has_method("mark_surface_info"):
+			var surface: Dictionary = terrain.mark_surface_info(global_transform,bounds)
+			flat_surface = surface.flat
+			sample_walkability = not surface.walkable
+		else:
+			flat_surface = terrain.flat_below(global_transform,bounds)
+		if sample_walkability:
 			# 바닥이 평평해도 강을 가로지르는 예고는 지형별로 잘라야 한다.
 			for row in range(0,ceili(bounds.size.y/1.5)+1):
 				for col in range(0,ceili(bounds.size.x/1.5)+1):

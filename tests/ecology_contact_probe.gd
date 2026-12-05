@@ -49,6 +49,7 @@ func install(mode:String,mask:int)->void:
 func _run()->void:
 	print("CONTACT_ENGINE ",ProjectSettings.get_setting("physics/3d/physics_engine"))
 	slot=DirAccess.create_temp("garbagehero-contact-probe")
+	ProjectSettings.set_setting("garbage_hero/test_auto_start", true)
 	OS.set_environment("GARBAGEHERO_SAVE_DIR",slot.get_current_dir())
 	Engine.max_fps=0
 	main=load("res://scenes/main.tscn").instantiate()

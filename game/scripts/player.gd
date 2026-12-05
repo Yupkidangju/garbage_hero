@@ -22,6 +22,13 @@ var terrain_world: Node3D
 
 var hp := BASE_HP
 var max_hp := BASE_HP
+var mp := 30.0
+var max_mp := 30
+var _spell_power := 10
+var _brace_time := 0.0
+var _peace_time := 0.0
+var _recent_combat := false
+var _healing_fraction := 0.0
 var facing := Vector3(0.2, 0.0, 0.98).normalized()
 var _power := 10
 var _critical := 3
@@ -46,7 +53,8 @@ var _foot_distance := 0.0
 var _foot_side := 1
 var _preview_accumulator := 0.0
 var _blocked_surface_time := 0.0
-var _timers := {"dodge":0.0, "hook":0.0, "spin":0.0, "slam":0.0, "volley":0.0, "nova":0.0, "rush":0.0}
+var _timers := {"dodge":0.0, "hook":0.0, "spin":0.0, "slam":0.0, "volley":0.0, "nova":0.0, "rush":0.0,
+	"brace":0.0, "ember":0.0, "piercing_arrow":0.0}
 
 var _move := ""
 var _spec: Dictionary = {}
@@ -154,6 +162,9 @@ func configure(gear: Dictionary, first_merge: bool, forest_clear: bool) -> void:
 
 func configure_build(gear: Dictionary, stats: Dictionary, progression: Dictionary, equipment: Dictionary) -> void:
 	_power = maxi(1, int(stats.get("atk", 4)))
+	_spell_power = maxi(1,int(stats.get("spell_power",_power)))
+	max_mp = maxi(1,int(stats.get("max_mp",30)))
+	mp = minf(mp,max_mp) if _build_configured else float(max_mp)
 	_critical = clampi(int(stats.get("crit", 0)), 0, 100)
 	_defense = maxi(0, int(stats.get("defense", 0)))
 	_speed = maxf(0.1, float(stats.get("speed", SPEED)))
@@ -165,12 +176,13 @@ func configure_build(gear: Dictionary, stats: Dictionary, progression: Dictionar
 	_gear = gear.duplicate(true)
 	_equipment = equipment.duplicate(true)
 	_effects = stats.get("effects", {}).duplicate(true)
-	var attr_agi := int(progression.get("attributes", {}).get("agility", 0))
-	var eq_crit := 0
-	for sl in equipment.values():
-		if sl is Dictionary:
-			eq_crit += int(sl.get("crit", 0))
-	_crit_damage_mult = 1.5 + float(maxi(0, eq_crit + attr_agi - 100)) * 0.01
+	if stats.has("crit_damage_multiplier"):
+		_crit_damage_mult = float(stats.crit_damage_multiplier)
+	else:
+		var gear_crit := 0
+		for item: Dictionary in equipment.values():
+			gear_crit += int(item.get("crit",0))
+		_crit_damage_mult = Growth.crit_damage_multiplier(progression,{"crit":gear_crit})
 	_grade = int(gear.get("grade", -1))
 	var shield: Dictionary = equipment.get("shield", {})
 	_has_shield = not shield.is_empty() and _weapon_type in ["sword", "mace"]
@@ -184,6 +196,48 @@ func configure_build(gear: Dictionary, stats: Dictionary, progression: Dictionar
 
 func bind_terrain(world: Node3D) -> void:
 	terrain_world = null if preview_mode else world
+
+
+func mark_combat() -> void:
+	_recent_combat = true
+	_peace_time = 0.0
+	_healing_fraction = 0.0
+
+
+func combat_recent() -> bool:
+	return _recent_combat
+
+
+func heal(amount: int) -> int:
+	if hp <= 0 or preview_mode:
+		return 0
+	var gain := clampi(amount, 0, max_hp - hp)
+	if gain > 0:
+		hp += gain
+		health_changed.emit(hp,max_hp)
+	return gain
+
+
+func tick_recovery(delta: float, field: bool, threat: bool) -> void:
+	if preview_mode or hp <= 0 or delta <= 0:
+		return
+	_brace_time = maxf(0.0,_brace_time-delta)
+	if threat:
+		mark_combat()
+	var until_safe := maxf(0.0,5.0-_peace_time)
+	var combat_seconds := delta if threat else (minf(delta,until_safe) if _recent_combat else 0.0)
+	var safe_seconds := 0.0 if threat else maxf(0.0,delta-until_safe)
+	if not threat:
+		_peace_time = minf(5.0,_peace_time+delta)
+		_recent_combat = _recent_combat and _peace_time < 5.0
+	mp = minf(max_mp, mp+combat_seconds+3.0*(delta-combat_seconds))
+	if field and hp < max_hp:
+		_healing_fraction += max_hp*0.01*safe_seconds
+		var whole := floori(_healing_fraction+0.000001)
+		_healing_fraction -= whole
+		heal(whole)
+	if hp >= max_hp:
+		_healing_fraction = 0.0
 
 
 func terrain_state() -> Dictionary:
@@ -477,8 +531,17 @@ func _turn_to(direction: Vector3) -> void:
 func _start_move(action: String, direction: Vector3) -> void:
 	if action == "attack1" and _weapon_type in MoveBook.WEAPON_ATTACKS:
 		action = _weapon_type
+	var spec := MoveBook.for_gear(action,_gear)
+	var cost := int(spec.get("mana",0))
+	if not preview_mode:
+		if mp < cost:
+			_emit_cue("low_mana")
+			return
+		mp -= cost
+		if action != "dodge":
+			mark_combat()
 	_move = action
-	_spec = MoveBook.for_gear(action,_gear)
+	_spec = spec
 	_strike_effects = {
 		"pierce":clampi(int(_effects.get("pierce",0)),0,3),
 		"lifesteal":clampf(float(_effects.get("lifesteal",0.0)),0.0,0.12),
@@ -488,7 +551,8 @@ func _start_move(action: String, direction: Vector3) -> void:
 		_spec.range *= 1.0+float(_strike_effects.area)
 		if _spec.has("width"):
 			_spec.width *= 1.0+float(_strike_effects.area)
-	_strike_power = _power * float(_spec.get("power", 0.0)) * Growth.damage_multiplier(int(_ranks.get(action, 1)))
+	var power := _spell_power if action in ["staff","nova","ember"] else _power
+	_strike_power = power * float(_spec.get("power", 0.0)) * Growth.damage_multiplier(int(_ranks.get(action, 1)))
 	_strike_critical = _critical
 	_frame = 0
 	_chain = false
@@ -519,7 +583,11 @@ func _tick_move(delta: float) -> Vector3:
 		"hook":
 			if tick == 0:
 				_hook()
-		"bow", "staff", "volley":
+		"brace":
+			if tick == 0:
+				_brace_time = 3.0
+				_fx.nova(global_position,facing,0.95)
+		"bow", "staff", "volley", "ember", "piercing_arrow":
 			if tick == 0:
 				_release_projectiles()
 		"nova":
@@ -585,7 +653,7 @@ func _target_radius(enemy: Node3D) -> float:
 
 
 func _sector_hits() -> void:
-	if preview_mode:
+	if preview_mode or _in_entry_safe_zone():
 		return
 	var radius := float(_spec.range)
 	var half_angle := deg_to_rad(float(_spec.angle)*0.5)
@@ -619,14 +687,17 @@ func _ground_point(pos: Vector3, lift: float = 0.72) -> Vector3:
 
 
 func _in_entry_safe_zone() -> bool:
-	if not is_instance_valid(terrain_world) or int(terrain_world.get("region")) < 0:
+	if not is_instance_valid(terrain_world) or not terrain_world.has_method("entry_point") or int(terrain_world.get("region")) < 0:
 		return false
 	var entry: Vector3 = terrain_world.call("entry_point")
 	return Vector2(global_position.x - entry.x, global_position.z - entry.z).length_squared() <= 4.0 * 4.0
 
 
 func _has_clear_path(enemy: Node3D) -> bool:
-	var start := global_position
+	return _clear_path_from(global_position, enemy)
+
+
+func _clear_path_from(start: Vector3, enemy: Node3D) -> bool:
 	var finish := enemy.global_position
 	var flat_dist := Vector2(finish.x - start.x, finish.z - start.z).length()
 	var steps := maxi(1, ceili(flat_dist / 1.1))
@@ -659,7 +730,7 @@ func _release_projectiles() -> void:
 	for degrees in spread:
 		var heading := facing.rotated(Vector3.UP, deg_to_rad(degrees))
 		var origin := base_origin
-		var pierce := int(_strike_effects.pierce)
+		var pierce := 2 if _move=="piercing_arrow" else int(_strike_effects.pierce)
 		var excluded: Array[RID] = []
 		var blocked := false
 		# 각 탄환별로 근접 벽·적 충돌을 독립 판정해 volley 3발이 1발 피격으로 전탄 증발하지 않게 한다.
@@ -673,6 +744,9 @@ func _release_projectiles() -> void:
 			var contact := space.intersect_ray(query)
 			if not contact.is_empty():
 				var body := contact.collider as Node3D
+				if _move == "ember":
+					_ember_impact(contact.position,_strike_power,_strike_critical,heading,_strike_effects)
+					continue
 				if body != null and body.is_in_group("enemies"):
 					if body is CollisionObject3D:
 						excluded.append(body.get_rid())
@@ -691,7 +765,10 @@ func _release_projectiles() -> void:
 		var shot := Projectile.new()
 		shot.preview_mode = preview_mode
 		add_child(shot)
-		shot.struck.connect(_projectile_hit.bind(_strike_power, _strike_critical, direction, _strike_effects.duplicate()))
+		if _move=="ember":
+			shot.burst.connect(_ember_impact.bind(_strike_power,_strike_critical,direction,_strike_effects.duplicate()))
+		else:
+			shot.struck.connect(_projectile_hit.bind(_strike_power, _strike_critical, direction, _strike_effects.duplicate()))
 		shot.launch(_move, origin, direction, _spec.speed, reach, pierce, excluded)
 		if preview_mode:
 			shot.set_physics_process(false)
@@ -702,20 +779,21 @@ func _shot_direction(origin: Vector3, heading: Vector3, reach: float, excluded: 
 	if preview_mode:
 		return heading
 	# 발사 원점(origin) 기준 전방 대상만 조준해 초근접 적에게 역방향 발사되는 현상을 차단한다.
-	var nearest := reach
+	var deepest := _move=="piercing_arrow"
+	var selected_distance := 0.0 if deepest else reach
 	var destination := origin + heading * reach
 	for enemy: Node3D in get_tree().get_nodes_in_group("enemies"):
 		if enemy.is_queued_for_deletion() or (enemy is CollisionObject3D and enemy.get_rid() in excluded):
 			continue
 		var offset := enemy.global_position - origin
 		var along := Vector3(offset.x, 0.0, offset.z).dot(heading)
-		if along <= 0.12 or along > nearest:
+		if along <= 0.12 or along > reach or (along < selected_distance if deepest else along > selected_distance):
 			continue
 		var radius := _target_radius(enemy)
 		var flat := Vector3(offset.x, 0.0, offset.z)
 		if (flat - heading * along).length_squared() > radius * radius:
 			continue
-		nearest = along
+		selected_distance = along
 		destination = origin + heading * along + Vector3.UP * (enemy.global_position.y + clampf(radius, 0.16, 1.45) - origin.y)
 	var dir := origin.direction_to(destination)
 	if Vector3(dir.x, 0.0, dir.z).dot(heading) <= 0.05:
@@ -735,6 +813,20 @@ func _weapon_tip_length() -> float:
 
 func _projectile_hit(enemy: Node3D, power: float, crit: int, direction: Vector3, effects: Dictionary = {}) -> void:
 	_deal_hit(enemy, Vector3.ZERO, power, crit, direction, true, effects)
+
+
+func _ember_impact(at: Vector3, power: float, crit: int, direction: Vector3, effects: Dictionary) -> void:
+	var center := at-direction*0.05
+	_fx.nova(center,direction,2.5)
+	if preview_mode or hp<=0:
+		return
+	for candidate in get_tree().get_nodes_in_group("enemies"):
+		var enemy := candidate as Node3D
+		if enemy == null or enemy.is_queued_for_deletion():
+			continue
+		var offset := enemy.global_position-center
+		if absf(offset.y)<=2.0 and Vector2(offset.x,offset.z).length()<=2.5+_target_radius(enemy) and _clear_path_from(center,enemy):
+			_deal_hit(enemy,Vector3.ZERO,power,crit,direction,true,effects)
 
 
 func _hook() -> void:
@@ -809,6 +901,7 @@ func _deal_hit(enemy: Node3D, pull: Vector3, power: float, crit: int, direction:
 		damage = result
 	if damage <= 0:
 		return false
+	mark_combat()
 	if hp > 0 and hp < max_hp:
 		_lifesteal_fraction += damage * clampf(float(effects.get("lifesteal",0.0)),0.0,0.12)
 		var healing := floori(_lifesteal_fraction+0.00001)
@@ -826,7 +919,9 @@ func _deal_hit(enemy: Node3D, pull: Vector3, power: float, crit: int, direction:
 func take_damage(amount: int) -> bool:
 	if preview_mode or hp <= 0 or amount <= 0 or _dodge_safe or _hurt_grace > 0.0:
 		return false
-	amount = maxi(1, roundi(float(amount) * 60.0 / (60.0 + float(maxi(0, _defense)))))
+	mark_combat()
+	var guard := 0.7 if _brace_time>0 else 1.0
+	amount = maxi(1, roundi(float(amount) * guard * 60.0 / (60.0 + float(maxi(0, _defense)))))
 	hp = maxi(0, hp-amount)
 	_move = ""
 	_chain = false

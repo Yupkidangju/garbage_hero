@@ -8,7 +8,8 @@ static func build(hud) -> Dictionary:
 	var stack: VBoxContainer = hud._col(hud.modal,10)
 	stack.z_index = 1
 	var top: HBoxContainer = hud._row(stack,12)
-	hud._image(top,"res://assets/ui/glyphs/%s.svg"%str(hud.active),Vector2(38,38)).name = "MenuCrest"
+	var crest: String = {"healer":"heart","field_merchant":"traveler"}.get(hud.active,hud.active)
+	hud._image(top,"res://assets/ui/glyphs/%s.svg"%crest,Vector2(38,38)).name = "MenuCrest"
 	var title: VBoxContainer = hud._col(top,0)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hud._label(title,S.t(hud.active),24,S.PAPER,true)
@@ -83,7 +84,7 @@ static func _navigation(hud, parent: Control, rail: bool) -> void:
 		spring.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		spring.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		nav.add_child(spring)
-		var person: String = hud.active if hud.active in ["shop","traveler","elder"] else "hero"
+		var person: String = {"field_merchant":"traveler","healer":"elder"}.get(hud.active,hud.active if hud.active in ["shop","traveler","elder"] else "hero")
 		var portrait: TextureRect = hud._image(nav,"res://assets/ui/portraits/%s.png"%person,Vector2(64,80 if person!="hero" else 64))
 		portrait.name = "Portrait"+person
 		portrait.tooltip_text = S.t(person+"_greeting")+"\n"+S.t(person+"_caption") if person!="hero" else S.t("hero")
@@ -102,7 +103,8 @@ static func _nav_button(hud, parent: Control, kind: String, id: String, rail: bo
 	content.offset_bottom = -4
 	content.alignment = BoxContainer.ALIGNMENT_CENTER
 	content.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var icon: TextureRect = hud._image(content,"res://assets/ui/glyphs/%s.svg"%kind,Vector2(30,30))
+	var symbol: String = {"healer":"heart","field_merchant":"traveler"}.get(kind,kind)
+	var icon: TextureRect = hud._image(content,"res://assets/ui/glyphs/%s.svg"%symbol,Vector2(30,30))
 	icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	var title: Label = hud._label(content,label,12,S.GOLD if hud.active==kind else S.MUTED,hud.active==kind)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

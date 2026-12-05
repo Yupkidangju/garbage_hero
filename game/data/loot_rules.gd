@@ -4,6 +4,7 @@ const TEXT: Translation = preload("res://data/session_ko.tres")
 const HUD_TEXT: Translation = preload("res://data/hud_ko.tres")
 const MAP_TEXT: Translation = preload("res://data/map_ko.tres")
 const CATALOG: JSON = preload("res://data/item_catalog.json")
+const Difficulty = preload("res://data/difficulty_rules.gd")
 const MoveBook = preload("res://data/combat_moves.gd")
 const ATTACK_MIN = [8, 11, 14, 18, 23, 30, 39]
 const ATTACK_MAX = [12, 16, 21, 27, 35, 45, 58]
@@ -30,11 +31,12 @@ const BLUEPRINTS = [
 	["helmet",1.06,0], ["helmet",1.08,0], ["helmet",1.10,0], ["helmet",1.16,0], ["helmet",1.18,0], ["helmet",1.20,0],
 	["ring",1.04,1], ["ring",1.10,2], ["ring",1.10,0], ["ring",1.12,2], ["ring",1.15,-1], ["ring",1.20,1],
 	["necklace",1.04,0], ["necklace",1.08,2], ["necklace",1.10,0], ["necklace",1.15,0], ["necklace",1.16,1], ["necklace",1.20,1],
+	["armor",1.0,0], ["armor",1.0,0],
 ]
 const WEAPONS = ["sword", "bow", "staff", "spear", "mace"]
 const TWO_HANDED = ["bow", "staff", "spear"]
 const STATS = ["atk", "crit", "defense", "max_hp", "speed"]
-const TOWN_DESIGNS = [0, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+const TOWN_DESIGNS = [0, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 88, 89]
 const REGIONAL_DESIGNS = [
 	[1,17,23,35,41,47,52,58,70,76,82],
 	[2,18,24,30,42,48,53,59,64,71,83],
@@ -95,10 +97,11 @@ static func drop_weights(region: int, district: String = "") -> Dictionary:
 		result[design] = weight
 		local_total += weight
 	# 정수 가중치 합은 지역 공통 40%, 지역 60%다. 추가 RNG 호출 없이 선택한다.
+	var common_total := 120 + 28 * (TOWN_DESIGNS.size() - 1)
 	for design: int in pool:
-		result[design] *= 600
+		result[design] *= common_total * 3
 	for design: int in TOWN_DESIGNS:
-		result[design] *= local_total
+		result[design] *= local_total * 2
 	return result
 
 static func draw_design(region: int, rng: RandomNumberGenerator, district: String = "") -> int:
@@ -115,6 +118,10 @@ static func draw_design(region: int, rng: RandomNumberGenerator, district: Strin
 
 static func field_level(region: int, difficulty: int) -> int:
 	return 1 + 3 * region + 18 * difficulty
+
+static func field_grade(region: int, difficulty: int, source_bonus: int, rng: RandomNumberGenerator) -> int:
+	var level: int = Difficulty.region_level(region) + Difficulty.GRADE_LEVEL_BONUS[difficulty] + source_bonus
+	return maxi(Difficulty.MIN_DROP_GRADE[difficulty], draw_grade(mini(70, level), rng))
 
 static func weights(level: int) -> Array[float]:
 	var first := WEIGHT_LOW if level <= 34 else WEIGHT_MID
@@ -163,13 +170,33 @@ static func _stat_values(design: int, power_roll: int, crit_roll: int) -> Dictio
 			values[stat] = snappedf(value, 0.01) if stat == "speed" else maxi(0, roundi(value))
 	return values
 
+static func starter_item(id: int, design: int) -> Dictionary:
+	var item := {"id":id, "order":id, "design":design, "grade":0, "atk":0, "crit":0, "locked":false}
+	var power: int = ATTACK_MAX[0] if catalog(design).get("armor_class","") == "heavy" else 10
+	item.merge(_stat_values(design, power, 3), true)
+	return item
+
 # 이 진입점과 기존 검의 두 난수 추첨 순서를 유지해 저장된 난수 스트림을 이어간다.
 static func weapon(id: int, design: int, grade: int, rng: RandomNumberGenerator) -> Dictionary:
 	var power := _draw_stat(ATTACK_MIN[grade], ATTACK_MAX[grade], grade, rng)
 	var crit := _draw_stat(1 + grade, 4 + 2 * grade, grade, rng)
 	var item := {"id":id, "order":id, "design":design, "grade":grade, "atk":0, "crit":0, "locked":false}
 	item.merge(_stat_values(design, power, crit), true)
+	if starts_unidentified(grade):
+		item.identified = false
 	return item
+
+static func starts_unidentified(grade: int) -> bool:
+	return grade >= 5
+
+# 감정 필드가 없는 기존 저장의 장비는 그대로 사용할 수 있다.
+static func is_identified(item: Dictionary) -> bool:
+	return item.get("identified", true)
+
+static func appraisal_cost(item: Dictionary) -> int:
+	if is_identified(item):
+		return 0
+	return 40 if item.grade == 6 else 20
 
 const SLOT_STAT_PRIORITY := {
 	"weapon": ["atk", "crit", "defense", "max_hp", "speed"],
@@ -262,6 +289,9 @@ static func design_view(design: int, grade: int) -> Dictionary:
 		"type_name":caption("TYPE_" + item_kind.to_upper()) if item_slot == "weapon" else caption("SLOT_" + item_slot.to_upper()),
 		"weapon_type":item_kind if item_slot == "weapon" else "", "two_handed":item_kind in TWO_HANDED}
 	view.combat_profile = {}
+	if item_slot == "armor":
+		view.armor_class = str(profile.armor_class)
+		view.type_name = caption("ARMOR_" + view.armor_class.to_upper())
 	view.combat_profile_text = ""
 	if item_slot == "weapon":
 		var action := "attack1" if item_kind == "sword" else item_kind
@@ -279,7 +309,23 @@ static func range_text(design: int, grade: int) -> String:
 static func describe(item: Dictionary) -> Dictionary:
 	if item.is_empty():
 		return {}
+	if not is_identified(item):
+		var family := kind(item.design)
+		var item_slot := slot(item.design)
+		var slot_name := caption("SLOT_" + item_slot.to_upper())
+		var type_name := caption("TYPE_" + family.to_upper()) if item_slot == "weapon" else slot_name
+		var sealed := {"id":item.id, "design":-1, "grade":item.grade, "grade_name":caption("GRADE_%d" % item.grade),
+			"identified":false, "appraisal_cost":appraisal_cost(item), "locked":item.locked,
+			"name":caption("UNIDENTIFIED_NAME") % type_name, "slot":item_slot, "slot_name":slot_name,
+			"type_name":type_name, "weapon_type":family if item_slot == "weapon" else "",
+			"two_handed":family in TWO_HANDED, "stat_text":caption("APPRAISAL_REQUIRED"),
+			"icon":"res://assets/ui/glyphs/search.svg"}
+		if item.has("pos"):
+			sealed.pos = item.pos
+		return sealed
 	var view := item.duplicate()
+	view.identified = true
+	view.appraisal_cost = 0
 	var design: int = item.design
 	view.merge(design_view(design, item.grade), true)
 	var bounds := _ranges(design, mini(item.grade + 1, 6))

@@ -7,13 +7,14 @@ const Fields = preload("res://scripts/world/fields.gd")
 const Height = preload("res://scripts/world/height.gd")
 const Layout = preload("res://scripts/world/field_layout.gd")
 const TOWN_POINTS = {"coach":Vector2(3.6,-1.2),"elder":Vector2(-2.35,-1.6),"shop":Vector2(-6.5,-.1),"chest":Vector2(6.4,2.0),"traveler":Vector2(-5.8,3.6)}
-const RADII = {"coach":2.05,"elder":2.35,"shop":2.05,"chest":1.85,"traveler":1.95,"return":2.50}
+const RADII = {"coach":2.05,"elder":2.35,"shop":2.05,"chest":1.85,"traveler":1.95,"return":2.50,"healer":2.5,"field_merchant":2.5}
 const SKY = ["bed9cd","b6d5c5","e8d2ad","a9bfbb","b1cabe","c9dde5","cfb3a3"]
 const WARM_LIGHT = ["fff5db","fff2d8","ffe7cb","f5eddd","fff1da","ffedda","ffe0ca"]
 var region := -1
 var axes:Node3D
 var traveler:Node3D
 var traveler_visible:=false
+var merchant_discovered := false
 var materials:Array[ShaderMaterial]=[]
 var hero_cache:Node3D
 var anchors:Dictionary={}
@@ -129,7 +130,7 @@ func _body_surface_clear(point:Vector2,radius:float) -> bool:
 	if region>=0: return _layout.clear_for_body(point,radius)
 	return _map.bounds.grow(-radius).has_point(point)
 
-func flat_below(mark: Transform3D, bounds: Rect2) -> bool:
+func _ground_footprint(mark: Transform3D, bounds: Rect2) -> Rect2:
 	var transform_to_ground := axes.global_transform.affine_inverse() * mark
 	var corners := [bounds.position, Vector2(bounds.end.x,bounds.position.y), bounds.end, Vector2(bounds.position.x,bounds.end.y)]
 	var first: Vector3 = transform_to_ground * Vector3(corners[0].x,0,corners[0].y)
@@ -137,13 +138,22 @@ func flat_below(mark: Transform3D, bounds: Rect2) -> bool:
 	for corner: Vector2 in corners:
 		var p := transform_to_ground * Vector3(corner.x,0,corner.y)
 		footprint = footprint.expand(Vector2(p.x,p.z))
-	return Height.is_flat(footprint,region)
+	return footprint
+
+func flat_below(mark: Transform3D, bounds: Rect2) -> bool:
+	return Height.is_flat(_ground_footprint(mark,bounds),region)
+
+func mark_surface_info(mark: Transform3D, bounds: Rect2) -> Dictionary:
+	var footprint := _ground_footprint(mark,bounds)
+	var walkable := _layout.entirely_walkable(footprint) if region >= 0 else (_map.bounds as Rect2).encloses(footprint.grow(.01))
+	return {"flat":Height.is_flat(footprint,region),"walkable":walkable}
 
 func _location(uv:Vector2) -> Vector3:
 	return Vector3(uv.x,0,uv.y).rotated(Vector3.UP,PI*.25)
 
-func build(area:int) -> void:
+func build(area:int, merchant_site := 0) -> void:
 	region=clampi(area,-1,5)
+	merchant_discovered = false
 	for child in get_children():
 		remove_child(child)
 		child.queue_free()
@@ -191,18 +201,57 @@ func build(area:int) -> void:
 			"crossings":layout.crossings,"sideareas":layout.sideareas},true)
 		anchors["return"]=entry_point()
 		_index_obstacles()
+		_build_field_services(painter, merchant_site)
 		for pocket in layout.pockets:
 			for offset:Vector2 in [Vector2.ZERO,Vector2(2.1,.7),Vector2(-2.2,.6),Vector2(.4,-2.4),Vector2(-.5,2.6),Vector2(2.4,2.65),Vector2(-2.1,-2.35)]:
 				var p:=pocket+offset
+				var site_pos := _floor_point(p)
+				if site_pos.distance_squared_to(anchors.healer) < 256 or site_pos.distance_squared_to(anchors.field_merchant) < 256: continue
 				if p.distance_to(Layout.ENTRY)<7.3 or p.distance_to(Layout.ARENAS[region])<7.0 or not _clear(p): continue
 				if region in Height.BRIDGE_REGIONS and p.distance_squared_to(Layout.bridge_at(region))<9: continue
 				if not _approach_clear(p,pocket): continue
-				sites.append(_floor_point(p))
+				sites.append(site_pos)
 				_site_anchors.append(pocket)
 	painter.finish()
 	materials.append(painter.fade)
 	for fm in painter.extra_fade:
 		if not materials.has(fm): materials.append(fm)
+
+func _build_field_services(painter: Painter, merchant_site: int) -> void:
+	var camp := _roadside_position(_layout.routes[4],0)
+	var merchant := _merchant_position(merchant_site)
+	anchors.healer = _floor_point(camp)
+	anchors.field_merchant = _floor_point(merchant)
+	var props := Village.new(painter)
+	var healer_pos := Vector3(camp.x,0,camp.y)
+	props.npc(healer_pos,0)
+	props.bench(healer_pos + Vector3(1.55,0,-.8),.12)
+	# 낡은 표지판에 십자를 그려 숲에서도 치료소를 식별할 수 있게 한다.
+	painter.at(healer_pos + Vector3(-1.15,0,0))
+	painter.block(Vector3(0,.75,0),Vector3(.12,1.5,.12),"674933")
+	painter.block(Vector3(0,1.4,0),Vector3(.82,.74,.16),"206055")
+	painter.block(Vector3(0,1.4,.10),Vector3(.17,.52,.05),"e9dbc0")
+	painter.block(Vector3(0,1.4,.11),Vector3(.52,.17,.05),"e9dbc0")
+	var trader_pos := Vector3(merchant.x,0,merchant.y)
+	props.npc(trader_pos,2)
+	props.village_crate(trader_pos + Vector3(-1,0,-.35))
+	props.village_barrel(trader_pos + Vector3(1.0,0,-.5),.16,.7)
+
+func _merchant_position(site: int) -> Vector2:
+	var road: int = [4,5,8][clampi(site,0,2)]
+	return _roadside_position(_layout.routes[road], 1 if road != 8 else 0)
+
+func _roadside_position(road: PackedVector2Array, segment: int) -> Vector2:
+	var start := road[segment]
+	var end := road[segment+1]
+	var normal := (end-start).normalized().orthogonal()
+	for t in [.5,.4,.6,.3,.7,.2,.8]:
+		var center := Layout.road_at(road,segment,t)
+		for offset in [2.0,-2.0,1.0,-1.0,0.0]:
+			var point: Vector2 = center + normal * float(offset)
+			if _approach_clear(point,center) and _clear(point+Vector2(0,1.25)):
+				return point
+	return start
 
 func lighting() -> void:
 	var env:=Environment.new()

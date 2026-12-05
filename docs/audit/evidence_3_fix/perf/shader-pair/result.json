@@ -1,0 +1,40 @@
+{
+	"actors": 41,
+	"captures": [
+		{
+			"draws": 1014.0,
+			"gpu_p50": 7.05900001525879,
+			"gpu_p95": 8.16300010681152,
+			"gpu_p99": 8.83600044250488,
+			"primitives": 385885.0,
+			"shader": "original"
+		},
+		{
+			"draws": 1014.0,
+			"gpu_p50": 7.88199996948242,
+			"gpu_p95": 9.44600009918213,
+			"gpu_p99": 10.7170000076294,
+			"primitives": 385885.0,
+			"shader": "candidate"
+		},
+		{
+			"draws": 1014.0,
+			"gpu_p50": 6.85599994659424,
+			"gpu_p95": 8.21500015258789,
+			"gpu_p99": 8.96199989318848,
+			"primitives": 385885.0,
+			"shader": "candidate"
+		},
+		{
+			"draws": 1014.0,
+			"gpu_p50": 6.14599990844727,
+			"gpu_p95": 7.65700006484985,
+			"gpu_p99": 8.30700016021729,
+			"primitives": 385885.0,
+			"shader": "original"
+		}
+	],
+	"gpu": "AMD Radeon 780M Graphics",
+	"renderer": "forward_plus",
+	"size": "(1920, 1080)"
+}

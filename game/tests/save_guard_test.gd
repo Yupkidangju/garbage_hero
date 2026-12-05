@@ -19,6 +19,7 @@ func write_message(path:String,value:String) -> void:
 	file.close()
 
 func worker(slot:String,channel:String,label:String) -> void:
+	ProjectSettings.set_setting("garbage_hero/test_auto_start", true)
 	OS.set_environment("GARBAGEHERO_SAVE_DIR",slot)
 	var game=MAIN.instantiate()
 	root.add_child(game)
@@ -70,7 +71,7 @@ func send(cmd:String) -> void:
 func banks(path:String) -> String:
 	var sum:=""
 	for i in 2:
-		var bank:=path.path_join("slot-v3-%d.sav"%i)
+		var bank:=path.path_join("slot-v4-%d.sav"%i)
 		if FileAccess.file_exists(bank): sum+=FileAccess.get_sha256(bank)
 	return sum
 

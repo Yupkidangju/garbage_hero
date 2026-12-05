@@ -2,8 +2,17 @@ extends SceneTree
 const World=preload("res://scripts/world.gd")
 const Enemy=preload("res://scripts/enemy.gd")
 const Mark=preload("res://scripts/monster_attack.gd")
+
+class SamplingWorld extends World:
+	var force_sampling := false
+	func mark_surface_info(mark: Transform3D, bounds: Rect2) -> Dictionary:
+		var surface := super.mark_surface_info(mark,bounds)
+		if force_sampling:
+			surface.walkable = false
+		return surface
+
 var stage:=Node3D.new()
-var world:=World.new()
+var world:=SamplingWorld.new()
 var actor:=Enemy.new()
 var failed:=0
 var checks:=0
@@ -37,6 +46,35 @@ func geometry(mark)->Dictionary:
 		for point in [a,b,c]:
 			height_error=maxf(height_error,absf(point.y-world.ground_at(point)-.082))
 	return {"vertices":points.size(),"area":projected_area,"height_error":height_error}
+
+func compare_sampling(point: Vector2, form: String, yaw: float, expect_proof: bool) -> void:
+	var records := []
+	for reference in [true,false]:
+		world.force_sampling = reference
+		# 두 번째 결과까지 캐시에서 읽으면 서로 다른 래스터 입력을 놓칠 수 있다.
+		Mark.flat_geometry.clear()
+		var mark := Mark.new()
+		mark.configure(actor,world._floor_point(point),Vector3.FORWARD.rotated(Vector3.UP,yaw),
+			form,6.0,3.0,TAU,.5,.5,"pillar")
+		stage.add_child(mark)
+		mark.set_physics_process(false)
+		var vertices := PackedVector3Array()
+		var colors := PackedColorArray()
+		if mark.carpet.mesh and mark.carpet.mesh.get_surface_count():
+			var arrays: Array = mark.carpet.mesh.surface_get_arrays(0)
+			vertices = arrays[Mesh.ARRAY_VERTEX]
+			colors = arrays[Mesh.ARRAY_COLOR]
+		var hits := []
+		for offset: Vector3 in [Vector3.ZERO,Vector3.FORWARD*2,Vector3.RIGHT*4,Vector3.BACK*7]:
+			hits.append(mark.contains_point(mark.to_global(offset)))
+		var cluster: MultiMesh = (mark.fixed_tip.get_child(0) as MultiMeshInstance3D).multimesh
+		var impacts := []
+		for i in cluster.instance_count: impacts.append(cluster.get_instance_transform(i))
+		records.append([mark.flat_surface,mark.shoreline,vertices,colors,impacts,hits])
+		check(mark.dry_samples.is_empty() == (not reference and expect_proof),
+			"Safe-area proof / fallback selection %s %s" % [point,form])
+		mark.free()
+	check(records[0]==records[1],"Exact vertices, colors, impacts and hits match sampled result %s %s"%[point,form])
 
 func _run()->void:
 	root.add_child(stage)
@@ -85,6 +123,12 @@ func _run()->void:
 		var unique=make(flat,1.1+i*.001)
 		unique.free()
 	check(Mark.flat_geometry.size()<=128,"Continuously varying cast dimensions cannot grow the flat mesh cache without bound")
+	var bank: Rect2 = World.Layout.deep_rect(5)
+	compare_sampling(World.Layout.ARENAS[5],"circle",.37,true)
+	compare_sampling(Vector2(0,-80),"lane",1.08,true)
+	compare_sampling(Vector2(bank.end.x,0),"circle",.42,false)
+	compare_sampling(Vector2(bank.get_center().x,-34),"lane",1.4,false)
+	compare_sampling(World.Layout.BOUNDS.end-Vector2(.01,.01),"arc",.85,false)
 	print("MARK_GEOMETRY_METRICS ",JSON.stringify(metrics)," total_vertices=",total)
 	print("MARK_GEOMETRY_TEST checks=",checks," failures=",failed)
 	stage.free()

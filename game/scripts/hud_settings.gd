@@ -1,8 +1,8 @@
 extends RefCounted
 
 const DEFAULT_PATH = "user://interface.cfg"
-const ACTIONS = ["move_up","move_left","move_down","move_right","attack","dodge","hook","spin","slam","interact","inventory","skills","map"]
-const UI_ACTIONS = ["interact","inventory","skills","map"]
+const ACTIONS = ["move_up","move_left","move_down","move_right","attack","dodge","hook","spin","slam","use_potion","interact","inventory","skills","map"]
+const UI_ACTIONS = ["use_potion","interact","inventory","skills","map"]
 const S = preload("res://scripts/hud_style.gd")
 var prefs := {"text_scale":1.0,"screen_shake":true,"reduced_flash":false}
 var settings_path := DEFAULT_PATH
@@ -40,7 +40,9 @@ func start() -> void:
 			event.button_index = saved[1]
 		else: continue
 		_apply(action,event)
-	_keep_growth_shortcut_free()
+	# 예전 설정에서 숫자 1을 쓰면 기존 할당을 우선한다.
+	_keep_shortcut_free("use_potion",[KEY_2,KEY_3,KEY_4,KEY_5,KEY_6,KEY_7,KEY_8,KEY_9,KEY_0])
+	_keep_shortcut_free("skills",[KEY_J,KEY_G,KEY_H,KEY_U,KEY_Y,KEY_T,KEY_B,KEY_N,KEY_V,KEY_C,KEY_Z,KEY_X,KEY_P,KEY_O,KEY_L,KEY_1])
 
 func _key_in_use(event: InputEvent, except_action: String) -> bool:
 	for action in ACTIONS:
@@ -49,19 +51,18 @@ func _key_in_use(event: InputEvent, except_action: String) -> bool:
 			if S.key_name(existing)==S.key_name(event): return true
 	return false
 
-func _keep_growth_shortcut_free() -> void:
-	if not InputMap.has_action("skills"): return
-	var current := InputMap.action_get_events("skills")
-	if not current.is_empty() and not _key_in_use(current[0],"skills"): return
-	# 구버전에서 이미 사용하던 K는 원래 동작에 남기고 성장 화면에 빈 키를 배정한다.
-	for code in [KEY_J,KEY_G,KEY_H,KEY_U,KEY_Y,KEY_T,KEY_B,KEY_N,KEY_V,KEY_C,KEY_Z,KEY_X,KEY_P,KEY_O,KEY_L,KEY_1]:
+func _keep_shortcut_free(action: String, alternatives: Array) -> void:
+	if not InputMap.has_action(action): return
+	var current := InputMap.action_get_events(action)
+	if not current.is_empty() and not _key_in_use(current[0],action): return
+	for code in alternatives:
 		var fallback := InputEventKey.new()
 		fallback.physical_keycode = code
-		if not _key_in_use(fallback,"skills"):
-			_apply("skills",fallback)
+		if not _key_in_use(fallback,action):
+			_apply(action,fallback)
 			return
-	InputMap.action_erase_events("skills")
-	bindings.erase("skills")
+	InputMap.action_erase_events(action)
+	bindings.erase(action)
 
 func _apply(action: String, event: InputEvent) -> void:
 	InputMap.action_erase_events(action)

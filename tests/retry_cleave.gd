@@ -11,6 +11,7 @@ func _initialize() -> void:
 	if not sandbox:
 		quit(1)
 		return
+	ProjectSettings.set_setting("garbage_hero/test_auto_start", true)
 	OS.set_environment("GARBAGEHERO_SAVE_DIR", sandbox.get_current_dir().path_join("save"))
 	OS.set_environment("GARBAGEHERO_SETTINGS_PATH", sandbox.get_current_dir().path_join("settings.cfg"))
 	_run.call_deferred()
@@ -24,7 +25,7 @@ func _check(value: bool, label: String) -> bool:
 func _block_next_write() -> void:
 	var slot = game.session._slot
 	var next_bank := 1 - int(slot.active_bank)
-	obstruction = slot.directory.path_join("slot-v3-%d.sav.tmp" % next_bank)
+	obstruction = slot.directory.path_join("slot-v4-%d.sav.tmp" % next_bank)
 	_check(DirAccess.make_dir_absolute(obstruction) == OK, "fixture blocked the next temporary save file")
 
 func _allow_write() -> void:
@@ -40,6 +41,9 @@ func _run() -> void:
 	var hunter = game.player
 	var director = game.director
 	var ids: Array[String] = []
+	# 저장 실패를 유발할 두 처치는 진입 보호 구역 밖의 전투 공터에서 발생해야 한다.
+	hunter.global_position = game.world.boss_point()
+	_check(not hunter._in_entry_safe_zone(), "retry fixture can deal damage outside the entry")
 	var approach := Vector3.RIGHT.rotated(Vector3.UP, PI / 4.0)
 	for i in 2:
 		var enemy = director.enemies[i]

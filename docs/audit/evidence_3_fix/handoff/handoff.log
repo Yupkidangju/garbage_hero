@@ -1,0 +1,10 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+required args: discover=3, configure_build=4
+profile 1: warrior, gear=0/11, quests=24+6, confirmed after reopen
+profile 2: mage, gear=8/88, quests=24+6, confirmed after reopen
+profile 3: archer, gear=7/89, quests=24+6, confirmed after reopen
+world -1: ["coach", "elder", "shop", "chest", "traveler"] and map filters verified
+world 0: ["return", &"healer", &"field_merchant"] and map filters verified
+service radii +/- 1 cm: { "coach": 2.05, "elder": 2.35, "shop": 2.05, "chest": 1.85, "traveler": 1.95, "return": 2.5, "healer": 2.5, "field_merchant": 2.5 }
+IMP-F001: 54 checks, 0 failures

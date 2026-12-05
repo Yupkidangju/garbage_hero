@@ -28,13 +28,15 @@ func _legacy_generation() -> void:
 	var values := []
 	for design in 29:
 		for grade in 7:
-			values.append(Loot.weapon(design * 7 + grade + 1, design, grade, rng))
+			var item := Loot.weapon(design * 7 + grade + 1, design, grade, rng)
+			item.erase("identified")
+			values.append(item)
 	var fingerprint := var_to_bytes([values, rng.state]).hex_encode().sha256_text()
 	check(fingerprint == "1d4d3a6064d608c41ce6f895825ca82813080f0a3e145f8a98f7ec5ef8adf8e0",
 		"0.2 designs 0..28 keep generated stats and final RNG across seven grades")
 
 func _catalog() -> void:
-	check(Loot.BLUEPRINTS.size() == 88, "88 blueprints excluding grade variations")
+	check(Loot.BLUEPRINTS.size() == 90, "90 blueprints excluding grade variations")
 	var kinds := {}
 	var names := {}
 	var shapes := {}
@@ -59,7 +61,7 @@ func _catalog() -> void:
 		family_stats[kind][stat_range] = true
 		check(view.effect_id.is_empty() == view.effect_text.is_empty(), "passive and caption agree %d" % design)
 	for kind in ["sword", "bow", "staff", "spear", "mace", "armor", "shield", "boots", "helmet", "ring", "necklace"]:
-		check(kinds.get(kind, 0) == 8, "eight distinct %s blueprints" % kind)
+		check(kinds.get(kind, 0) == (10 if kind == "armor" else 8), "distinct %s blueprints" % kind)
 	var saved := {"id":707, "order":3, "design":25, "grade":4, "atk":0, "crit":0,
 		"defense":77, "max_hp":123, "locked":true}
 	var original := saved.duplicate(true)
@@ -97,7 +99,7 @@ func _regional_acquisition() -> void:
 					check(focus_share > normal_share * 1.7, "district improves targeted collection %s design %d" % [district_id,design])
 		check(local_found.has_all(allowed) and local_found.size() == allowed.size(),
 			"natural regional samples reach all local designs and exclude foreign designs %d" % region)
-	check(all_found.size() == 88, "all 88 blueprints are naturally obtainable across six fields")
+	check(all_found.size() == 90, "all 90 blueprints are naturally obtainable across six fields")
 	check(Loot.drop_weights(0,"1:district_0") == Loot.drop_weights(0), "foreign district cannot redirect a region's drops")
 	var one := RandomNumberGenerator.new()
 	one.seed = 176622
@@ -124,13 +126,13 @@ func _targeted_shop() -> void:
 		"traveler":{"available":false,"region":-1}, "rng":{"shop":1435666}}
 	for index in 24:
 		data.routes.append({"cleared":false})
-	check(Equipment.offers("shop",data.traveler,data).size() == 11, "fresh town keeps eleven affordable base designs")
+	check(Equipment.offers("shop",data.traveler,data).size() == 13, "fresh town offers three armor classes")
 	check(Equipment.buy(data,"shop",29) == "UNAVAILABLE", "regional commissions require their source boss")
 	for region in 6:
 		data.routes[region].cleared = true
 	var before := data.duplicate(true)
 	var offers := Equipment.offers("shop",data.traveler,data)
-	check(data == before and offers.size() == 88, "six source bosses unlock an explicit offer for every blueprint")
+	check(data == before and offers.size() == 90, "six source bosses unlock an explicit offer for every blueprint")
 	var seen := {}
 	for offer: Dictionary in offers:
 		var money: int = data.coins
@@ -166,6 +168,9 @@ func _equipped_effects() -> void:
 	data.gear_slots.ring = Loot.weapon(3,81,1,rng)
 	var total := Equipment.bonuses(data)
 	check(is_equal_approx(total.effects.lifesteal,0.12), "stacked lifesteal caps actual damage recovery at twelve percent")
+	var ordinary_ring := Loot.describe(Loot.weapon(4,15,1,rng))
+	var effective_loss := Equipment.compare_text(ordinary_ring, Equipment.slots(data), Equipment.Growth.fresh())
+	check(effective_loss.contains(Loot.caption("DELTA_LIFESTEAL") % -4), "item comparison reflects capped equipped lifesteal")
 	check(total.atk > data.equipped.atk and total.max_hp > 0 and total.defense > 0,
 		"passives coexist with ordinary seven-slot bonuses")
 	data.equipped = Loot.weapon(4,40,1,rng)

@@ -1,6 +1,7 @@
 extends RefCounted
 
 const TRANSLATION = preload("res://data/hud_ko.tres")
+const Difficulty = preload("res://data/difficulty_rules.gd")
 const INK = Color("#13232c")
 const DEEP = Color("#0d1922")
 const PANEL = Color("#1d3039")
@@ -27,7 +28,14 @@ static func item_art(item: Dictionary) -> Texture2D:
 	return texture(str(item.get("icon","res://assets/ui/items/item_%03d.png"%int(item.get("design",0)))))
 
 static func skill_art(id: String) -> Texture2D:
+	if id in ["brace","ember","piercing_arrow"]:
+		return glyph({"brace":"shield","ember":"staff","piercing_arrow":"bow"}[id])
 	return texture("res://assets/ui/skills/%s.png"%id)
+
+static func skill_label(id: String) -> String:
+	if id in ["brace","ember","piercing_arrow"]:
+		return preload("res://data/progression.gd").caption("SKILL_"+id)
+	return t("short_"+id)
 
 static func glyph(id: String) -> Texture2D:
 	var aliases := {"weapon":"sword","attack":"sword","atk":"sword","defense":"shield","max_hp":"heart","crit":"critical","speed":"boots","vitality":"heart","tree":"skills","attributes":"strength","bag":"inventory","equipped":"armor","take":"withdraw","send":"store","display":"screen","traveler":"traveler"}
@@ -38,6 +46,7 @@ static func control_glyph(id: String) -> String:
 	if id.begins_with("Open"): return id.trim_prefix("Open").to_lower()
 	if id.begins_with("Allocate"): return "plus"
 	if id.begins_with("Unequip"): return "withdraw"
+	if id == "Tabpotion": return "potion"
 	if id.begins_with("Assign"): return "equip"
 	if id.begins_with("Tab"): return id.trim_prefix("Tab")
 	var icons := {"Close":"close","Resume":"play","Quit":"quit","Equip":"equip","Lock":"lock","Material":"merge","Merge":"merge","ToggleAuto":"merge","LearnSkill":"upgrade","ReplaySkill":"play","ClearSkill":"back","Buy":"buy","Sell":"sell","Transfer":"store","Depart":"coach","Claim":"elder","ResetKeys":"controls","FilterPrevious":"back","FilterNext":"back","screen_shake":"screen","reduced_flash":"experience"}
@@ -48,6 +57,13 @@ static func region_art(region: int) -> Texture2D:
 
 static func t(key: String) -> String:
 	return String(TRANSLATION.get_message(key))
+
+static func difficulty_effects(rank: int) -> String:
+	return t("difficulty_effects") % [
+		str(Difficulty.HP_MULTIPLIERS[rank]),
+		str(Difficulty.DAMAGE_MULTIPLIERS[rank]),
+		str(Difficulty.XP_MULTIPLIERS[rank]),
+		t("grade%d" % Difficulty.MIN_DROP_GRADE[rank])]
 
 static func font_weight(base: Font, weight: int) -> FontVariation:
 	var result := FontVariation.new()
@@ -116,7 +132,9 @@ static func icon(c: CanvasItem, id: String, at: Vector2, size: float, color: Col
 			c.draw_arc(at + Vector2(16,18)*size/24.0,size*0.105,0,TAU,14,color,1.6,true)
 		"elder", "track":
 			paths = [[4,4,18,4,18,16,12,20,6,16,6,5],[9,8,15,8],[9,11,14,11]]
-		"shop", "traveler":
+		"healer":
+			paths = [[10,3,14,3,14,9,21,9,21,14,14,14,14,21,10,21,10,14,3,14,3,9,10,9,10,3]]
+		"shop", "traveler", "field_merchant":
 			paths = [[3,9,6,4,18,4,21,9,19,11,16,10,13,11,10,10,7,11,3,9],[5,12,5,20,19,20,19,12],[8,15,12,15,12,20]]
 		"map":
 			paths = [[3,6,9,3,15,6,21,3,21,18,15,21,9,18,3,21,3,6],[9,3,9,18],[15,6,15,21]]

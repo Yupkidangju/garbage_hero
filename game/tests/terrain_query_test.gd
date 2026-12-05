@@ -24,6 +24,19 @@ func run() -> void:
 	rng.seed=309241
 	for region in 6:
 		var layout:=Layout.new(region)
+		var reference:=Layout.new(region)
+		# 전체 필드에서 기존 선분 거리 검사를 실행하는 대조군.
+		reference._stream_bounds = Layout.BOUNDS.grow(50)
+		var surface_points := PackedVector2Array()
+		for i in range(layout.stream.size()-1):
+			var direction := (layout.stream[i+1]-layout.stream[i]).normalized().orthogonal()
+			for t: float in [0.,.25,.5,.75,1.]:
+				var center := layout.stream[i].lerp(layout.stream[i+1],t)
+				for distance: float in [-.84,-.82001,-.82,-.81999,0.,.81999,.82,.82001,.84]:
+					surface_points.append(center + direction * distance)
+		for i in 512: surface_points.append(Vector2(rng.randf_range(-130,130),rng.randf_range(-114,114)))
+		for point in surface_points:
+			check(layout.surface_at(point) == reference.surface_at(point),"개울 경계·분류·속도 동치 %d %s"%[region,point])
 		for radius:float in [0.,.34,.75,1.35,3.,20.]:
 			var points:=PackedVector2Array()
 			for i in 256: points.append(Vector2(rng.randf_range(-132,132),rng.randf_range(-116,116)))

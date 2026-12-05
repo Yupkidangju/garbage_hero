@@ -21,19 +21,20 @@ TARGETS = {
     "windows": ("Windows x86_64", "GarbageHero.exe", ".zip"),
     "linux": ("Linux x86_64", "GarbageHero.x86_64", ".tar.gz"),
 }
-QA = ["game/tests/session_test.gd", "game/tests/progression_test.gd",
-      "game/tests/equipment_test.gd", "game/tests/quest_book_test.gd",
+QA = ["game/tests/session_test.gd", "game/tests/progression_test.gd", "game/tests/potions_test.gd",
+      "game/tests/equipment_test.gd", "game/tests/quest_book_test.gd", "game/tests/appraisal_test.gd", "tests/title_flow.gd",
       "game/tests/expansion_session_test.gd", "game/tests/arsenal_test.gd", "game/tests/world_test.gd",
       "game/tests/expansion_030_test.gd", "game/tests/item_expansion_test.gd",
       "game/tests/content_030_test.gd", "game/tests/ecology_test.gd",
-      "game/tests/combat_expansion_test.gd", "game/tests/world_traversal_test.gd",
+      "game/tests/combat_expansion_test.gd", "game/tests/combat_boundary_test.gd", "game/tests/world_traversal_test.gd",
       "game/tests/terrain_query_test.gd",
       "game/tests/mark_geometry_test.gd",
       "game/tests/player_test.gd", "game/tests/enemy_test.gd",
       "game/tests/save_guard_test.gd", "game/tests/audit_regression_test.gd",
       "tests/retry_cleave.gd", "tests/mixed_groups.gd", "tests/forest_paths.gd", "tests/progression_input.gd",
       "tests/area_map.gd", "tests/audio_shutdown.gd", "tests/ui_030.gd",
-      "tests/ui_workshop.gd", "tests/ui_workshop_wide.gd", "tests/ui_hint_stability.gd", "tests/ui_workshop_review.gd"]
+      "tests/ui_workshop.gd", "tests/ui_workshop_wide.gd", "tests/ui_hint_stability.gd", "tests/ui_workshop_review.gd",
+      "tests/field_services_input.gd", "tests/jobs_combat.gd", "tests/potion_input.gd", "tests/expedition_layout.gd"]
 
 
 def version():
@@ -135,6 +136,19 @@ def smoke(archive, target, release, godot=None):
                "GARBAGEHERO_SETTINGS_PATH": str(work / "settings.cfg")}
         run([app / executable, "--headless", "--fixed-fps", "60", "--quit-after", "120",
              "--log-file", log], cwd=app, env=env, timeout=120, log=log)
+        if list(save.rglob("*.sav")):
+            raise RuntimeError("Title screen wrote to a save before selection.")
+        driver = work / "title_driver.gd"
+        shutil.copyfile(ROOT / "tests/packaged_title_driver.gd", driver)
+        (app / "override.cfg").write_text('[autoload]\nTitleProbe="*' + driver.as_posix() + '"\n', encoding="utf-8")
+        for action in ("new", "continue"):
+            result = work / f"title-{action}.txt"
+            probe_log = work / f"title-{action}.log"
+            run([app / executable, "--headless", "--fixed-fps", "60", "--quit-after", "600",
+                 "--log-file", probe_log], cwd=app, env={**env, "GH_TITLE_PROBE": action,
+                 "GH_TITLE_RESULT": str(result)}, timeout=120, log=probe_log)
+            if not result.exists() or result.read_text("utf-8") != action:
+                raise RuntimeError(f"Packaged title input did not reach town via {action}.")
         valid_save = False
         for slot in save.glob("slot-*.sav"):
             content = slot.read_bytes()
@@ -156,7 +170,7 @@ def smoke(archive, target, release, godot=None):
             }), encoding="utf-8")
             run([godot, "--headless", "--path", str(iso), "--script", str(ROOT / "tests/packaged_glyphs.gd"),
                  "--", f"--manifest={manifest}"], cwd=ROOT, timeout=120)
-        print(f"Packaged {target} game started, created a valid save, and passed packaged glyph/MCP isolation checks.", flush=True)
+        print(f"Packaged {target} game started, created a mage via the title and continued it.", flush=True)
 
 
 def main():

@@ -4,6 +4,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "game/assets/ui/glyphs"
 SHAPES = {
+    "potion": '<path d="M18 5h12v8H18z" fill="#76613b"/><path d="M20 13v7c0 3-3 5-6 8a10 10 0 0 0 7 16h6a10 10 0 0 0 7-16c-3-3-6-5-6-8v-7z" fill="#304947"/><path d="M13 31q6 3 11 1t11 0q2 9-8 12h-6q-11-3-8-13z" fill="#974547"/><path d="M24 28v10m-5-5h10"/>',
     "inventory": '<path d="M12 15V11q0-4 4-4h16q4 0 4 4v4M20 8V4h8v4"/><rect x="7" y="15" width="34" height="27" rx="4" fill="#304947"/><path d="M7 25h34M20 22h8v8h-8zM13 34h5m12 0h5"/>',
     "skills": '<path d="M24 30V20M10 20h28M10 20v-7m28 7v-7"/><path d="m24 29 8 8-8 8-8-8z" fill="#76613b"/><path d="m10 3 7 7-7 7-7-7zm28 0 7 7-7 7-7-7z" fill="#304947"/><path d="m24 10 4 4-4 4-4-4z"/>',
     "map": '<path d="m4 10 13-5 14 5 13-5v33l-13 5-14-5-13 5z" fill="#304947"/><path d="M17 5v33m14-28v33M10 21l8 5 13-9 7 8" stroke-dasharray="3 4"/><path d="m30 15 4-3 4 3-4 6z" fill="#e9bb6b"/>',

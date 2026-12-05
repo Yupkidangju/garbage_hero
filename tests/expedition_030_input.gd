@@ -200,7 +200,7 @@ func _stop(success:bool,reason:String) -> void:
 	DirAccess.make_dir_recursive_absolute(evidence_directory)
 	var save_folder := OS.get_environment("GARBAGEHERO_SAVE_DIR")
 	for bank in 2:
-		var name := "slot-v3-%d.sav" % bank
+		var name := "slot-v4-%d.sav" % bank
 		var source := save_folder.path_join(name)
 		if FileAccess.file_exists(source):
 			var target := evidence_directory.path_join(name)

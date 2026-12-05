@@ -3,6 +3,7 @@ extends RefCounted
 const HUD_TEXT: Translation = preload("res://data/hud_ko.tres")
 const TEXT: Translation = preload("res://data/quests_ko.tres")
 const FieldLayout = preload("res://scripts/world/field_layout.gd")
+const Repeat = preload("res://data/region_contracts.gd")
 const ARMOR_SLOTS := ["armor", "helmet", "boots"]
 const TRAINED_SKILLS := ["volley", "nova", "rush"]
 
@@ -45,6 +46,17 @@ static func initialize(data: Dictionary) -> void:
 		data.quest_history = {"ranged":false, "armor_slots":{}, "landmarks":{}}
 	if not data.quest_history.has("caches"):
 		data.quest_history.caches = {}
+	if not data.has("accepted"):
+		data.accepted = data.claimed.duplicate()
+	Repeat.initialize(data)
+
+static func valid_save(data: Dictionary) -> bool:
+	if not data.get("accepted") is Array or data.accepted.size() != COUNT:
+		return false
+	for id in COUNT:
+		if not data.accepted[id] is bool or (data.claimed[id] and not data.accepted[id]):
+			return false
+	return Repeat.valid(data)
 
 static func record_equip(data: Dictionary, slot: String, family: String) -> void:
 	var history: Dictionary = data.quest_history
@@ -165,18 +177,32 @@ static func views(data: Dictionary) -> Array:
 	for id in COUNT:
 		var quest: Dictionary = QUESTS[id]
 		var target := int(quest.get("target", 1))
-		var progress := mini(_progress(data, quest), target)
+		var accepted: bool = data.accepted[id]
+		var progress := mini(_progress(data, quest), target) if accepted else 0
 		var unlocked := _prerequisite_met(data, quest)
 		var prerequisite := ""
 		if not unlocked:
 			prerequisite = TEXT.get_message("requires") % _name(QUESTS[quest.requires])
 		result.append({"id":id, "name":_name(quest), "description":_description(quest),
-			"progress":progress, "target":target, "eligible":unlocked and progress >= target,
+			"progress":progress, "target":target, "eligible":accepted and not data.claimed[id] and unlocked and progress >= target,
+			"accepted":accepted, "repeatable":false, "region":quest.get("region", -1),
 			"claimed":data.claimed[id], "reward":quest.reward, "prerequisite":prerequisite})
+	for region in FieldLayout.TITLES.size():
+		result.append(Repeat.view(data, region))
 	return result
 
+static func accept(data: Dictionary, id: int) -> bool:
+	if id >= COUNT:
+		return Repeat.accept(data, id)
+	if id < 0 or data.accepted[id] or not _prerequisite_met(data, QUESTS[id]):
+		return false
+	data.accepted[id] = true
+	return true
+
 static func claim(data: Dictionary, id: int) -> bool:
-	if id < 0 or id >= COUNT or data.claimed[id]:
+	if id >= COUNT:
+		return Repeat.claim(data, id)
+	if id < 0 or data.claimed[id] or not data.accepted[id]:
 		return false
 	var quest: Dictionary = QUESTS[id]
 	if not _prerequisite_met(data, quest) or _progress(data, quest) < quest.get("target", 1):

@@ -43,6 +43,7 @@ func _initialize() -> void:
 		push_error("unable to create isolated save directory")
 		quit(2)
 		return
+	ProjectSettings.set_setting("garbage_hero/test_auto_start", true)
 	OS.set_environment("GARBAGEHERO_SAVE_DIR", folder.get_current_dir().path_join("save"))
 	OS.set_environment("GARBAGEHERO_SETTINGS_PATH", folder.get_current_dir().path_join("settings.cfg"))
 	root.size = Vector2i(1280, 720)

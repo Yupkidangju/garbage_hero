@@ -3,6 +3,7 @@ extends Control
 const S = preload("res://scripts/hud_style.gd")
 const Monsters = preload("res://data/monsters.gd")
 const SKILLS = ["attack", "dodge", "hook", "spin", "slam"]
+const ACTION_GAP := 5.0
 var info: Dictionary = {}
 var text_scale := 1.0
 var message := ""
@@ -19,7 +20,7 @@ func _ready() -> void:
 	rebuild_keys()
 
 func rebuild_keys() -> void:
-	for action in SKILLS + ["inventory","skills","interact","move_left","move_right","move_up","move_down"]:
+	for action in SKILLS + ["use_potion","inventory","skills","interact","move_left","move_right","move_up","move_down"]:
 		keys[action] = S.binding(action)
 	queue_redraw()
 
@@ -58,6 +59,8 @@ func _draw() -> void:
 	var service := str(info.get("service",""))
 	if not service.is_empty():
 		var label := "%s   %s" % [keys.get("interact","F"),S.t("service_"+service)]
+		if info.get("service_blocked",false):
+			label = S.t("field_service_wait")
 		var w := maxf(160.0,body_font.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,roundi(17*text_scale)).x+50)
 		var r := Rect2((view.x-w)*0.5,view.y-143*text_scale,w,37*text_scale)
 		_plate(r,S.INK,S.GOLD,5)
@@ -75,7 +78,7 @@ func _draw() -> void:
 			_type(lines[i],(view.x-w)*0.5+14,y+4+i*row_height,17,S.GOLD,w-28,HORIZONTAL_ALIGNMENT_CENTER)
 
 func hero_height() -> float:
-	return 113*text_scale
+	return 144*text_scale
 
 func _hero(x: float, y: float) -> void:
 	var h := hero_height()
@@ -95,7 +98,7 @@ func _hero(x: float, y: float) -> void:
 	var left := x+72
 	var width := w-88
 	var growth: Dictionary = info.get("progression",{})
-	_type(S.t("hero"),left,y+4,21,S.PAPER,width*0.70,HORIZONTAL_ALIGNMENT_LEFT,true)
+	_type(preload("res://data/progression.gd").caption("JOB_"+str(growth.get("job","warrior"))),left,y+4,21,S.PAPER,width*0.70,HORIZONTAL_ALIGNMENT_LEFT,true)
 	_type(S.t("level")%int(growth.get("level",1)),x+3,center.y+27,12,S.GOLD,68,HORIZONTAL_ALIGNMENT_CENTER,true)
 	var gold_text := str(info.get("coins",0))
 	var gw := body_font.get_string_size(gold_text,HORIZONTAL_ALIGNMENT_LEFT,-1,roundi(16*text_scale)).x
@@ -113,9 +116,16 @@ func _hero(x: float, y: float) -> void:
 	_type("%d / %d" % [hp,maximum],left,y+32*text_scale,14,S.PAPER,width,HORIZONTAL_ALIGNMENT_RIGHT,true)
 	var xp := int(growth.get("xp",0))
 	var xp_next := int(growth.get("xp_next",0))
-	var xp_y := y+95*text_scale
-	_type(S.t("xp"),left,y+69*text_scale,14,S.MUTED)
-	_type("%d / %d" % [xp,xp_next],left,y+69*text_scale,14,S.GOLD,width,HORIZONTAL_ALIGNMENT_RIGHT,true)
+	var mp_now := int(info.get("mp",0))
+	var mp_max := maxi(1,int(info.get("max_mp",30)))
+	var mp_y := y+94*text_scale
+	_type(preload("res://data/progression.gd").caption("MANA"),left,y+68*text_scale,14,S.MUTED)
+	_type("%d / %d"%[mp_now,mp_max],left,y+68*text_scale,14,S.PAPER,width,HORIZONTAL_ALIGNMENT_RIGHT,true)
+	draw_rect(Rect2(left,mp_y,width,4),S.RAISED)
+	draw_rect(Rect2(left,mp_y,width*clampf(float(mp_now)/mp_max,0,1),4),Color("#80c5e3"))
+	var xp_y := y+127*text_scale
+	_type(S.t("xp"),left,y+101*text_scale,14,S.MUTED)
+	_type("%d / %d" % [xp,xp_next],left,y+101*text_scale,14,S.GOLD,width,HORIZONTAL_ALIGNMENT_RIGHT,true)
 	draw_rect(Rect2(left,xp_y,width,4),S.RAISED)
 	draw_rect(Rect2(left,xp_y,width*clampf(float(xp)/maxi(xp_next,1),0,1),4),S.GOLD)
 
@@ -136,10 +146,13 @@ func _location(margin: float, narrow: bool) -> void:
 	var status_w := body_font.get_string_size(status,HORIZONTAL_ALIGNMENT_LEFT,-1,maxi(10,roundi(14*text_scale))).x
 	_type(title,x+47,y+8,21,S.PAPER,maxf(64.0,w-status_w-70.0),HORIZONTAL_ALIGNMENT_LEFT,true)
 	_type(status,x+8,y+13,14,accent,w-23,HORIZONTAL_ALIGNMENT_RIGHT)
-	var hint := S.t("claim_hint") if info.get("first_merge",false) else S.t("first_hint")
 	var quests: Array = info.get("quests",[])
-	if not quests.is_empty() and quests[0].get("claimed",false):
+	var first: Dictionary = quests[0] if not quests.is_empty() else {}
+	var hint := S.t("accept_first_hint")
+	if first.get("claimed",false):
 		hint = S.t("ending") if info.get("ending",false) else S.t("depart_hint")
+	elif first.get("accepted",false):
+		hint = S.t("claim_hint") if first.get("eligible",false) else S.t("first_hint")
 	if region < 0:
 		_rule(Vector2(x+13,y+42*text_scale),Vector2(x+w-14,y+42*text_scale),S.LINE)
 		S.icon(self,"track",Vector2(x+14,y+50*text_scale),17,accent)
@@ -152,7 +165,7 @@ func _location(margin: float, narrow: bool) -> void:
 		hint = S.t("mini_hint") % mini_name
 	elif phase == "boss": hint = S.t("boss_hint") % S.t("boss%d"%region)
 	elif phase == "rest": hint = S.t("rest_hint") % int(world.get("rest",0))
-	else: hint = S.t("collect_hint") if region==0 and not info.get("first_merge",false) else S.t("hunt_hint")
+	else: hint = S.t("collect_hint") if region==0 and first.get("accepted",false) and not info.get("first_merge",false) else S.t("hunt_hint")
 	_type(hint,x+14,y+43*text_scale,15,S.PAPER,w-28)
 	var trace := clampi(int(world.get("trace",0)),0,12)
 	var marks := clampi(int(world.get("minis",0)),0,2)
@@ -187,15 +200,16 @@ func _boss(margin: float) -> void:
 func skill_row_rect(frame: Vector2) -> Rect2:
 	var ui_scale := clampf(frame.y / 720.0, 0.86, 1.35)
 	var virtual_size := frame/ui_scale
-	var width := minf((virtual_size.x-26)/5,(99 if virtual_size.x<1020 else 114)+78*(text_scale-1))
-	var w := width*5+20
+	var slots := SKILLS.size() + 1
+	var gaps := ACTION_GAP * (slots - 1)
+	var width := minf((virtual_size.x - 26.0 - gaps) / slots, (99 if virtual_size.x < 1020 else 114) + 78 * (text_scale - 1))
+	var w := width * slots + gaps
 	var h := 76.0 + 34.0*(text_scale-1)
 	return Rect2(Vector2((virtual_size.x-w)*0.5,virtual_size.y-h-18)*ui_scale,Vector2(w,h)*ui_scale)
 
 func _skills() -> void:
 	var rect := skill_row_rect(size)
-	var width := (rect.size.x/factor-20)/5
-	var gap := 5.0
+	var width := (rect.size.x / factor - ACTION_GAP * SKILLS.size()) / (SKILLS.size() + 1)
 	var h := rect.size.y/factor
 	var y := rect.position.y/factor
 	var start := rect.position.x/factor
@@ -205,7 +219,7 @@ func _skills() -> void:
 	for i in range(SKILLS.size()):
 		var action: String = SKILLS[i]
 		var id := str(loadout[i-2]) if i>=2 else action
-		var x := start+i*(width+gap)
+		var x := start+i*(width+ACTION_GAP)
 		var locked := id.is_empty()
 		var cd := float(cds.get(action,0))
 		var tint := S.MUTED if locked else (S.GOLD if i==0 else S.MINT)
@@ -232,9 +246,12 @@ func _skills() -> void:
 			draw_rect(Rect2(x+width*0.5-cd_w*0.5,y+8,cd_w,cd_h),S.INK)
 			_type("%.1f" % cd,x+width*0.5-cd_w*0.5,y+9,16,S.GOLD,cd_w,HORIZONTAL_ALIGNMENT_CENTER,true)
 		var skill_name := S.t("empty_slot" if locked else id)
+		if id in ["brace","ember","piercing_arrow"]:
+			skill_name = S.skill_label(id)
 		if i>=2 and not locked and body_font.get_string_size(skill_name,HORIZONTAL_ALIGNMENT_LEFT,-1,roundi(17*text_scale)).x > width-6:
-			skill_name = S.t("short_"+id)
+			skill_name = S.skill_label(id)
 		_type(skill_name,x+3,y+h-roundi(23*text_scale)-6,17,tint if not locked else S.MUTED,width-6,HORIZONTAL_ALIGNMENT_CENTER)
+	_potion(Rect2(start + SKILLS.size() * (width + ACTION_GAP), y, width, h))
 
 	if locked_hint!="" and message=="" and str(info.get("service","")).is_empty():
 		var hint_width := body_font.get_string_size(locked_hint,HORIZONTAL_ALIGNMENT_LEFT,-1,roundi(16*text_scale)).x+26
@@ -242,10 +259,37 @@ func _skills() -> void:
 		_plate(Rect2((view.x-hint_width)*0.5,hint_y,hint_width,34*text_scale),S.DEEP,S.BRASS)
 		_type(locked_hint,(view.x-hint_width)*0.5+13,hint_y+3,16,S.GOLD,hint_width-26)
 
+func _potion(rect: Rect2) -> void:
+	var potion: Dictionary = info.get("potion", {})
+	var assigned := bool(potion.get("assigned", false))
+	var count := int(potion.get("count", 0))
+	var cooldown := float(info.get("potion_cooldown", 0.0))
+	var x := rect.position.x
+	var y := rect.position.y
+	var width := rect.size.x
+	var tint := S.GOLD if assigned and count > 0 else S.MUTED
+	_plate(rect, S.DEEP, S.BRASS if assigned else S.LINE, 5)
+	var picture := S.glyph("potion")
+	if picture:
+		draw_texture_rect(picture, Rect2(x + width * 0.5 - 19, y + 6, 38, 38), false,
+			Color.WHITE if assigned and count > 0 else Color(1, 1, 1, 0.45))
+	var key: String = keys.get("use_potion", "")
+	var cap_px := roundi(12 * minf(text_scale, 1.25))
+	var cap_w := minf(width * 0.44, maxf(18, body_font.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, cap_px).x + 6))
+	draw_rect(Rect2(x + 4, y + 4, cap_w, float(cap_px + 5)), S.RAISED)
+	draw_string(body_font, Vector2(x + 4, y + 4 + body_font.get_ascent(cap_px)), key, HORIZONTAL_ALIGNMENT_CENTER, cap_w, cap_px, S.PAPER)
+	if assigned and cooldown > 0.01:
+		var cd_w := minf(width - 8.0, maxf(46.0, 38.0 * text_scale))
+		var cd_x := x + (width - cd_w) * 0.5
+		draw_rect(Rect2(cd_x, y + 8, cd_w, maxf(28.0, 22.0 * text_scale)), S.INK)
+		_type("%.1f" % cooldown, cd_x, y + 9, 16, S.GOLD, cd_w, HORIZONTAL_ALIGNMENT_CENTER, true)
+	var title := S.t("potion_tab") + " ×%d" % count if assigned else S.t("potion_empty_slot")
+	_type(title, x + 3, rect.end.y - roundi(23 * text_scale) - 6, 17, tint, width - 6, HORIZONTAL_ALIGNMENT_CENTER)
+
 func _controls(margin: float, narrow: bool) -> void:
 	if narrow: return
 	var move_keys := "%s%s%s%s" % [keys.get("move_up","W"),keys.get("move_left","A"),keys.get("move_down","S"),keys.get("move_right","D")]
-	var w := minf((view.x-(114+78*(text_scale-1))*5-20)/2-margin-12,239*text_scale)
+	var w := minf(skill_row_rect(size).position.x / factor - margin - 12,239*text_scale)
 	if w < 136: return
 	var y := view.y-51*text_scale
 	var guide := "%s  %s   ·   %s" % [move_keys,S.t("move"),S.t("aim")]

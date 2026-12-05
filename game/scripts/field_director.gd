@@ -6,7 +6,7 @@ signal save_failed(retry: Callable)
 
 const Book=preload("res://data/monsters.gd")
 const Loot=preload("res://data/loot_rules.gd")
-const POPULATION := [16,24,32,40]
+const Potions=preload("res://data/potions.gd")
 const SPAWN_RADIUS := 39.0
 const RETIRE_RADIUS := 48.0
 const REST_BATCH_SECONDS := 5
@@ -39,8 +39,12 @@ var pending_rest_ticks := 0
 var pending_kills: Array[Dictionary] = []
 var bag_full_toast_at := -10.0
 var last_bag_size := -1
+var last_potion_count := -1
+var potion_full_toast_at := -10.0
 var loot_mesh := PrismMesh.new()
 var loot_materials: Array[StandardMaterial3D] = []
+var bottle_mesh := CylinderMesh.new()
+var bottle_cap := CylinderMesh.new()
 var enemy_script: Script
 
 func initialize(store, landscape, player, theme: int, rank: int) -> void:
@@ -53,6 +57,16 @@ func initialize(store, landscape, player, theme: int, rank: int) -> void:
 	candidates = world.spawn_points()
 	enemy_script = load("res://scripts/enemy.gd")
 	loot_mesh.size = Vector3(0.22, 0.42, 0.14)
+	bottle_mesh.bottom_radius = 0.13
+	bottle_mesh.top_radius = 0.09
+	bottle_mesh.height = 0.24
+	bottle_mesh.radial_segments = 10
+	bottle_mesh.material = _potion_material(Color("#db5268"))
+	bottle_cap.bottom_radius = 0.065
+	bottle_cap.top_radius = 0.071
+	bottle_cap.height = 0.09
+	bottle_cap.radial_segments = 10
+	bottle_cap.material = _potion_material(Color("#edcea1"))
 	for color in QUALITY_COLORS:
 		var material := StandardMaterial3D.new()
 		material.albedo_color = Color(color)
@@ -60,7 +74,7 @@ func initialize(store, landscape, player, theme: int, rank: int) -> void:
 		material.emission = Color(color)
 		material.emission_energy_multiplier = 0.45
 		loot_materials.append(material)
-	enemies.resize(POPULATION[rank])
+	enemies.resize(Book.normal_cap(rank))
 	vacant_at.resize(enemies.size())
 	session.changed.connect(sync)
 	sync()
@@ -86,6 +100,13 @@ func sync() -> void:
 	if current_bag != last_bag_size:
 		last_bag_size = current_bag
 		bag_full_toast_at = -10.0
+	var count: int = session._data.get("potions", {}).get("count", 0)
+	if count < last_potion_count:
+		potion_full_toast_at = -10.0
+		for id in loot_nodes:
+			if loot_nodes[id].has_meta("potion"):
+				loot_retry_at.erase(id)
+	last_potion_count = count
 
 func display_state() -> Dictionary:
 	if state.is_empty():
@@ -208,18 +229,20 @@ func _spawn(kind: String, index: int, id: String, pos: Vector3, slot: int):
 	enemy.set_meta("is_elite",elite)
 	enemy.set_meta("district_id",district)
 	enemy.setup(region, difficulty, kind, index, id)
-	enemy.defeated.connect(_defeated.bind(slot,elite,district))
+	enemy.defeated.connect(_defeated.bind(slot,elite,district,index))
 	enemy.cue.connect(func(sound: String): cue.emit(sound))
 	add_child(enemy, true)
 	return enemy
 
-func _defeated(kind: String, id: String, pos: Vector3, slot: int, elite:=false, district:="") -> void:
+func _defeated(kind: String, id: String, pos: Vector3, slot: int, elite:=false, district:="", species:=-1) -> void:
 	if slot >= 0:
 		enemies[slot] = null
 		vacant_at[slot] = elapsed + 10.0
 	else:
 		boss = null
-	pending_kills.append({"kind": kind, "id": id, "pos": pos,"elite":elite,"district":district})
+	var kill_district: String = world.district_at(pos) if is_instance_valid(world) else ""
+	pending_kills.append({"kind": kind, "id": id, "pos": pos,"elite":elite,"district":district,
+		"species":species, "kill_district":kill_district})
 	if not halted and not _drain_kills():
 		if session.last_error == Loot.caption("SAVE_FAILED"):
 			save_failed.emit(_drain_kills)
@@ -230,7 +253,7 @@ func _defeated(kind: String, id: String, pos: Vector3, slot: int, elite:=false, 
 func _drain_kills() -> bool:
 	while not pending_kills.is_empty():
 		var event := pending_kills[0]
-		if not session.record_kill(region, difficulty, event.kind, event.id, event.pos,{"elite":event.elite,"district":event.district}):
+		if not session.record_kill(region, difficulty, event.kind, event.id, event.pos,event):
 			halted = session.last_error == Loot.caption("SAVE_FAILED")
 			return false
 		pending_kills.pop_front()
@@ -256,33 +279,53 @@ func _summon_marker() -> Node3D:
 
 func _sync_loot() -> void:
 	var live := {}
-	for item in state.get("drops", []):
+	_sync_loot_kind(state.get("drops", []), live, false)
+	_sync_loot_kind(state.get("potion_drops", []), live, true)
+	for id in loot_nodes.keys():
+		if not live.has(id):
+			loot_nodes[id].queue_free()
+			loot_nodes.erase(id)
+			loot_retry_at.erase(id)
+
+func _potion_material(color: Color) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.emission_enabled = true
+	material.emission = color
+	material.emission_energy_multiplier = 0.25
+	return material
+
+func _sync_loot_kind(items: Array, live: Dictionary, potion: bool) -> void:
+	for item in items:
 		var id := int(item.id)
 		live[id] = true
 		if loot_nodes.has(id):
 			continue
 		var grade := clampi(int(item.get("grade", 0)), 0, 6)
 		var shard := MeshInstance3D.new()
-		shard.mesh = loot_mesh
-		shard.material_override = loot_materials[grade]
+		if potion:
+			shard.set_meta("potion", true)
+			shard.mesh = bottle_mesh
+			var lid := MeshInstance3D.new()
+			lid.mesh = bottle_cap
+			lid.position.y = 0.15
+			shard.add_child(lid)
+		else:
+			shard.mesh = loot_mesh
+			shard.material_override = loot_materials[grade]
+			shard.rotation.z = 0.3
 		shard.position = world.drop_point(item.pos) + Vector3.UP * 0.35
-		shard.rotation.z = 0.3
 		var label := Label3D.new()
 		label.font = preload("res://assets/fonts/NotoSansKR.ttf")
-		label.text = "%s · %s" % [item.grade_name, item.get("name", tr("FIELD_LOOT"))]
+		label.text = Potions.caption("NAME") if potion else "%s · %s" % [item.grade_name, item.get("name", tr("FIELD_LOOT"))]
 		label.font_size = 22
 		label.pixel_size = 0.004
 		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		label.modulate = Color(QUALITY_COLORS[grade])
+		label.modulate = Color("#ff9ead") if potion else Color(QUALITY_COLORS[grade])
 		label.position.y = 0.37
 		shard.add_child(label)
 		add_child(shard)
 		loot_nodes[id] = shard
-	for id in loot_nodes.keys():
-		if not live.has(id):
-			loot_nodes[id].queue_free()
-			loot_nodes.erase(id)
-			loot_retry_at.erase(id)
 
 func _collect_nearby() -> void:
 	if not is_instance_valid(hero) or hero.hp <= 0:
@@ -293,13 +336,18 @@ func _collect_nearby() -> void:
 			continue
 		var gap: Vector3 = shard.position - hero.position
 		if Vector2(gap.x, gap.z).length_squared() <= 2.25:
-			if elapsed < bag_full_toast_at:
-				loot_retry_at[id] = bag_full_toast_at
+			var potion: bool = shard.has_meta("potion")
+			var blocked_until := potion_full_toast_at if potion else bag_full_toast_at
+			if elapsed < blocked_until:
+				loot_retry_at[id] = blocked_until
 				continue
 			if session.pickup(id):
 				cue.emit("pickup")
 			else:
-				if session.last_error == Loot.caption("BAG_FULL"):
+				if potion and session.last_error == Potions.caption("FULL"):
+					potion_full_toast_at = elapsed + 6.0
+					loot_retry_at[id] = potion_full_toast_at
+				elif session.last_error == Loot.caption("BAG_FULL"):
 					bag_full_toast_at = elapsed + 6.0
 					loot_retry_at[id] = bag_full_toast_at
 				else:

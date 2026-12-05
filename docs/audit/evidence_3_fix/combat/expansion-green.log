@@ -1,0 +1,87 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+SCRIPT ERROR: Invalid call. Nonexistent 'int' constructor.
+   at: _in_entry_safe_zone (res://scripts/player.gd:690)
+   GDScript backtrace (most recent call first):
+       [0] _in_entry_safe_zone (res://scripts/player.gd:690)
+       [1] _sector_hits (res://scripts/player.gd:656)
+       [2] _tick_move (res://scripts/player.gd:603)
+       [3] _physics_process (res://scripts/player.gd:400)
+SCRIPT ERROR: Invalid call. Nonexistent 'int' constructor.
+   at: _in_entry_safe_zone (res://scripts/player.gd:690)
+   GDScript backtrace (most recent call first):
+       [0] _in_entry_safe_zone (res://scripts/player.gd:690)
+       [1] _sector_hits (res://scripts/player.gd:656)
+       [2] _tick_move (res://scripts/player.gd:603)
+       [3] _physics_process (res://scripts/player.gd:400)
+SCRIPT ERROR: Invalid call. Nonexistent 'int' constructor.
+   at: _in_entry_safe_zone (res://scripts/player.gd:690)
+   GDScript backtrace (most recent call first):
+       [0] _in_entry_safe_zone (res://scripts/player.gd:690)
+       [1] _sector_hits (res://scripts/player.gd:656)
+       [2] _tick_move (res://scripts/player.gd:603)
+       [3] _physics_process (res://scripts/player.gd:400)
+SCRIPT ERROR: Invalid call. Nonexistent 'int' constructor.
+   at: _in_entry_safe_zone (res://scripts/player.gd:690)
+   GDScript backtrace (most recent call first):
+       [0] _in_entry_safe_zone (res://scripts/player.gd:690)
+       [1] _sector_hits (res://scripts/player.gd:656)
+       [2] _tick_move (res://scripts/player.gd:603)
+       [3] _physics_process (res://scripts/player.gd:400)
+SCRIPT ERROR: Invalid call. Nonexistent 'int' constructor.
+   at: _in_entry_safe_zone (res://scripts/player.gd:690)
+   GDScript backtrace (most recent call first):
+       [0] _in_entry_safe_zone (res://scripts/player.gd:690)
+       [1] _sector_hits (res://scripts/player.gd:656)
+       [2] _tick_move (res://scripts/player.gd:603)
+       [3] _physics_process (res://scripts/player.gd:400)
+SCRIPT ERROR: Invalid call. Nonexistent 'int' constructor.
+   at: _in_entry_safe_zone (res://scripts/player.gd:690)
+   GDScript backtrace (most recent call first):
+       [0] _in_entry_safe_zone (res://scripts/player.gd:690)
+       [1] _sector_hits (res://scripts/player.gd:656)
+       [2] _tick_move (res://scripts/player.gd:603)
+       [3] _physics_process (res://scripts/player.gd:400)
+SCRIPT ERROR: Invalid call. Nonexistent 'int' constructor.
+   at: _in_entry_safe_zone (res://scripts/player.gd:690)
+   GDScript backtrace (most recent call first):
+       [0] _in_entry_safe_zone (res://scripts/player.gd:690)
+       [1] _sector_hits (res://scripts/player.gd:656)
+       [2] _tick_move (res://scripts/player.gd:603)
+       [3] _physics_process (res://scripts/player.gd:400)
+SCRIPT ERROR: Invalid call. Nonexistent 'int' constructor.
+   at: _in_entry_safe_zone (res://scripts/player.gd:690)
+   GDScript backtrace (most recent call first):
+       [0] _in_entry_safe_zone (res://scripts/player.gd:690)
+       [1] _sector_hits (res://scripts/player.gd:656)
+       [2] _tick_move (res://scripts/player.gd:603)
+       [3] _physics_process (res://scripts/player.gd:400)
+SCRIPT ERROR: Invalid call. Nonexistent 'int' constructor.
+   at: _in_entry_safe_zone (res://scripts/player.gd:690)
+   GDScript backtrace (most recent call first):
+       [0] _in_entry_safe_zone (res://scripts/player.gd:690)
+       [1] _sector_hits (res://scripts/player.gd:656)
+       [2] _tick_move (res://scripts/player.gd:603)
+       [3] _physics_process (res://scripts/player.gd:400)
+SCRIPT ERROR: Invalid call. Nonexistent 'int' constructor.
+   at: _in_entry_safe_zone (res://scripts/player.gd:690)
+   GDScript backtrace (most recent call first):
+       [0] _in_entry_safe_zone (res://scripts/player.gd:690)
+       [1] _sector_hits (res://scripts/player.gd:656)
+       [2] _tick_move (res://scripts/player.gd:603)
+       [3] _physics_process (res://scripts/player.gd:400)
+SCRIPT ERROR: Invalid call. Nonexistent 'int' constructor.
+   at: _in_entry_safe_zone (res://scripts/player.gd:690)
+   GDScript backtrace (most recent call first):
+       [0] _in_entry_safe_zone (res://scripts/player.gd:690)
+       [1] _sector_hits (res://scripts/player.gd:656)
+       [2] _tick_move (res://scripts/player.gd:603)
+       [3] _physics_process (res://scripts/player.gd:400)
+SCRIPT ERROR: Invalid call. Nonexistent 'int' constructor.
+   at: _in_entry_safe_zone (res://scripts/player.gd:690)
+   GDScript backtrace (most recent call first):
+       [0] _in_entry_safe_zone (res://scripts/player.gd:690)
+       [1] _sector_hits (res://scripts/player.gd:656)
+       [2] _tick_move (res://scripts/player.gd:603)
+       [3] _physics_process (res://scripts/player.gd:400)
+Combat expansion: 75 checks, 0 failure(s)

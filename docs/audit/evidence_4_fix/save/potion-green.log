@@ -1,0 +1,7 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+F037 write accepted=false both_banks_same=true no_temp=true seq=15
+F037 read seq=14 recovered=true summary=ready continued=true count=17 assigned=false saved_potions={ "count": 17, "assigned": false, "rng": 175502803256928504 } recovery_notice=true
+F037 repaired seq=15 recovered=false retained_prior_sha=true
+F037 both_missing state=damaged unreadable=true continued=false
+POTIONS_TEST checks=67 failures=0

@@ -1,0 +1,12 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+DBG-F025 corruption=hash title=damaged
+DBG-F025 corruption=attributes title=damaged
+DBG-F025 corruption=ranks title=damaged
+DBG-F025 corruption=xp title=damaged
+DBG-F025 corruption=level_overflow title=damaged
+DBG-F025 corruption=skill_overflow title=damaged
+DBG-F025 original level=999 xp=9 title=legacy
+DBG-F025 resume level=999 xp=0 points=2981/996 ranks={ "hook": 1, "spin": 0, "slam": 0, "volley": 2, "nova": 0, "rush": 0, &"ember": 1 } loadout=["hook", "", "volley"] enemy_receipt=f8f00b008d97e5bc18707b95-1 both_original_sha256=["935052a8e98660c8758ba56ac2fc38479c0501225d4164a3a8506b5b549b9aaf", "1f4cbef0a9cd3048b493506fe81b3e52cb0ae2fca4689dc155f8c627520ec300"]
+DBG-F025 original level=1000 xp=9 title=legacy
+DBG-F025 resume level=1000 xp=0 points=2984/997 ranks={ "hook": 1, "spin": 0, "slam": 0, "volley": 2, "nova": 0, "rush": 0, &"ember": 1 } loadout=["hook", "", "volley"] enemy_receipt=a802c19ec99cfd3d508a1ebb-1 both_original_sha256=["3a5c422aca46301ac450f8ac943f9a5bd67cfb5b14a735d8377c08f77351db4c", "5620e2d7d88a31fcec3fd00239bc0bc32e03d602ef6549dc10384573366a7f22"]

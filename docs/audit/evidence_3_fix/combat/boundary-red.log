@@ -1,0 +1,154 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+BOUNDARY nova origin=3.6 release=[] impact_caster=[3.59999990463257] damage=[18]
+ERROR: nova radius 3.60 target hit count 1
+   at: push_error (core/variant/variant_utility.cpp:1023)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_expansion_test.gd:57)
+       [1] _run (res://tests/combat_boundary_test.gd:47)
+       [2] cast_at (res://tests/combat_boundary_test.gd:99)
+       [3] ticks (res://tests/combat_expansion_test.gd:61)
+BOUNDARY nova origin=4.0 release=[] impact_caster=[4.0] damage=[18]
+ERROR: nova radius 4.00 target hit count 1
+   at: push_error (core/variant/variant_utility.cpp:1023)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_expansion_test.gd:57)
+       [1] _run (res://tests/combat_boundary_test.gd:47)
+       [2] cast_at (res://tests/combat_boundary_test.gd:99)
+       [3] ticks (res://tests/combat_expansion_test.gd:61)
+BOUNDARY nova origin=4.25 release=[] impact_caster=[4.25] damage=[18]
+BOUNDARY spin origin=3.6 release=[] impact_caster=[3.59999990463257, 3.59999990463257] damage=[8, 8]
+ERROR: spin radius 3.60 target hit count 2
+   at: push_error (core/variant/variant_utility.cpp:1023)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_expansion_test.gd:57)
+       [1] _run (res://tests/combat_boundary_test.gd:47)
+       [2] cast_at (res://tests/combat_boundary_test.gd:99)
+       [3] ticks (res://tests/combat_expansion_test.gd:61)
+BOUNDARY spin origin=4.0 release=[] impact_caster=[4.0, 4.0] damage=[8, 8]
+ERROR: spin radius 4.00 target hit count 2
+   at: push_error (core/variant/variant_utility.cpp:1023)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_expansion_test.gd:57)
+       [1] _run (res://tests/combat_boundary_test.gd:47)
+       [2] cast_at (res://tests/combat_boundary_test.gd:99)
+       [3] ticks (res://tests/combat_expansion_test.gd:61)
+BOUNDARY spin origin=4.25 release=[] impact_caster=[4.25, 4.25] damage=[8, 8]
+BOUNDARY slam origin=3.6 release=[] impact_caster=[3.59999990463257] damage=[24]
+ERROR: slam radius 3.60 target hit count 1
+   at: push_error (core/variant/variant_utility.cpp:1023)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_expansion_test.gd:57)
+       [1] _run (res://tests/combat_boundary_test.gd:47)
+       [2] cast_at (res://tests/combat_boundary_test.gd:99)
+       [3] ticks (res://tests/combat_expansion_test.gd:61)
+BOUNDARY slam origin=4.0 release=[] impact_caster=[4.0] damage=[24]
+ERROR: slam radius 4.00 target hit count 1
+   at: push_error (core/variant/variant_utility.cpp:1023)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_expansion_test.gd:57)
+       [1] _run (res://tests/combat_boundary_test.gd:47)
+       [2] cast_at (res://tests/combat_boundary_test.gd:99)
+       [3] ticks (res://tests/combat_expansion_test.gd:61)
+BOUNDARY slam origin=4.25 release=[] impact_caster=[4.25] damage=[24]
+BOUNDARY hook origin=3.6 release=[] impact_caster=[] damage=[]
+BOUNDARY hook origin=4.0 release=[] impact_caster=[] damage=[]
+BOUNDARY hook origin=4.25 release=[] impact_caster=[4.25] damage=[8]
+BOUNDARY attack origin=3.6 release=[] impact_caster=[3.59999990463257] damage=[10]
+ERROR: attack radius 3.60 target hit count 1
+   at: push_error (core/variant/variant_utility.cpp:1023)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_expansion_test.gd:57)
+       [1] _run (res://tests/combat_boundary_test.gd:47)
+       [2] cast_at (res://tests/combat_boundary_test.gd:99)
+       [3] ticks (res://tests/combat_expansion_test.gd:61)
+BOUNDARY attack origin=4.0 release=[] impact_caster=[4.0] damage=[10]
+ERROR: attack radius 4.00 target hit count 1
+   at: push_error (core/variant/variant_utility.cpp:1023)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_expansion_test.gd:57)
+       [1] _run (res://tests/combat_boundary_test.gd:47)
+       [2] cast_at (res://tests/combat_boundary_test.gd:99)
+       [3] ticks (res://tests/combat_expansion_test.gd:61)
+BOUNDARY attack origin=4.25 release=[] impact_caster=[4.25] damage=[10]
+BOUNDARY spear origin=3.6 release=[] impact_caster=[3.59999990463257] damage=[12]
+ERROR: spear radius 3.60 target hit count 1
+   at: push_error (core/variant/variant_utility.cpp:1023)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_expansion_test.gd:57)
+       [1] _run (res://tests/combat_boundary_test.gd:47)
+       [2] cast_at (res://tests/combat_boundary_test.gd:99)
+       [3] ticks (res://tests/combat_expansion_test.gd:61)
+BOUNDARY spear origin=4.0 release=[] impact_caster=[4.0] damage=[12]
+ERROR: spear radius 4.00 target hit count 1
+   at: push_error (core/variant/variant_utility.cpp:1023)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_expansion_test.gd:57)
+       [1] _run (res://tests/combat_boundary_test.gd:47)
+       [2] cast_at (res://tests/combat_boundary_test.gd:99)
+       [3] ticks (res://tests/combat_expansion_test.gd:61)
+BOUNDARY spear origin=4.25 release=[] impact_caster=[4.25] damage=[12]
+BOUNDARY mace origin=3.6 release=[] impact_caster=[3.59999990463257] damage=[19]
+ERROR: mace radius 3.60 target hit count 1
+   at: push_error (core/variant/variant_utility.cpp:1023)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_expansion_test.gd:57)
+       [1] _run (res://tests/combat_boundary_test.gd:47)
+       [2] cast_at (res://tests/combat_boundary_test.gd:99)
+       [3] ticks (res://tests/combat_expansion_test.gd:61)
+BOUNDARY mace origin=4.0 release=[] impact_caster=[4.0] damage=[19]
+ERROR: mace radius 4.00 target hit count 1
+   at: push_error (core/variant/variant_utility.cpp:1023)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_expansion_test.gd:57)
+       [1] _run (res://tests/combat_boundary_test.gd:47)
+       [2] cast_at (res://tests/combat_boundary_test.gd:99)
+       [3] ticks (res://tests/combat_expansion_test.gd:61)
+BOUNDARY mace origin=4.25 release=[] impact_caster=[4.25] damage=[19]
+BOUNDARY bow origin=3.6 release=[] impact_caster=[] damage=[]
+BOUNDARY bow origin=4.0 release=[] impact_caster=[] damage=[]
+BOUNDARY bow origin=4.25 release=[4.25] impact_caster=[4.25] damage=[10]
+BOUNDARY staff origin=3.6 release=[] impact_caster=[] damage=[]
+BOUNDARY staff origin=4.0 release=[] impact_caster=[] damage=[]
+BOUNDARY staff origin=4.25 release=[] impact_caster=[4.25] damage=[16]
+BOUNDARY volley origin=3.6 release=[] impact_caster=[] damage=[]
+BOUNDARY volley origin=4.0 release=[] impact_caster=[] damage=[]
+BOUNDARY volley origin=4.25 release=[] impact_caster=[4.25, 4.25, 4.25] damage=[9, 9, 9]
+BOUNDARY ember origin=3.6 release=[] impact_caster=[] damage=[]
+BOUNDARY ember origin=4.0 release=[] impact_caster=[] damage=[]
+BOUNDARY ember origin=4.25 release=[4.25] impact_caster=[4.25] damage=[16]
+BOUNDARY piercing_arrow origin=3.6 release=[] impact_caster=[] damage=[]
+BOUNDARY piercing_arrow origin=4.0 release=[] impact_caster=[] damage=[]
+BOUNDARY piercing_arrow origin=4.25 release=[4.25] impact_caster=[4.25] damage=[14]
+BOUNDARY rush origin=3.15 release=[] impact_caster=[3.45000004768372] damage=[13]
+ERROR: rush starting inside can hit only after leaving
+   at: push_error (core/variant/variant_utility.cpp:1023)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_expansion_test.gd:57)
+       [1] _run (res://tests/combat_boundary_test.gd:49)
+       [2] cast_at (res://tests/combat_boundary_test.gd:99)
+       [3] ticks (res://tests/combat_expansion_test.gd:61)
+BOUNDARY volley origin=4.55 release=[4.4532675743103] impact_caster=[3.45326828956604] damage=[9]
+BOUNDARY volley origin=3.55 release=[] impact_caster=[] damage=[]
+BOUNDARY piercing_arrow origin=4.55 release=[4.55000019073486] impact_caster=[3.55000042915344] damage=[14]
+BOUNDARY piercing_arrow origin=3.55 release=[] impact_caster=[] damage=[]
+BOUNDARY ember origin=4.55 release=[4.55000019073486] impact_caster=[3.55000042915344] damage=[16]
+BOUNDARY ember origin=3.55 release=[] impact_caster=[] damage=[]
+BOUNDARY bow origin=4.55 release=[4.55000019073486] impact_caster=[3.55000042915344] damage=[10]
+BOUNDARY bow origin=3.55 release=[] impact_caster=[] damage=[]
+BOUNDARY staff origin=4.55 release=[4.55000019073486] impact_caster=[3.55000042915344] damage=[16]
+BOUNDARY staff origin=3.55 release=[] impact_caster=[] damage=[]
+BOUNDARY ember origin=3.6 release=[] impact_caster=[] damage=[]
+BOUNDARY ember origin=4.25 release=[4.25] impact_caster=[4.25] damage=[16]
+CRITICAL agility=97->137 power=100 chance=100 hit_damage=[150, 150]
+ERROR: same power 100 critical immediately changes 150 to 190
+   at: push_error (core/variant/variant_utility.cpp:1023)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_expansion_test.gd:57)
+       [1] critical_growth (res://tests/combat_boundary_test.gd:142)
+       [2] ticks (res://tests/combat_expansion_test.gd:61)
+COMBAT_BOUNDARY checks=85 failures=14
+WARNING: 13 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 3 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:822)

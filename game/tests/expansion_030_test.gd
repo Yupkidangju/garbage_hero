@@ -34,7 +34,9 @@ func open_slot(name: String) -> bool:
 func _cache_and_elite() -> void:
 	if not open_slot("cache"):
 		return
-	check(session._data.schema == 3 and session.ui_state().quests.size() == 24, "current save and treasure quests")
+	check(session._data.schema == Slot.SCHEMA and session.ui_state().quests.size() == 30, "current save and regional quests")
+	session.service_query = func(): return {"id":"elder"}
+	check(session.act("accept_quest", {"quest":18}), "take forest treasure assignment")
 	check(not session.open_cache(0, 0, "0:cache_grotto", Vector3.ZERO), "town has no field cache")
 	check(session.act("depart", {"region":0, "difficulty":0}), "travel to forest")
 	check(session.discover(0, 0, "0:grotto") and session._data.quest_history.landmarks["0"].has("0:grotto"), "new grotto discovery is a valid persisted landmark")
@@ -63,6 +65,7 @@ func _cache_and_elite() -> void:
 	check(after.coins == 19 and after.progression.xp == 12 and after.routes[0].trace == 1 and after.routes[0].drops.size() == 3, "elite doubles XP with one trace and guaranteed item")
 	check(not session.record_kill(0, 0, "normal", "elite-run-1", Vector3.ZERO, {"elite":true}) and session._data == after, "duplicate elite cannot duplicate loot")
 	check(open_slot("cache"), "reopen received cache")
+	session.service_query = func(): return {"id":"elder"}
 	check(not session.open_cache(0, 0, "0:cache_grotto", Vector3.ZERO), "cannot open field reward from town")
 	check(session.act("claim", {"quest":18}) and not session.act("claim", {"quest":18}), "side reward paid once")
 	check(session.act("depart", {"region":0, "difficulty":0}), "revisit same cycle")
@@ -81,7 +84,15 @@ func _v2_preservation() -> void:
 	check(session.act("return", {}), "return predecessor to town")
 	var previous: Dictionary = session._data.duplicate(true)
 	previous.schema = 2
-	previous.erase("cache_cycles")
+	previous.routes.resize(24)
+	for route: Dictionary in previous.routes:
+		route.erase("potion_drops")
+	for key in ["cache_cycles", "field_rng", "field_merchant", "tutorial_design", "accepted", "repeat_quests", "quest_rng", "difficulty_selected", "potions"]:
+		previous.erase(key)
+	previous.progression.erase("job")
+	previous.progression.attributes.erase("intelligence")
+	previous.progression.ranks.erase("brace")
+	previous.progression.loadout[1] = ""
 	previous.claimed.resize(18)
 	previous.quest_history.erase("caches")
 	var folder: String = temporary.get_current_dir().path_join("legacy2")
@@ -95,9 +106,14 @@ func _v2_preservation() -> void:
 		var f := FileAccess.open(folder.path_join("slot-v2-%d.sav" % bank), FileAccess.WRITE)
 		f.store_buffer(raw)
 		f.close()
-	check(open_slot("legacy2"), "load schema2")
-	check(session._data.schema == 3 and session._data.progression == previous.progression, "schema2 XP points loadout retained")
-	check(session._data.routes == previous.routes and session._data.rng == previous.rng and session._data.equipped == previous.equipped, "schema2 items receipts routes RNG unchanged")
+	if not check(open_slot("legacy2"), "load schema2"):
+		return
+	var expected_growth: Dictionary = previous.progression.duplicate(true)
+	expected_growth.job = "warrior"
+	expected_growth.attributes.intelligence = 0
+	expected_growth.ranks.brace = 1
+	check(session._data.schema == Slot.SCHEMA and session._data.progression == expected_growth, "schema2 XP points loadout retained plus new warrior traits")
+	check(session._data.routes.size() == 30 and session._data.routes.slice(0, 24) == previous.routes and session._data.rng == previous.rng and session._data.equipped == previous.equipped, "schema2 items receipts routes RNG unchanged")
 	for bank in 2:
 		check(FileAccess.get_file_as_bytes(folder.path_join("slot-v2-%d.sav" % bank)) == raw, "prior generation bytes preserved")
 	check(session._data.claimed.slice(0,18) == previous.claimed and session._data.claimed.size() == 24, "old claims preserved and new quests appended")

@@ -45,10 +45,10 @@ func _ready() -> void:
 func _start() -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = 0
-	for id in 88:
+	for id in Loot.BLUEPRINTS.size():
 		assets_valid = assets_valid and ResourceLoader.exists("res://assets/ui/items/item_%03d.png" % id)
 		assets_valid = assets_valid and ResourceLoader.exists("res://assets/models/items/item_%03d.glb" % id)
-	assets_valid = assets_valid and Loot.BLUEPRINTS.size() == 88
+	assets_valid = assets_valid and Loot.BLUEPRINTS.size() == 90
 	main.session._data.routes[22].cleared = true
 	main.session._data.routes[23].phase = "boss"
 	main.session._data.first_merge = true
@@ -116,8 +116,10 @@ func _process(_delta: float) -> void:
 		"warmup_s":warmup, "sample_s":measure, "frames":frames.size(),
 		"min_actors":minimum_actors,"max_actors":maximum_actors,
 		"median_ms":frames[frames.size()/2],"p95_ms":frames[ceili(frames.size()*0.95)-1],
+		"p99_ms":frames[ceili(frames.size()*0.99)-1],
 		"debug_build":OS.is_debug_build(),"editor_binary":OS.has_feature("editor"),
 		"version":ProjectSettings.get_setting("application/config/version"),
+		"difficulty_rank":main.difficulty,
 		"assets_valid":assets_valid,"action_signals":cues}
 	_complete(result, 0 if assets_valid and minimum_actors == ACTORS and maximum_actors == ACTORS else 3)
 

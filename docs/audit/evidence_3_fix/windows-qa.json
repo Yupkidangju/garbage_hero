@@ -1,0 +1,68 @@
+{
+  "date_kst": "2026-12-05",
+  "engine": "4.7.2.stable.official.ed1daf0bf",
+  "build_command": "python scripts/build.py --target windows --output dist/audit3-remediation --test --smoke",
+  "release_archive_sha256": "e9bdcbfe8e7f458b95df38b14c2584e7d235bc502366d0eaf792b5f1c760b53c",
+  "preliminary_functional_qa": {
+    "passed": 35,
+    "total": 36,
+    "failures": [
+      "tests/retry_cleave.gd"
+    ],
+    "retry_fixture_after_relocation": [
+      "tests/retry_cleave.gd",
+      0,
+      0,
+      true,
+      []
+    ]
+  },
+  "final_run": {
+    "exit_code": 0,
+    "qa_scripts": [
+      "game/tests/session_test.gd",
+      "game/tests/progression_test.gd",
+      "game/tests/equipment_test.gd",
+      "game/tests/quest_book_test.gd",
+      "game/tests/appraisal_test.gd",
+      "tests/title_flow.gd",
+      "game/tests/expansion_session_test.gd",
+      "game/tests/arsenal_test.gd",
+      "game/tests/world_test.gd",
+      "game/tests/expansion_030_test.gd",
+      "game/tests/item_expansion_test.gd",
+      "game/tests/content_030_test.gd",
+      "game/tests/ecology_test.gd",
+      "game/tests/combat_expansion_test.gd",
+      "game/tests/combat_boundary_test.gd",
+      "game/tests/world_traversal_test.gd",
+      "game/tests/terrain_query_test.gd",
+      "game/tests/mark_geometry_test.gd",
+      "game/tests/player_test.gd",
+      "game/tests/enemy_test.gd",
+      "game/tests/save_guard_test.gd",
+      "game/tests/audit_regression_test.gd",
+      "tests/retry_cleave.gd",
+      "tests/mixed_groups.gd",
+      "tests/forest_paths.gd",
+      "tests/progression_input.gd",
+      "tests/area_map.gd",
+      "tests/audio_shutdown.gd",
+      "tests/ui_030.gd",
+      "tests/ui_workshop.gd",
+      "tests/ui_workshop_wide.gd",
+      "tests/ui_hint_stability.gd",
+      "tests/ui_workshop_review.gd",
+      "tests/field_services_input.gd",
+      "tests/jobs_combat.gd",
+      "tests/expedition_layout.gd"
+    ],
+    "benchmark_cancel_verified": true,
+    "packaged_title_relaunch_verified": true,
+    "packed_glyphs_52_of_52": true,
+    "engine_errors": 0
+  },
+  "source_manifest_sha256": "63c4e76cb32dfd37dfe87f9bea1d3fc55d6a3779ae0143d6e45236439f30f8a0",
+  "inputs_count": 1468,
+  "changed_while_building": []
+}

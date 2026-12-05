@@ -1,0 +1,4 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+F037 legacy bank=0 source_sha=a368a23c150f7cfc109ffb5dd9689137ceda5bade974679da3a65f9465fb64f3 old_seq=3 old_route=0 summary=ready new_seq=4 job=warrior defaults=true preserved_payload=true both_sha_same=true restarted=true
+F037 legacy bank=1 source_sha=582974ed1c101ae3c53eb25725a5bf0718a738c67a3218ffb97080aa347a0add old_seq=4 old_route=-1 summary=ready new_seq=5 job=warrior defaults=true preserved_payload=true both_sha_same=true restarted=true

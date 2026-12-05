@@ -2,8 +2,9 @@ extends RefCounted
 
 const S = preload("res://scripts/hud_style.gd")
 const Graph = preload("res://scripts/hud_skill_graph.gd")
+const Growth = preload("res://data/progression.gd")
 const SLOT_ACTIONS = ["hook","spin","slam"]
-const ATTRIBUTES = ["strength","vitality","agility"]
+const ATTRIBUTES = Growth.ATTRIBUTES
 
 static func stats_text(stats: Dictionary) -> String:
 	return S.t("hero_stats") % [int(stats.get("atk",0)),int(stats.get("defense",0)),int(stats.get("max_hp",100)),int(stats.get("crit",0)),float(stats.get("speed",0))]
@@ -12,7 +13,7 @@ static func render(hud) -> void:
 	var growth: Dictionary = hud.info.get("progression",{})
 	var summary: HBoxContainer = hud._row(hud.body,14)
 	hud._image(summary,"res://assets/ui/glyphs/experience.svg",Vector2(28,28))
-	var level: Label = hud._label(summary,S.t("level") % int(growth.get("level",1)),23,S.GOLD,true)
+	var level: Label = hud._label(summary,Growth.caption("JOB_"+str(growth.get("job","warrior")))+" · "+S.t("level") % int(growth.get("level",1)),23,S.GOLD,true)
 	level.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var current := int(growth.get("xp",0))
 	var next := int(growth.get("xp_next",0))
@@ -33,15 +34,16 @@ static func _attributes(hud, growth: Dictionary, points: int) -> void:
 		hud.body.add_child(card)
 		var row: HBoxContainer = hud._row(card,14)
 		var image: TextureRect = hud._image(row,"",Vector2(52,52))
-		image.texture = S.glyph(id)
+		image.texture = S.glyph("staff" if id=="intelligence" else id)
 		var col: VBoxContainer = hud._col(row,1)
 		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var value := int(growth.get("attributes",{}).get(id,0))
-		hud._label(col,"%s   %d" % [S.t(id),value],21,S.PAPER,true)
-		hud._label(col,S.t(id+"_gain"),16,S.MUTED,false,true)
+		hud._label(col,"%s   %d" % [Growth.caption(id) if id=="intelligence" else S.t(id),value],21,S.PAPER,true)
+		hud._label(col,S.t("vitality_gain") if id=="vitality" else Growth.caption(id+"_gain"),16,S.MUTED,false,true)
 		hud._button(row,S.t("allocate"),hud._act.bind("allocate_stat",{"stat":id}),"Allocate"+id,false,points<1)
 	hud._label(hud.body,S.t("combat_stats"),17,S.GOLD,true)
 	hud.Shell.stats(hud,hud.body,totals)
+	hud._label(hud.body,Growth.caption("MAGIC_TOTALS")%[int(totals.get("spell_power",0)),int(totals.get("max_mp",30))],16,S.MUTED)
 
 static func _select(hud, id: String) -> void:
 	hud.selected_skill = id
@@ -69,7 +71,8 @@ static func _tree(hud, growth: Dictionary) -> void:
 		var caption := S.t("learn" if rank==0 else "upgrade")%int(selected.cost)
 		hud._button(detail,caption,hud._act.bind("learn_skill",{"skill":id}),"LearnSkill",true,not bool(selected.can_learn))
 	var demonstration: HBoxContainer = hud._row(detail,8)
-	var crest: TextureRect = hud._image(demonstration,"res://assets/ui/skills/%s.png"%id,Vector2(146,196))
+	var crest: TextureRect = hud._image(demonstration,"",Vector2(146,196))
+	crest.texture = S.skill_art(id)
 	crest.name = "SkillIllustration"
 	var build: Dictionary = hud._preview_build()
 	var ranks: Dictionary = build.get("progression",{}).get("ranks",{}).duplicate()
@@ -89,7 +92,7 @@ static func _tree(hud, growth: Dictionary) -> void:
 		if not parent_id.is_empty() and by_id.has(parent_id):
 			requirement += "   ·   "+S.t("learn_parent")%str(by_id[parent_id].name)
 		hud._label(detail,requirement,15,S.MUTED,false,true)
-	else:
+	elif maximum>1:
 		hud._label(detail,S.t("rank_max")%int(selected.damage_percent),16,S.MINT,false,true)
 
 static func _loadout(hud, parent: Control, growth: Dictionary, selected: Dictionary) -> void:
@@ -117,7 +120,7 @@ static func _loadout(hud, parent: Control, growth: Dictionary, selected: Diction
 		b.accessibility_name = b.tooltip_text
 		var badge: Label = hud._label(b,key,12,S.GOLD,true)
 		badge.position = Vector2(7,2)
-		var name_label: Label = hud._label(b,S.t("short_"+assigned) if not assigned.is_empty() else S.t("empty_slot"),11,S.PAPER)
+		var name_label: Label = hud._label(b,S.skill_label(assigned) if not assigned.is_empty() else S.t("empty_slot"),11,S.PAPER)
 		name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		name_label.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 		name_label.offset_top = -(label_h + 4)

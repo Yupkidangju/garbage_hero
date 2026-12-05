@@ -37,7 +37,7 @@ func _levels_and_stats() -> void:
 	check(not Growth.allocate(p, "luck") and p == before_invalid, "unknown attribute preserves points")
 	check(Growth.allocate(p, "strength") and Growth.allocate(p, "vitality") and Growth.allocate(p, "agility"), "spend earned attributes")
 	var base := Growth.stats(p, {})
-	check(base == {"atk":6, "defense":0, "crit":1, "max_hp":110, "speed":5.0, "effects":{}}, "unarmed hero with three allocated stats")
+	check(base == {"atk":6, "spell_power":4,"max_mp":30,"defense":0, "crit":1,"crit_damage_multiplier":1.5, "max_hp":110, "speed":5.0, "effects":{}}, "unarmed hero with three allocated stats")
 	var geared := Growth.stats(p, {"atk":13, "crit":100, "defense":2, "max_hp":20, "speed":0.35})
 	check(geared.atk == 15 and geared.crit == 100 and geared.defense == 2 and geared.max_hp == 130 and is_equal_approx(geared.speed, 5.35), "equipment totals and critical cap")
 	var overlapped := Growth.fresh()
@@ -66,7 +66,7 @@ func _tree_and_loadout() -> void:
 	var remaining: int = p.skill_points
 	check(not Growth.learn(p, "volley") and p.skill_points == remaining, "no point lost at max rank")
 	var view := Growth.describe(p)
-	check(view.catalog.size() == 6, "all skills in UI")
+	check(view.catalog.size() == 7, "six shared skills and one class skill in UI")
 	for row: Dictionary in view.catalog:
 		check(not row.name.is_empty() and not row.description.is_empty() and row.rank == p.ranks[row.id], "skill details for %s" % row.id)
 		if row.id == "volley":
@@ -111,7 +111,20 @@ func _legacy_and_validation() -> void:
 	corrupt = former.duplicate(true)
 	corrupt.xp = Growth.describe(corrupt).xp_next
 	check(not Growth.valid(corrupt), "XP equal to threshold requires a level gain")
-	check(Growth.from_legacy(false, false) == Growth.fresh(), "legacy slot without milestones has fresh progression")
+	# 구버전 선형 XP 계산이 int64 안에 드는 끝값을 수치 대조군으로 사용한다.
+	@warning_ignore("integer_division")
+	var last_earned: int = (Growth.INT64_MAX - 30) / 15
+	var wide := Growth.fresh()
+	wide.level = last_earned + 1
+	wide.skill_points = last_earned
+	wide.attributes.vitality = last_earned * 3
+	check(Growth.valid(wide) and Growth.describe(wide).xp_next == Growth.INT64_MAX, "valid representable legacy ledger never wraps quadratic display XP")
+	check(Growth.stats(wide, {}).max_hp == Growth.INT64_MAX, "large invested vitality saturates HP at its representable limit")
+	wide.level += 1
+	wide.stat_points += 3
+	wide.skill_points += 1
+	check(not Growth.valid(wide), "reject legacy level whose 64-bit writer threshold overflowed")
+	check(Growth.from_legacy(false, false).loadout == ["hook","",""] and Growth.from_legacy(false,false).ranks==Growth.fresh().ranks, "legacy empty keys preserved and job skill granted")
 
 
 func _rank_gate_and_resume() -> void:

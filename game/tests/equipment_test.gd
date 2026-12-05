@@ -15,6 +15,7 @@ func check(condition: bool, label: String) -> bool:
 
 func _initialize() -> void:
 	_catalog()
+	_affinity()
 	_shop_and_swap()
 	_wearable_fusion()
 	print("Equipment tests: %d checks, %d failures." % [checks, failures])
@@ -38,18 +39,50 @@ func _catalog() -> void:
 			found[design] = true
 			if design in local:
 				local_count += 1
-		check(found.size() == 11 + local.size() and found.has_all(Loot.TOWN_DESIGNS) and found.has_all(local),
+		check(found.size() == 13 + local.size() and found.has_all(Loot.TOWN_DESIGNS) and found.has_all(local),
 			"region %d drops every common, regional design and regional artifact" % region)
 		check(local_count > 1650 and local_count < 1950, "region %d samples expected 40/60 common/regional split" % region)
 	for design in Loot.BLUEPRINTS.size():
 		for grade in 7:
-			var generated := Loot.describe(Loot.weapon(1, design, grade, rng))
+			var item := Loot.weapon(1, design, grade, rng)
+			item.identified = true
+			var generated := Loot.describe(item)
 			check(not generated.name.is_empty() and not generated.type_name.is_empty() and not generated.stat_text.is_empty()
 				and not generated.next_stat_text.is_empty(), "localized item %d grade %d" % [design,grade])
 	var legacy_traveler := {"available":true,"region":4,"sold":true,"price":18}
 	var legacy_stock := Equipment.offers("traveler", legacy_traveler)
 	check(legacy_stock.size() == 12 and legacy_stock[0].sold and not legacy_stock[1].sold and not legacy_stock[2].sold,
 		"schema-1 traveler preserves previously sold regional sword")
+
+func _affinity() -> void:
+	var heavy := Loot.starter_item(4,11)
+	var cloth := Loot.starter_item(5,88)
+	var light := Loot.starter_item(6,89)
+	for job in ["warrior","mage","archer"]:
+		var growth := Equipment.Growth.fresh(job)
+		var data := {"progression":growth, "equipped":Loot.starter_item(1,Equipment.starter_weapon(job)), "gear_slots":{"armor":heavy}}
+		var worn := Equipment.slots(data)
+		var original := data.duplicate(true)
+		var heavy_stats := Equipment.Growth.stats(growth, Equipment.bonuses(data))
+		var light_stats := Equipment.compared_stats(light, worn, growth)
+		var cloth_stats := Equipment.compared_stats(cloth, worn, growth)
+		check(data == original, "comparison preserves items and rolled values " + job)
+		check(heavy_stats.defense > light_stats.defense and light_stats.defense > cloth_stats.defense, "starter armor types retain protection tradeoff " + job)
+		var preferred := Equipment.bonuses(data)
+		check(is_equal_approx(preferred.weapon_factor,1.0), "preferred starter weapon " + job)
+		if job == "mage":
+			check(cloth_stats.spell_power > heavy_stats.spell_power, "mage's cloth increases spell damage above heavy armor")
+		if job == "archer":
+			check(is_equal_approx(light_stats.speed,5.4) and is_equal_approx(heavy_stats.speed,4.4), "archer speed after equipment choice")
+		if job == "warrior":
+			check(is_equal_approx(preferred.defense_factor,1.15), "warrior heavy armor proficiency")
+		var other := Loot.starter_item(7, 8 if job == "warrior" else 0)
+		var before_equip := Equipment.compared_stats(other, worn, growth)
+		data.bag = [other]
+		check(Equipment.equip(data,other).is_empty(), "other-class weapon remains equippable " + job)
+		var bonuses := Equipment.bonuses(data)
+		check(is_equal_approx(bonuses.weapon_factor,0.75), "other-class damage factor " + job)
+		check(before_equip == Equipment.Growth.stats(growth,bonuses), "displayed and used post-equip attributes agree " + job)
 
 func _shop_and_swap() -> void:
 	var temp := DirAccess.create_temp("garbagehero-equipment")
@@ -60,7 +93,7 @@ func _shop_and_swap() -> void:
 	game._data.coins = 2000
 	check(game.act("auto", {"enabled":false}), "manual inventory")
 	var ui := game.ui_state()
-	check(ui.offers.shop.size() == 11 and ui.offers.traveler.is_empty(), "11 available permanent offers")
+	check(ui.offers.shop.size() == 13 and ui.offers.traveler.is_empty(), "13 available permanent offers include all three starter armors")
 	var ids := {}
 	for product in ui.offers.shop:
 		var before: int = game._data.coins

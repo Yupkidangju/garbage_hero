@@ -1,0 +1,19 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+UI030_CHECK 1 PASS prepared a real unidentified legendary
+UI030_CHECK 2 PASS departure creates vendor stock
+UI030_CHECK 3 PASS camp marked before merchant discovery
+UI030_CHECK 4 PASS remote services denied
+UI030_CHECK 5 PASS F refuses conversation in combat
+UI030_CHECK 6 PASS combat also hides healer shortcut from the open inventory
+UI030_CHECK 7 PASS F opens healer in peaceful field
+UI030_CHECK 8 PASS failed save restores both quoted coins and live HP
+UI030_CHECK 9 PASS quoted price and full heal applied once
+UI030_CHECK 10 PASS full HP cannot cause a second charge
+UI030_CHECK 11 PASS F opens the encountered field merchant
+UI030_CHECK 12 PASS discovered merchant appears at its actual anchor
+UI030_CHECK 13 PASS purchase charges once and depletes field stock
+UI030_CHECK 14 PASS field appraisal charges 20 and removes only the identified item from the queue
+UI030_CHECK 15 PASS stale open shop refuses sale after leaving vendor
+UI030_CHECK 16 PASS field merchant buys selected item
+FIELD_SERVICES 16 checks, 0 failures, 10 clicks

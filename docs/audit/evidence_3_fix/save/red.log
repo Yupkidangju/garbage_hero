@@ -1,0 +1,11 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+DBG-F025 original level=999 xp=9 title=legacy
+DBG-F025 resume level=999 xp=0 points=2981/996 ranks={ "hook": 1, "spin": 0, "slam": 0, "volley": 2, "nova": 0, "rush": 0, &"ember": 1 } loadout=["hook", "", "volley"] enemy_receipt=1f2d7ce02df6fc970e965bb0-1 both_original_sha256=["935052a8e98660c8758ba56ac2fc38479c0501225d4164a3a8506b5b549b9aaf", "1f4cbef0a9cd3048b493506fe81b3e52cb0ae2fca4689dc155f8c627520ec300"]
+DBG-F025 original level=1000 xp=9 title=damaged
+ERROR: title must offer legacy inheritance at level 1000
+   at: push_error (core/variant/variant_utility.cpp:1023)
+   GDScript backtrace (most recent call first):
+       [0] check (D:/godot/garbagehero/tests/title_flow.gd:16)
+       [1] legacy_level_boundaries (D:/godot/garbagehero/tests/title_flow.gd:158)
+       [2] open_title (D:/godot/garbagehero/tests/title_flow.gd:26)

@@ -1,0 +1,4 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+Vulkan 1.3.262 - Forward+ - Using Device #0: AMD - AMD Radeon 780M Graphics
+
+FIELD_PERFORMANCE {"action_signals":{"hit":140,"hook":1,"hurt":48,"slam":1,"spin":2,"swing1":46,"swing2":14},"assets_valid":true,"debug_build":false,"editor_binary":false,"frames":2386,"gpu":"AMD Radeon 780M Graphics","max_actors":41,"median_ms":13.589,"min_actors":41,"p95_ms":17.776,"p99_ms":20.355,"renderer":"forward_plus","sample_s":30.0,"size":"(1920, 1080)","version":"0.4.1","warmup_s":10.0}

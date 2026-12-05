@@ -1,11 +1,13 @@
 extends MeshInstance3D
 
 signal struck(enemy: Node3D)
+signal burst(at: Vector3)
 
 static var _meshes := {}
 var _direction: Vector3
 var _speed: float
 var _remaining: float
+var _explosive := false
 var preview_mode := false
 var _pierce_remaining := 0
 var _excluded: Array[RID] = []
@@ -17,6 +19,7 @@ func launch(style: String, origin: Vector3, direction: Vector3, speed: float, re
 	_direction = direction.normalized()
 	_speed = speed
 	_remaining = reach
+	_explosive = style == "ember"
 	_pierce_remaining = clampi(pierce,0,3)
 	_excluded = excluded.duplicate()
 	global_position = origin
@@ -44,6 +47,10 @@ func advance(delta: float) -> void:
 			if hit.is_empty():
 				break
 			global_position = hit.position
+			if _explosive:
+				burst.emit(global_position)
+				queue_free()
+				return
 			var enemy := hit.collider as Node3D
 			if enemy == null or not enemy.is_in_group("enemies"):
 				queue_free()
@@ -58,19 +65,21 @@ func advance(delta: float) -> void:
 	global_position = destination
 	_remaining -= step
 	if _remaining <= 0.0:
+		if _explosive:
+			burst.emit(global_position)
 		queue_free()
 
 
 static func _make_mesh(style: String) -> ArrayMesh:
 	var builder := SurfaceTool.new()
 	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
-	if style == "bow":
+	if style in ["bow","piercing_arrow"]:
 		_facets(builder, -0.30, -0.13, 0.0, 0.068, Color("#ffd078"))
 		_facets(builder, -0.13, -0.10, 0.068, 0.018, Color("#f8e7bf"))
 		_facets(builder, -0.10, 0.30, 0.018, 0.018, Color("#a87542"))
 		_facets(builder, 0.22, 0.36, 0.022, 0.065, Color("#f2aa55"))
 	else:
-		var color := Color("#71e9ff") if style == "staff" else Color("#ffcb78")
+		var color := Color("#ff723d") if style == "ember" else (Color("#71e9ff") if style == "staff" else Color("#ffcb78"))
 		var width := 0.115 if style == "staff" else 0.079
 		_facets(builder, -0.26, 0.0, 0.0, width, color.lightened(0.45))
 		_facets(builder, 0.0, 0.33, width, 0.0, color.darkened(0.18))

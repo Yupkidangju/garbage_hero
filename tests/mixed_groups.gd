@@ -5,6 +5,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var slot := DirAccess.create_temp("garbagehero-formations")
+	ProjectSettings.set_setting("garbage_hero/test_auto_start", true)
 	OS.set_environment("GARBAGEHERO_SAVE_DIR", slot.get_current_dir())
 	var main = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)

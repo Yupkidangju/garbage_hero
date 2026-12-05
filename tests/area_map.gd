@@ -7,6 +7,7 @@ var game
 
 func _initialize() -> void:
 	files = DirAccess.create_temp("garbagehero-area-map")
+	ProjectSettings.set_setting("garbage_hero/test_auto_start", true)
 	OS.set_environment("GARBAGEHERO_SAVE_DIR", files.get_current_dir().path_join("save"))
 	OS.set_environment("GARBAGEHERO_SETTINGS_PATH", files.get_current_dir().path_join("settings.cfg"))
 	root.size = Vector2i(1280,720)

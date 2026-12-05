@@ -1,0 +1,73 @@
+--- a/game/scripts/enemy.gd
++++ b/game/scripts/enemy.gd
+@@ -61,6 +61,11 @@
+ var support_charges := 3
+ var returning := false
+ var _max_mark_end := 0.0
++var _level_floor: StaticBody3D
++var _rest_query: PhysicsShapeQueryParameters3D
++var _settled_position := Vector3.INF
++var _settled_velocity := Vector3.ZERO
++var _settled_floor_transform := Transform3D.IDENTITY
+ 
+ func setup(area:int, rank:int, category:String, variant:int, id:String) -> void:
+ 	region = clampi(area,0,5)
+@@ -95,6 +100,8 @@
+ 	add_to_group("enemies")
+ 	home = global_position
+ 	terrain = get_tree().get_first_node_in_group("world")
++	if is_instance_valid(terrain):
++		_level_floor = terrain.get_node_or_null("Landscape/LevelTerrainCollision") as StaticBody3D
+ 	collision_layer = 4
+ 	collision_mask = 1|2|4
+ 	floor_snap_length = .35
+@@ -187,7 +194,7 @@
+ 	bound_motion(delta)
+ 	var had_motion := Vector2(velocity.x,velocity.z).length()>.2
+ 	var before := global_position
+-	move_and_slide()
++	_slide_on_terrain()
+ 	if had_motion and flat(global_position-before).length()<delta*.16:
+ 		stride_blocked = .7
+ 	else:
+@@ -200,6 +207,40 @@
+ 				ice_pillar.queue_free()
+ 				ice_pillar=null
+ 				break
++
++func _slide_on_terrain() -> void:
++	var at := global_position
++	var resting := velocity == Vector3(0,-.1,0) and is_on_floor_only() and is_instance_valid(_level_floor)
++	if resting and _can_reuse_level_contact(at):
++		velocity = _settled_velocity
++		return
++	move_and_slide()
++	_settled_position = Vector3.INF
++	if not resting or at != global_position or not is_on_floor_only() or get_slide_collision_count()!=1:
++		return
++	var contact := get_slide_collision(0)
++	if contact.get_collider() != _level_floor or not contact.get_normal().is_equal_approx(Vector3.UP):
++		return
++	if not _rest_query:
++		_rest_query = PhysicsShapeQueryParameters3D.new()
++		_rest_query.exclude = [get_rid(),_level_floor.get_rid()]
++	_settled_floor_transform = _level_floor.global_transform
++	_settled_position = at
++	_settled_velocity = velocity
++
++func _can_reuse_level_contact(at: Vector3) -> bool:
++	if _settled_position != at or not _rest_query or not is_instance_valid(_level_floor):
++		return false
++	if not _level_floor.is_inside_tree() or _level_floor.global_transform != _settled_floor_transform or not (_level_floor.collision_layer & collision_mask):
++		return false
++	if _level_floor.constant_linear_velocity != Vector3.ZERO or _level_floor.constant_angular_velocity != Vector3.ZERO:
++		return false
++	# 직전 엔진 접촉이 같은 위치를 반환한 고정 평면이다. 다른 몸체가 다가오면 즉시 원래 회복·충돌 검사를 수행한다.
++	_rest_query.shape = collider.shape
++	_rest_query.transform = collider.global_transform
++	_rest_query.collision_mask = collision_mask
++	_rest_query.margin = 2.0*safe_margin
++	return get_world_3d().direct_space_state.intersect_shape(_rest_query,1).is_empty()
+ 
+ func bound_motion(delta:float) -> void:
+ 	if delta<=0:

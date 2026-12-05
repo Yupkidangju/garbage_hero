@@ -3,6 +3,12 @@
 [resource]
 locale = "ko"
 messages = {
+"repeat_species_name": "[반복] %s의 지정 사냥",
+"repeat_species_goal": "수락 후 %s %d마리를 처치하세요.",
+"repeat_district_name": "[반복] %s의 길목 정리",
+"repeat_district_goal": "수락 후 %s에서 일반 몬스터 %d마리를 처치하세요.",
+"repeat_patrol_name": "[반복] %s의 순찰",
+"repeat_patrol_goal": "수락 후 ‘%s’와 ‘%s’에 들르세요. 순서는 자유입니다.",
 "treasure_name": "%s의 잊힌 보물",
 "treasure_goal": "%s의 동굴·폐허·전망대 중 한 곳에서 보물상자를 열어 보세요.",
 &"level_name": "견습 수리공의 첫 원정",

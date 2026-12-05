@@ -1,0 +1,57 @@
+[
+  {
+    "path": "game/project.godot",
+    "audit4": "9459d6f8e10f14e8542e60d05559c7f272afb3415e0c236ae0948ec90410908a",
+    "working": "9459d6f8e10f14e8542e60d05559c7f272afb3415e0c236ae0948ec90410908a"
+  },
+  {
+    "path": "game/scripts/runtime_benchmark.gd",
+    "audit4": "b5975ba7753005a8b502753d2b120e991cf1aa680778767c034b0ea3e35a36db",
+    "working": "b5975ba7753005a8b502753d2b120e991cf1aa680778767c034b0ea3e35a36db"
+  },
+  {
+    "path": "game/scripts/main.gd",
+    "audit4": "20dcdadef9d45a7d29fb9df6fe4aa6d5c8def8251050992f5ef69767338f266a",
+    "working": "20dcdadef9d45a7d29fb9df6fe4aa6d5c8def8251050992f5ef69767338f266a"
+  },
+  {
+    "path": "game/scripts/enemy.gd",
+    "audit4": "3b9ca5878e32494eb6ee47e8335772635faede954634d43eea76629c59865814",
+    "working": "3b9ca5878e32494eb6ee47e8335772635faede954634d43eea76629c59865814"
+  },
+  {
+    "path": "game/scripts/monster_attack.gd",
+    "audit4": "9bd62c42caf1f59790aae937c730fc1000e90c7e76a4cea656ea45a3f1de1cd5",
+    "working": "9bd62c42caf1f59790aae937c730fc1000e90c7e76a4cea656ea45a3f1de1cd5"
+  },
+  {
+    "path": "game/scripts/player.gd",
+    "audit4": "5025382b87fb404041d756f94df63112217b1445983d7f0266c556f4bb74fb51",
+    "working": "5025382b87fb404041d756f94df63112217b1445983d7f0266c556f4bb74fb51"
+  },
+  {
+    "path": "game/scripts/field_director.gd",
+    "audit4": "46ed63fd7153e47a7a699292ee1259e81ece8ee419cad17c0562ac4545e5e28b",
+    "working": "46ed63fd7153e47a7a699292ee1259e81ece8ee419cad17c0562ac4545e5e28b"
+  },
+  {
+    "path": "game/scripts/world.gd",
+    "audit4": "c9815f8f834b22ba3260c1a6afd598403038303d37c4b1f1a42179a5b961a46b",
+    "working": "c9815f8f834b22ba3260c1a6afd598403038303d37c4b1f1a42179a5b961a46b"
+  },
+  {
+    "path": "game/scripts/world/field_layout.gd",
+    "audit4": "db50485743d54811f5880a7b93321e16c760ee907f091a89221623dbbd8a20bc",
+    "working": "db50485743d54811f5880a7b93321e16c760ee907f091a89221623dbbd8a20bc"
+  },
+  {
+    "path": "game/scripts/world/landscape.gdshader",
+    "audit4": "718333b8dd0d7c819fc5db7e5fc947bc64517454cba057c590aeaed0c109395e",
+    "working": "718333b8dd0d7c819fc5db7e5fc947bc64517454cba057c590aeaed0c109395e"
+  },
+  {
+    "path": "game/data/monsters.gd",
+    "audit4": "a99d2ed68efcf78465375846c0913b03ec77fe57e41fd48efb8a4e699795896d",
+    "working": "a99d2ed68efcf78465375846c0913b03ec77fe57e41fd48efb8a4e699795896d"
+  }
+]

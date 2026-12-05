@@ -3,6 +3,7 @@ extends RefCounted
 const S = preload("res://scripts/hud_style.gd")
 const Equipment = preload("res://scripts/equipment.gd")
 const Loot = preload("res://data/loot_rules.gd")
+const PotionMenu = preload("res://scripts/hud_potion.gd")
 
 static func render(hud) -> void:
 	var bag: Array = hud.info.get("bag",[])
@@ -12,10 +13,13 @@ static func render(hud) -> void:
 	for piece in worn.values():
 		if not piece.is_empty(): count += 1
 	var tabs: HBoxContainer = hud._row(hud.body)
-	for entry in [["bag",S.t("bag_tab")],["equipped",S.t("worn_count")%count]]:
+	for entry in [["bag",S.t("bag_tab")],["equipped",S.t("worn_count")%count],["potion",S.t("potion_tab")]]:
 		var button: Button = hud._button(tabs,entry[1],hud._section_change.bind(entry[0]),"Tab"+str(entry[0]),hud.section==entry[0] or (hud.section=="" and entry[0]=="bag"))
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hud._button(tabs,S.t("skills"),hud.open_panel.bind("skills"),"OpenSkills")
+	if hud.section == "potion":
+		PotionMenu.inventory(hud)
+		return
 	var avatar: Control
 	var inventory: Control
 	var detail: Control
@@ -68,13 +72,13 @@ static func render_bag_results(hud, list_host: VBoxContainer, detail_host: VBoxC
 	var item := _grid(hud,list_host,shown,"BagItem")
 	var valid_ids: Array = []
 	for candidate in bag:
-		if not candidate.get("locked",false): valid_ids.append(int(candidate.id))
+		if not candidate.get("locked",false) and Loot.is_identified(candidate): valid_ids.append(int(candidate.id))
 	hud.materials = hud.materials.filter(func(id): return valid_ids.has(id))
 	if not item.is_empty():
 		hud._details(detail_host,item)
 		var actions: HBoxContainer = hud._row(detail_host)
 		var conflict: bool = item.get("slot","weapon")=="shield" and worn.get("weapon",{}).get("two_handed",false)
-		hud._button(actions,S.t("equip"),hud._act.bind("equip",{"id":item.id}),"Equip",true,conflict).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		hud._button(actions,S.t("equip"),hud._act.bind("equip",{"id":item.id}),"Equip",true,conflict or not Loot.is_identified(item)).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var lock_btn: Button = hud._button(actions,S.t("unlock" if item.locked else "lock"),hud._act.bind("lock",{"id":item.id}),"Lock")
 		lock_btn.icon = S.glyph("unlock" if item.locked else "lock")
 		lock_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -92,12 +96,13 @@ static func render_bag_results(hud, list_host: VBoxContainer, detail_host: VBoxC
 		for stored in chest:
 			if int(stored.get("design",-1))==int(item.design):
 				design_count += 1
-		hud._label(detail_host,S.t("design_quantity")%[design_count,fusion_count],15,S.MINT,false,true).name = "DesignQuantity"
+		if Loot.is_identified(item):
+			hud._label(detail_host,S.t("design_quantity")%[design_count,fusion_count],15,S.MINT,false,true).name = "DesignQuantity"
 	if not auto:
 		var reason: String = hud._material_reason(item,bag)
 		if not item.is_empty():
 			hud._button(detail_host,S.t("manual_remove" if hud.materials.has(hud.selected) else "manual_pick"),hud._toggle_material.bind(hud.selected),"Material",false,not reason.is_empty())
-			if int(item.grade)<6:
+			if int(item.grade)<6 and Loot.is_identified(item):
 				hud._label(detail_host,S.t("next_fusion")%str(item.get("next_stat_text","")),15,S.MUTED,false,true)
 		var materials: HBoxContainer = hud._row(detail_host,7)
 		for index in 3:

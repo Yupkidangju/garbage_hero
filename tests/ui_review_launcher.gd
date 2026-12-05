@@ -9,6 +9,7 @@ var sandbox: DirAccess
 
 func _ready() -> void:
 	sandbox = DirAccess.create_temp("garbagehero-menu-review")
+	ProjectSettings.set_setting("garbage_hero/test_auto_start", true)
 	OS.set_environment("GARBAGEHERO_SAVE_DIR",sandbox.get_current_dir().path_join("save"))
 	OS.set_environment("GARBAGEHERO_SETTINGS_PATH",sandbox.get_current_dir().path_join("settings.cfg"))
 	get_window().size = Vector2i(1280,720)

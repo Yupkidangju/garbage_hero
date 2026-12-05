@@ -1,0 +1,24 @@
+{
+	"action_signals": {
+		"hit": 120,
+		"hook": 1,
+		"hurt": 42,
+		"slam": 1,
+		"swing1": 42,
+		"swing2": 13
+	},
+	"assets_valid": true,
+	"debug_build": false,
+	"editor_binary": false,
+	"frames": 1283,
+	"gpu": "AMD Radeon 780M Graphics",
+	"max_actors": 41,
+	"median_ms": 18.034,
+	"min_actors": 41,
+	"p95_ms": 30.882,
+	"renderer": "forward_plus",
+	"sample_s": 25.0,
+	"size": "(1920, 1080)",
+	"version": "0.4.1",
+	"warmup_s": 10.0
+}

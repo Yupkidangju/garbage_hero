@@ -4,12 +4,13 @@ signal defeated(kind:String, spawn_id:String, pos:Vector3)
 signal cue(kind:String)
 
 const Book = preload("res://data/monsters.gd")
+const Difficulty = preload("res://data/difficulty_rules.gd")
 const Model = preload("res://scripts/monster_model.gd")
 const Mark = preload("res://scripts/monster_attack.gd")
 const SAFE_RADIUS := 4.0
 const NORMAL_LEASH := 18.0
 const BOSS_LEASH := 26.0
-const NORMAL_PURSUIT := [6.0, 9.0, 12.1, 12.1]
+const NORMAL_PURSUIT := [6.0, 9.0, 12.1, 12.1, 12.1]
 const DASH_ACTIONS := ["charge","charge_short","antler","ice_ram","leap","dive","owl_swoop","bone_pounce","water_skim","hare_skate"]
 const GUARDS := ["shield","carapace","shove","sidestep","log_guard","sand_guard","pine_guard","clam_snap","coffin_latch"]
 
@@ -34,6 +35,7 @@ var facing := Vector3.FORWARD
 var visual := Model.new()
 var collider := CollisionShape3D.new()
 var phase := "seek"
+var pursuing_hero := false
 var remaining := .0
 var active_duration := .0
 var cast_delay := .0
@@ -63,17 +65,17 @@ var _max_mark_end := 0.0
 
 func setup(area:int, rank:int, category:String, variant:int, id:String) -> void:
 	region = clampi(area,0,5)
-	difficulty = clampi(rank,0,3)
+	difficulty = clampi(rank,0,Difficulty.COUNT-1)
 	kind = category
 	index = posmod(variant, Book.NORMAL[region].size() if kind=="normal" else (2 if kind=="mini" else 1))
 	spawn_id = id
 	var row := Book.species(region,kind,index)
 	species = row[0]
 	behavior = row[1]
-	var level := 1+region*3+difficulty*18
-	max_hp = roundi(row[2]*(1.+.05*(level-1)))
+	var level := Difficulty.region_level(region)
+	max_hp = roundi(row[2]*(1.+.05*(level-1))*Difficulty.HP_MULTIPLIERS[difficulty])
 	hp = max_hp
-	power = roundi(row[3]*(1.+.025*(level-1)))
+	power = roundi(row[3]*(1.+.025*(level-1))*Difficulty.DAMAGE_MULTIPLIERS[difficulty])
 	speed = row[4]
 	reach = row[5]
 	hit_radius = row[6]
@@ -160,6 +162,7 @@ func _physics_process(delta:float) -> void:
 	else:
 		velocity.y = -.1
 	if not is_instance_valid(hero) or is_safe(hero.global_position) or returning:
+		pursuing_hero = false
 		if phase!="seek":
 			cancel_attacks()
 		var back := flat(home-global_position)
@@ -234,6 +237,7 @@ func seek() -> void:
 	var leash := NORMAL_LEASH if kind == "normal" else BOSS_LEASH
 	var back_home := flat(home - global_position)
 	if back_home.length() > leash:
+		pursuing_hero = false
 		returning = true
 		walk(back_home.normalized() * speed)
 		return
@@ -242,7 +246,8 @@ func seek() -> void:
 	var pursuit := 19.0
 	if kind=="normal":
 		pursuit = maxf(NORMAL_PURSUIT[difficulty],reach+.8)
-	if dist>pursuit:
+	pursuing_hero = dist<=pursuit
+	if not pursuing_hero:
 		var back := flat(home-global_position)
 		if back.length()>.55:
 			walk(back.normalized()*speed*.75)
@@ -658,7 +663,7 @@ func begin(action:String) -> void:
 		"follow":
 			delay=.76; duration=.25; recovery=1.15
 			zone(target,facing,1.10,0,TAU,delay,duration,"wave")
-			if difficulty==3:
+			if difficulty>=3:
 				zone(target+right*turn_sign*2.25,facing,.78,0,TAU,delay+.12,.76,"splash","pool")
 	phase="windup"
 	remaining=delay

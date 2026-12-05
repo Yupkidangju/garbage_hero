@@ -8,7 +8,7 @@ var failures := 0
 
 func _initialize() -> void:
 	check(Layout.BOUNDS.size == Vector2(256,224), "field boundary is the approved size")
-	check(Loot.BLUEPRINTS.size() == 88, "88 base blueprints independent of grade")
+	check(Loot.BLUEPRINTS.size() == 90, "90 base blueprints independent of grade")
 	var totals := {}
 	for id in Loot.BLUEPRINTS.size():
 		var family: String = Loot.kind(id)
@@ -18,7 +18,7 @@ func _initialize() -> void:
 		check(ResourceLoader.exists("res://assets/ui/items/item_%03d.png" % id), "dedicated icon %d" % id)
 		check(ResourceLoader.exists("res://assets/models/items/item_%03d.glb" % id), "matching equipment model %d" % id)
 	for kind in ["sword","bow","staff","spear","mace","armor","shield","boots","helmet","ring","necklace"]:
-		check(totals.get(kind, 0) == 8, "eight designs in family " + kind)
+		check(totals.get(kind, 0) == (10 if kind == "armor" else 8), "distinct designs in family " + kind)
 	var species := {}
 	for region in 6:
 		for index in 10:

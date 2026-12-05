@@ -14,7 +14,10 @@ const MOVES := {
 	"spin": {"clip":"Spin", "windup":10, "active":18, "recovery":18, "range":2.4, "angle":360.0, "power":0.75, "cooldown":7.0},
 	"slam": {"clip":"Slam", "windup":22, "active":5, "recovery":26, "range":2.8, "angle":70.0, "power":2.4, "cooldown":10.0},
 	"volley": {"clip":"Volley", "windup":11, "active":1, "recovery":18, "range":10.0, "speed":16.0, "power":0.85, "cooldown":6.0},
-	"nova": {"clip":"Nova", "windup":18, "active":4, "recovery":24, "range":3.6, "angle":360.0, "power":1.8, "cooldown":9.0},
+	"nova": {"clip":"Nova", "windup":18, "active":4, "recovery":24, "range":3.6, "angle":360.0, "power":1.8, "mana":8, "cooldown":9.0},
+	"brace": {"clip":"Slam", "windup":2, "active":1, "recovery":12, "cooldown":12.0},
+	"ember": {"clip":"StaffCast", "windup":12, "active":1, "recovery":18, "range":10.0, "speed":14.0, "power":1.6, "mana":12, "cooldown":5.0},
+	"piercing_arrow": {"clip":"BowDraw", "windup":9, "active":1, "recovery":16, "range":13.0, "speed":21.0, "power":1.4, "cooldown":6.0},
 	"rush": {"clip":"Rush", "windup":6, "active":12, "recovery":16, "range":1.05, "angle":90.0, "distance":3.6, "power":1.3, "cooldown":5.0},
 }
 

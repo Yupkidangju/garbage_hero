@@ -1,0 +1,33 @@
+{
+  "variant": "gpu",
+  "zip": "GarbageHero-v0.4.1-windows-x86_64.zip",
+  "zip_sha256": "7a6f915b7bcd443bec43ac4e8cee2ed0d7e50512883c53a43706e81b052f5997",
+  "exe_sha256": "d34d36f3be1a6c49c56525ae86469b92e4f417ddf0b43cf00dd80c385c4b0562",
+  "pck_sha256": "e9bd8656cb947a396cf2ad1ee6c7e17331bc4136d1f53ece87e55be028d6ad4f",
+  "argv": [
+    "--position",
+    "-2400,0",
+    "--resolution",
+    "1920x1080",
+    "--rendering-method",
+    "forward_plus",
+    "--disable-vsync",
+    "--log-file",
+    "D:\\godot\\garbagehero\\docs\\audit\\evidence_4_fix\\perf\\gpu\\engine.log",
+    "--gpu-profile",
+    "--",
+    "--benchmark",
+    "--benchmark-warmup=8",
+    "--benchmark-seconds=24",
+    "--benchmark-output=D:/godot/garbagehero/docs/audit/evidence_4_fix/perf/gpu/result.json",
+    "--trace=D:/godot/garbagehero/docs/audit/evidence_4_fix/perf/gpu/frames.csv"
+  ],
+  "windows": "Windows-11-10.0.26300-SP0",
+  "power_scheme": "�쟾�썝 援ъ꽦�몴 GUID: 381b4222-f694-41f0-9685-ff5bb260df2e  (洹좏삎 議곗젙)",
+  "started_unix": 1796462024.7904203,
+  "probes_sha256": {
+    "trace.gd": "9966e1de8b3f32b9e96518005710fea5e9487337617fc8711a652174c892fae0"
+  },
+  "exit_code": 0,
+  "wall_s": 48.245
+}

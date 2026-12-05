@@ -37,6 +37,7 @@ var routes: Array[PackedVector2Array] = []
 var landmarks: Array[Dictionary] = []
 var pockets := PackedVector2Array()
 var stream := PackedVector2Array()
+var _stream_bounds := Rect2()
 var districts: Array[Dictionary] = []
 var caches: Array[Dictionary] = []
 var waters: Array[Dictionary] = []
@@ -115,6 +116,10 @@ func _init(region:int) -> void:
 	stream = PackedVector2Array([Vector2(-57,60),west[1]+Vector2(-10,5),west[2]+Vector2(-8,4),
 		west[2]+Vector2(-5,2),bridge+Vector2(-2,4),bridge,bridge+Vector2(0,-9),
 		west[3]+Vector2(-5,-4),west[4]+Vector2(-7,-8),arena+Vector2(-12,-16)])
+	_stream_bounds = Rect2(stream[0],Vector2.ZERO)
+	for point in stream:
+		_stream_bounds = _stream_bounds.expand(point)
+	_stream_bounds = _stream_bounds.grow(.83)
 
 static func deep_rect(region:int) -> Rect2:
 	return Rect2(-79.0-float(region)*.8,-72,10,136)
@@ -148,7 +153,7 @@ func surface_at(point:Vector2) -> Dictionary:
 	var kind:="ground"
 	for water in waters:
 		if water.rect.has_point(point): kind=water.kind
-	if kind=="ground":
+	if kind=="ground" and _stream_bounds.has_point(point):
 		for i in stream.size()-1:
 			if Geometry2D.get_closest_point_to_segment(point,stream[i],stream[i+1]).distance_squared_to(point)<.82*.82:
 				kind="shallow"
@@ -176,6 +181,16 @@ func walkable_at(point:Vector2) -> bool:
 		if Rect2(crossing.pos-crossing.half_size,crossing.half_size*2).has_point(point): return true
 	for water in waters:
 		if water.kind=="deep" and water.rect.has_point(point): return false
+	return true
+
+func entirely_walkable(footprint: Rect2) -> bool:
+	# 회전한 좌표의 반올림과 Rect2의 열린 끝점을 포함하도록 실제 검사보다 1cm 넓힌다.
+	var envelope := footprint.grow(.01)
+	if not BOUNDS.encloses(envelope):
+		return false
+	for water: Dictionary in waters:
+		if water.kind == "deep" and envelope.intersects(water.rect, true):
+			return false
 	return true
 
 static func bridge_at(region:int) -> Vector2:

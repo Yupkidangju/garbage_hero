@@ -71,6 +71,17 @@ func run() -> void:
 			world.set_traveler_visible(true)
 		else:
 			check(locations.size()>=25,"고난도 등장 후보")
+			var merchant_sites := []
+			for site in 3:
+				var point := world._merchant_position(site)
+				var on_ground := world._floor_point(point)
+				query.transform = Transform3D(Basis.IDENTITY,on_ground+Vector3.UP*.8)
+				check(world._clear(point) and state.intersect_shape(query,1).is_empty(),
+					"지역 %d 떠돌이 상인 후보 %d 보행 캡슐"%[region,site])
+				check(on_ground.distance_to(world.entry_point())>6 and on_ground.distance_to(world.boss_point())>8,
+					"지역 %d 떠돌이 상인 후보 %d 귀환·보스 동선"%[region,site])
+				check(point not in merchant_sites,"지역별 서로 다른 상인 위치")
+				merchant_sites.append(point)
 			for i in world.sites.size():
 				var anchor:Vector2=world._site_anchors[i]
 				var local:=world.axes.to_local(world.sites[i])

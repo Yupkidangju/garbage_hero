@@ -1,13 +1,65 @@
 extends RefCounted
 
 const Loot = preload("res://data/loot_rules.gd")
+const Growth = preload("res://data/progression.gd")
 const SLOTS = ["weapon", "armor", "shield", "boots", "helmet", "ring", "necklace"]
-const TOWN_PRICES = [8, 10, 12, 10, 10, 12, 10, 8, 9, 13, 12]
+const TOWN_PRICES = [8, 10, 12, 10, 10, 12, 10, 8, 9, 13, 12, 10, 11]
 const TRAVELER_G1_MULT := 2.2
+const BAG_CAPACITY := 30
+const FUSION_COUNT := 3
+const MYTHIC_GRADE := 6
+const WEAPON_JOBS := {"sword":"warrior", "mace":"warrior", "spear":"warrior", "staff":"mage", "bow":"archer"}
+
+static func starter_weapon(job: String) -> int:
+	return int({"warrior":0, "mage":8, "archer":7}.get(job, 0))
+
+static func starter_armor(job: String) -> int:
+	return int({"warrior":11, "mage":88, "archer":89}.get(job, 11))
+
+static func affinity_label(item: Dictionary, job: String) -> String:
+	if not Loot.is_identified(item):
+		return ""
+	var family: String = item.get("family","")
+	if WEAPON_JOBS.has(family):
+		return Loot.caption("WEAPON_PROFICIENT" if WEAPON_JOBS[family] == job else "WEAPON_UNFAMILIAR")
+	match [item.get("armor_class",""), job]:
+		["heavy","warrior"]: return Loot.caption("HEAVY_WARRIOR")
+		["heavy","mage"]: return Loot.caption("HEAVY_MAGE")
+		["heavy","archer"]: return Loot.caption("HEAVY_ARCHER")
+		["cloth","mage"]: return Loot.caption("CLOTH_MAGE")
+		["light","archer"]: return Loot.caption("LIGHT_ARCHER")
+	return ""
 
 static func sell_price(grade: int) -> int:
 	var g := clampi(grade, 0, 6)
 	return maxi(2, roundi(2.0 * pow(2.2, float(g))))
+
+static func automatic_groups(items: Array, grade: int) -> Array:
+	var groups := {}
+	for item: Dictionary in items:
+		if item.grade != grade or item.get("locked", false) or not Loot.is_identified(item):
+			continue
+		if not groups.has(item.design):
+			groups[item.design] = []
+		groups[item.design].append(item)
+	return groups.values().filter(func(group: Array): return group.size() >= FUSION_COUNT)
+
+static func can_receive(bag: Array, automatic: bool, incoming: Dictionary) -> bool:
+	if bag.size() < BAG_CAPACITY:
+		return true
+	if not automatic or bag.size() > BAG_CAPACITY:
+		return false
+	var pending := bag.duplicate()
+	if incoming.has("id"):
+		pending.append(incoming)
+	else:
+		# 구매 전 상품에는 인스턴스가 없으므로 실제 생성될 감정 상태를 사용한다.
+		pending.append({"design":incoming.design, "grade":incoming.grade, "identified":not Loot.starts_unidentified(incoming.grade)})
+	# 유효한 만석 가방에 한 개만 들어온다. 어느 도안이든 첫 합성으로 두 칸이 확보된다.
+	for grade in MYTHIC_GRADE:
+		if not automatic_groups(pending, grade).is_empty():
+			return true
+	return false
 
 static func _worn(data: Dictionary, slot: String) -> Dictionary:
 	if slot == "weapon":
@@ -20,9 +72,9 @@ static func slots(data: Dictionary) -> Dictionary:
 		result[slot] = Loot.describe(_worn(data, slot))
 	return result
 
-static func _add_stats(total: Dictionary, item: Dictionary, factor: int = 1) -> void:
+static func _add_stats(total: Dictionary, item: Dictionary) -> void:
 	for stat in Loot.STATS:
-		total[stat] += item.get(stat, 0) * factor
+		total[stat] += item.get(stat, 0)
 
 static func bonuses(data: Dictionary) -> Dictionary:
 	var total := {"atk":4 if data.equipped.is_empty() else 0, "crit":0, "defense":0, "max_hp":0, "speed":0.0,
@@ -36,32 +88,59 @@ static func bonuses(data: Dictionary) -> Dictionary:
 	for effect: String in Loot.EFFECT_CAPS:
 		total.effects[effect] = minf(total.effects[effect], Loot.EFFECT_CAPS[effect])
 	total.effects.pierce = int(total.effects.pierce)
+	var job := str(data.get("progression", {}).get("job", "warrior"))
+	var family := Loot.kind(int(data.equipped.get("design", -1)))
+	var armor := Loot.catalog(int(_worn(data, "armor").get("design", -1)))
+	var armor_class := str(armor.get("armor_class", ""))
+	total.weapon_family = family
+	total.weapon_factor = 1.0 if family.is_empty() or WEAPON_JOBS.get(family) == job else 0.75
+	total.defense_factor = 1.15 if job == "warrior" and armor_class == "heavy" else 1.0
+	total.magic_factor = 1.0
+	total.speed_factor = 1.0
+	if job == "mage":
+		total.magic_factor = float({"cloth":1.15, "heavy":0.80}.get(armor_class, 1.0))
+	if job == "archer":
+		total.speed_factor = float({"light":1.08, "heavy":0.88}.get(armor_class, 1.0))
 	return total
 
-static func compare_text(item: Dictionary, equipment: Dictionary) -> String:
+static func _stats_for_slots(worn: Dictionary, progression: Dictionary) -> Dictionary:
+	return Growth.stats(progression, bonuses({"equipped":worn.get("weapon", {}), "gear_slots":worn, "progression":progression}))
+
+static func compared_stats(item: Dictionary, equipment: Dictionary, progression: Dictionary) -> Dictionary:
+	var slot := Loot.slot(int(item.get("design", -1)))
+	if slot.is_empty() or progression.is_empty() or not Loot.is_identified(item):
+		return {}
+	if slot == "shield" and Loot.kind(equipment.get("weapon", {}).get("design",-1)) in Loot.TWO_HANDED:
+		return {}
+	var after := equipment.duplicate()
+	after[slot] = item
+	if Loot.kind(int(item.design)) in Loot.TWO_HANDED:
+		after.erase("shield")
+	return _stats_for_slots(after, progression)
+
+static func compare_text(item: Dictionary, equipment: Dictionary, progression: Dictionary = {}) -> String:
+	if not Loot.is_identified(item):
+		return Loot.caption("SEALED_COMPARISON")
 	var slot := Loot.slot(item.design)
 	var weapon: Dictionary = equipment.get("weapon", {})
 	if slot == "shield" and Loot.kind(weapon.get("design", -1)) in Loot.TWO_HANDED:
 		return Loot.caption("TWO_HANDS_BUSY")
-	var delta := {"atk":0, "crit":0, "defense":0, "max_hp":0, "speed":0.0}
-	_add_stats(delta, item)
-	_add_stats(delta, equipment.get(slot, {}), -1)
-	if slot == "weapon" and weapon.is_empty():
-		delta.atk -= 4
-	if Loot.kind(item.design) in Loot.TWO_HANDED:
-		_add_stats(delta, equipment.get("shield", {}), -1)
+	var build := Growth.fresh() if progression.is_empty() else progression
+	var before := _stats_for_slots(equipment, build)
+	var after := compared_stats(item, equipment, build)
+	if after.is_empty():
+		return ""
+	var delta := {}
+	for stat: String in Loot.STATS:
+		delta[stat] = float(after.get(stat,0)) - float(before.get(stat,0))
 	var base_text := Loot.stat_delta_text(delta)
-	var eff_delta := {"pierce":0.0, "lifesteal":0.0, "area":0.0}
-	var new_eff := Loot.effects(int(item.get("design", -1)))
-	var old_eff := Loot.effects(int(equipment.get(slot, {}).get("design", -1)))
-	for k: String in new_eff:
-		eff_delta[k] = float(eff_delta.get(k, 0.0)) + float(new_eff[k])
-	for k: String in old_eff:
-		eff_delta[k] = float(eff_delta.get(k, 0.0)) - float(old_eff[k])
-	if Loot.kind(item.design) in Loot.TWO_HANDED:
-		var sh_eff := Loot.effects(int(equipment.get("shield", {}).get("design", -1)))
-		for k: String in sh_eff:
-			eff_delta[k] = float(eff_delta.get(k, 0.0)) - float(sh_eff[k])
+	var spell_delta := int(after.spell_power) - int(before.spell_power)
+	if spell_delta:
+		var spell_text := Loot.caption("STAT_SPELL_DELTA") % spell_delta
+		base_text = spell_text if base_text == Loot.caption("SAME_STATS") else base_text + " · " + spell_text
+	var eff_delta := {}
+	for effect: String in Loot.EFFECT_CAPS:
+		eff_delta[effect] = after.effects[effect] - before.effects[effect]
 	var eff_parts := PackedStringArray()
 	if roundi(eff_delta.pierce) != 0:
 		eff_parts.append(Loot.caption("DELTA_PIERCE") % roundi(eff_delta.pierce))
@@ -130,6 +209,8 @@ static func equip(data: Dictionary, item: Dictionary) -> String:
 	if index < 0:
 		return "UNAVAILABLE"
 	var actual: Dictionary = data.bag[index]
+	if not Loot.is_identified(actual):
+		return "APPRAISAL_REQUIRED"
 	var slot := Loot.slot(actual.design)
 	if slot.is_empty():
 		return "UNAVAILABLE"
@@ -208,7 +289,8 @@ static func offers(vendor: String, traveler: Dictionary, data: Dictionary = {}) 
 	return products
 
 static func buy(data: Dictionary, vendor: String, design: int = -1) -> String:
-	var products := offers(vendor, data.traveler, data)
+	var vendor_stock: Dictionary = data.get("field_merchant", {}) if vendor == "field_merchant" else data.traveler
+	var products := offers("traveler" if vendor == "field_merchant" else vendor, vendor_stock, data)
 	var offer: Dictionary = {}
 	for product in products:
 		if design == -1 or product.design == design:
@@ -226,10 +308,10 @@ static func buy(data: Dictionary, vendor: String, design: int = -1) -> String:
 	data.rng.shop = rng.state
 	data.next_id += 1
 	data.coins -= offer.price
-	if vendor == "traveler":
-		if not data.traveler.has("sold_designs"):
-			data.traveler.sold_designs = []
-		data.traveler.sold_designs.append(offer.design)
+	if vendor in ["traveler", "field_merchant"]:
+		if not vendor_stock.has("sold_designs"):
+			vendor_stock.sold_designs = []
+		vendor_stock.sold_designs.append(offer.design)
 		if offer.design == products[0].design:
-			data.traveler.sold = true
+			vendor_stock.sold = true
 	return ""

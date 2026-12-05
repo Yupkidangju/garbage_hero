@@ -249,7 +249,8 @@
       "color": "#859393",
       "accent": "#bc8b55",
       "feature": "square riveted tin apron with a leather neck loop and cloth skirt"
-    }
+    },
+    "armor_class": "heavy"
   },
   {
     "id": 12,
@@ -585,7 +586,8 @@
       "color": "#80b8d2",
       "accent": "#e3f5ff",
       "feature": "thick fur collar and asymmetric blue stitched quilted panels"
-    }
+    },
+    "armor_class": "cloth"
   },
   {
     "id": 28,
@@ -1125,7 +1127,8 @@
       "color": "#4e7549",
       "accent": "#b9ad69",
       "feature": "overlapping bark scales and a raised pinecone shoulder"
-    }
+    },
+    "armor_class": "light"
   },
   {
     "id": 53,
@@ -1149,7 +1152,8 @@
       "color": "#bd9250",
       "accent": "#7de0d4",
       "feature": "arched brass sunshade shoulder with a ventilated narrow chest"
-    }
+    },
+    "armor_class": "heavy"
   },
   {
     "id": 54,
@@ -1173,7 +1177,8 @@
       "color": "#615c70",
       "accent": "#d1ac67",
       "feature": "tall gravestone chest plate with a cross brace and torn black sash"
-    }
+    },
+    "armor_class": "heavy"
   },
   {
     "id": 55,
@@ -1196,7 +1201,8 @@
       "color": "#3b8174",
       "accent": "#b5d689",
       "feature": "three overlapping crescent watergate plates with green straps"
-    }
+    },
+    "armor_class": "light"
   },
   {
     "id": 56,
@@ -1220,7 +1226,8 @@
       "color": "#7d4c44",
       "accent": "#ff813b",
       "feature": "round crucible chest bowl with two broad furnace shoulder shields"
-    }
+    },
+    "armor_class": "heavy"
   },
   {
     "id": 57,
@@ -1246,7 +1253,8 @@
       "color": "#b59959",
       "accent": "#70e3d3",
       "feature": "open ribbed chest cage around a glowing heart-shaped piston"
-    }
+    },
+    "armor_class": "heavy"
   },
   {
     "id": 58,
@@ -1981,6 +1989,56 @@
       "color": "#b59959",
       "accent": "#70e3d3",
       "feature": "large open six-spoke compass dial with a moving central needle"
+    }
+  },
+  {
+    "id": 88,
+    "kind": "armor",
+    "region": -1,
+    "district": 0,
+    "artifact": false,
+    "name_key": "DESIGN_88",
+    "role_key": "ROLE_88",
+    "description_key": "DESC_88",
+    "effect_id": "",
+    "effects": {},
+    "modifiers": {
+      "defense": 0.42,
+      "max_hp": 0.65
+    },
+    "armor_class": "cloth",
+    "visual": {
+      "variant": 8,
+      "shape": "starweave_coat",
+      "material": "dyed_canvas_leather",
+      "color": "#3e567b",
+      "accent": "#ffcb73",
+      "feature": "flared split indigo robe with embroidered stars and a cream collar"
+    }
+  },
+  {
+    "id": 89,
+    "kind": "armor",
+    "region": -1,
+    "district": 0,
+    "artifact": false,
+    "name_key": "DESIGN_89",
+    "role_key": "ROLE_89",
+    "description_key": "DESC_89",
+    "effect_id": "",
+    "effects": {},
+    "modifiers": {
+      "defense": 0.8,
+      "max_hp": 0.85
+    },
+    "armor_class": "light",
+    "visual": {
+      "variant": 9,
+      "shape": "trailfinder_vest",
+      "material": "dyed_canvas_leather",
+      "color": "#506957",
+      "accent": "#cda471",
+      "feature": "short moss green vest with a crossed leather strap and a pocket"
     }
   }
 ]

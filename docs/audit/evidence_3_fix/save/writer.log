@@ -1,0 +1,4 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+v0.3.0 level=999 xp=9 grants=11778 attributes={ "strength": 5, "vitality": 4, "agility": 4 } ranks={ "hook": 1, "spin": 0, "slam": 0, "volley": 2, "nova": 0, "rush": 0 } loadout=["hook", "", "volley"] both_banks_round_trip=true
+v0.3.0 level=1000 xp=9 grants=11695 attributes={ "strength": 5, "vitality": 4, "agility": 4 } ranks={ "hook": 1, "spin": 0, "slam": 0, "volley": 2, "nova": 0, "rush": 0 } loadout=["hook", "", "volley"] both_banks_round_trip=true

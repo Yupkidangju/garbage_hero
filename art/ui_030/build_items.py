@@ -45,9 +45,9 @@ class Item(Geometry):
             light='f4d58a', glow=v['accent'].lstrip('#'), red='b84735', cream='c5cdb6')
         self.role_names = list(self.palette)
 
-    def vertex(self, pos, rgb, bone):
+    def vertex(self, pos, rgb, bone, outline=1.0):
         self.roles.append(self.role_names.index(rgb) if rgb in self.palette else 0)
-        index=super().vertex(pos, self.palette.get(rgb, rgb), {})
+        index=super().vertex(pos, self.palette.get(rgb, rgb), {}, outline)
         # Tonal paint variation is part of exported vertex color, rather than a
         # Blender-only noise node that would disappear from the runtime mesh.
         x,y,z=pos
@@ -55,8 +55,8 @@ class Item(Geometry):
         self.paint[-1]=tuple(min(1,max(0,c*grain)) for c in self.paint[-1][:3])+(1,)
         return index
 
-    def tube(self, a, b, r1, r2=None, rgb='accent', bone=None, n=12):
-        return super().tube(a, b, r1, r1 if r2 is None else r2, rgb, None, n)
+    def tube(self, a, b, r1, r2=None, rgb='accent', bone=None, n=12, **options):
+        return super().tube(a, b, r1, r1 if r2 is None else r2, rgb, None, n, **options)
 
     def line(self, pts, r=.02, rgb='accent', bone=None, n=10):
         return super().line(pts, [r]*len(pts) if isinstance(r,(int,float)) else r, rgb, None, n)
@@ -138,6 +138,8 @@ class Item(Geometry):
         for mat in self.mats[1:]: obj.data.materials.append(mat)
         for poly,face in zip(obj.data.polygons,self.faces):
             poly.material_index=self.roles[face[0]]
+            if self.row['kind'] == 'armor' and self.row['visual']['variant'] >= 8 and poly.material_index == 0:
+                poly.material_index=self.role_names.index('cream')
         bevel=obj.modifiers.new('Rounded worn edges','BEVEL')
         bevel.width=.0035 if self.row['kind'] not in ('ring','necklace') else .0018
         bevel.segments=2; bevel.limit_method='ANGLE'; bevel.angle_limit=1.20
@@ -328,6 +330,32 @@ def mace(g,v):
 
 def armor(g,v):
     # Canonical torso is .42 wide, .50 tall and .27 deep; front=-Y.
+    if v in (8, 9):
+        cloth = v == 8
+        # Indigo coat has a full swinging hem; the ranger's vest ends at the belt.
+        g.rings([(0,0,-.34 if cloth else -.20,.255 if cloth else .18,.157),
+                 (0,0,-.07,.17,.132),(0,0,.12,.212,.144),(0,0,.18,.165,.115),
+                 (0,.008,.195,.112,.083)], 'body', None, 20, cap_end=False)
+        # Recess the neck opening so both the inventory portrait and worn mesh read as garments.
+        g.rings([(0,.008,.195,.112,.083),(0,.008,.16,.105,.077),
+                 (0,.008,.12,.092,.066)], 'dark', None, 20, cap_start=False)
+        for side in (-1, 1):
+            g.tube((side*.145,0,.16),(side*.212,0,.075),.082,.071,'body',n=14)
+            g.plate([(side*.08,.20),(side*.152,.165),(side*.078,.072),(0,.035)],
+                    y=-.139,thick=.025,rgb='cream' if cloth else 'leather')
+        g.line([(-.14,-.095,-.06),(0,-.142,-.07),(.15,-.091,-.06)],.015,'leather')
+        if cloth:
+            for x,z in [(-.095,.085),(.10,.025),(-.13,-.215),(.135,-.16)]:
+                g.plate([(x,z+.027),(x+.01,z+.006),(x+.028,z),(x+.01,z-.006),
+                         (x,z-.025),(x-.009,z-.006),(x-.026,z),(x-.009,z+.006)],
+                        y=-.149,thick=.009,rgb='light')
+            g.line([(0,-.15,.025),(.012,-.14,-.06),(.025,-.16,-.335)],.009,'accent')
+        else:
+            g.plate([(-.16,.156),(-.115,.17),(.172,-.12),(.135,-.15)],y=-.147,thick=.025,rgb='leather')
+            g.box((-.102,-.125,-.107),(.105,.057,.09),'leather')
+            g.box((-.102,-.157,-.075),(.118,.024,.035),'accent')
+            g.rivet((-.102,-.173,-.081),.012)
+        return
     g.rings([(0,0,-.24,.17,.115),(0,0,-.06,.19,.13),(0,0,.18,.20,.135)],'leather',None,12)
     g.ring((0,0,.17),.13,.022,'accent',normal=(0,0,1),n=24)
     if v==0:
@@ -606,10 +634,10 @@ def render_icon(obj,row,scene,cam):
 
 
 def main():
-    parser=argparse.ArgumentParser();parser.add_argument('--ids',default='all');parser.add_argument('--no-render',action='store_true');parser.add_argument('--render-only',action='store_true')
+    parser=argparse.ArgumentParser();parser.add_argument('--ids',default='all');parser.add_argument('--no-render',action='store_true');parser.add_argument('--render-only',action='store_true');parser.add_argument('--assets-only',action='store_true')
     args=parser.parse_args(sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else [])
     rows=json.loads((ROOT/'game/data/item_catalog.json').read_text(encoding='utf-8'))
-    selected=set(range(88)) if args.ids=='all' else {int(x) for x in args.ids.split(',')}
+    selected={row['id'] for row in rows} if args.ids=='all' else {int(x) for x in args.ids.split(',')}
     priority=[0,1,29,52,58,64,70,76,82]
     rows=sorted([r for r in rows if r['id'] in selected],key=lambda r:(0,priority.index(r['id'])) if r['id'] in priority else (1,r['id']))
     scene,mats,cam=setup();manifest=[];objects=[]
@@ -623,9 +651,10 @@ def main():
         manifest.append(dict(id=row['id'],kind=row['kind'],shape=row['visual']['shape'],feature=row['visual']['feature'],triangles=len(mesh.loop_triangles),dimensions=list(obj.dimensions),icon='res://assets/ui/items/item_%03d.png'%row['id'],model='res://assets/models/items/item_%03d.glb'%row['id']))
         evaluated.to_mesh_clear()
         print('EXPORTED_ITEM',row['id'],row['kind'],flush=True)
-    filename='items_library.blend' if len(rows)==88 else 'items_sample.blend'
-    bpy.ops.wm.save_as_mainfile(filepath=str(SOURCE/filename))
-    (SOURCE/('item_manifest.json' if len(rows)==88 else 'sample_manifest.json')).write_text(json.dumps(manifest,ensure_ascii=False,indent=2),encoding='utf-8')
+    if not args.assets_only:
+        filename='items_library.blend' if args.ids=='all' else 'items_sample.blend'
+        bpy.ops.wm.save_as_mainfile(filepath=str(SOURCE/filename))
+        (SOURCE/('item_manifest.json' if args.ids=='all' else 'sample_manifest.json')).write_text(json.dumps(manifest,ensure_ascii=False,indent=2),encoding='utf-8')
     if not args.no_render:
         for obj,row in objects:
             render_icon(obj,row,scene,cam)

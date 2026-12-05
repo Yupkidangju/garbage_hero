@@ -10,6 +10,7 @@ var watchdog_deadline := 0
 func _initialize() -> void:
 	folder = DirAccess.create_temp("garbagehero-ui030")
 	var save_dir := folder.get_current_dir().path_join("save")
+	ProjectSettings.set_setting("garbage_hero/test_auto_start", true)
 	OS.set_environment("GARBAGEHERO_SAVE_DIR",save_dir)
 	OS.set_environment("GARBAGEHERO_SETTINGS_PATH",folder.get_current_dir().path_join("settings.cfg"))
 	for arg in OS.get_cmdline_user_args():
@@ -66,10 +67,10 @@ func _verify() -> void:
 	game = current_scene
 	await _settle(8)
 	var pictures := 0
-	for design in 88:
+	for design in ItemBook.BLUEPRINTS.size():
 		var texture = game.hud.S.item_art({"design":design})
 		if texture!=null and texture.get_width()>=128 and texture.get_height()>=128: pictures += 1
-	check(pictures==88,"all88dedicated item paintings load at runtime")
+	check(pictures==90,"all 90 dedicated item paintings load at runtime")
 	var original_player: Vector3 = game.player.position
 	var group_count := get_nodes_in_group("player").size()
 	await _press(KEY_I)
@@ -113,9 +114,11 @@ func _verify() -> void:
 	check(game.snapshot.progression.ranks.volley==1 and game.snapshot.progression.loadout[1]=="volley","illustrated skill learn and assign commits")
 	await _capture("skills-030")
 	await _click("Tabattributes")
-	var attack: int = game.snapshot.stats.atk
-	await _click("Allocatestrength")
-	check(game.snapshot.stats.atk==attack+2,"attributes still change real combat stats")
+	var bow_attack: int = game.snapshot.equipped.atk
+	var crit: int = game.snapshot.stats.crit
+	await _click("Allocateagility")
+	check(game.snapshot.stats.atk==roundi((bow_attack+2)*0.75) and game.snapshot.stats.crit==crit+1,
+		"agility updates bow damage with the warrior's off-class multiplier and adds critical chance")
 	await _press(KEY_K)
 	check(get_nodes_in_group("player").size()==group_count and game.player.position.is_equal_approx(original_player),"all preview time leaves main player and group unchanged")
 	await _press(KEY_ESCAPE)
@@ -130,7 +133,7 @@ func _verify() -> void:
 	await _capture("inventory-030-150")
 	await _press(KEY_I)
 	await _service("shop")
-	check(game.snapshot.offers.shop.size()==88,"all unlocked commission designs can be purchased")
+	check(game.snapshot.offers.shop.size()==90,"all unlocked commission designs can be purchased")
 	await _click("Offer0")
 	var balance: int = game.snapshot.coins
 	var price: int = game.snapshot.offers.shop[0].price

@@ -5,6 +5,7 @@ const Scenario = preload("res://scripts/runtime_benchmark.gd")
 var sandbox: DirAccess
 
 func _initialize() -> void:
+	ProjectSettings.set_setting("garbage_hero/test_auto_start", true)
 	sandbox = Scenario.prepare_environment()
 	if not sandbox:
 		quit(2)

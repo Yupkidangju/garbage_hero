@@ -3,6 +3,9 @@
 [resource]
 locale = "ko"
 messages = {
+"APPRAISAL_REQUIRED": "마을 상점이나 필드의 떠돌이 상인에게 감정받으세요.",
+"APPRAISED_ITEM": "%s 감정 완료 · %s",
+"UNIDENTIFIED_NAME": "미감정 %s",
 "DESIGN_0": "고철검",
 "DESIGN_1": "가시갈퀴검",
 "DESIGN_2": "유리톱날",
@@ -315,6 +318,19 @@ messages = {
 "EFFECT_LIFESTEAL": "실제 가한 피해의 %d%%만큼 체력을 회복합니다.",
 "EFFECT_AREA": "범위 기술 반경이 %d%% 증가합니다.",
 "DELTA_PIERCE": "관통 %+d",
+"ARMOR_HEAVY": "중갑",
+"ARMOR_LIGHT": "경갑",
+"ARMOR_CLOTH": "천옷",
+"WEAPON_PROFICIENT": "선호 무기 100%",
+"WEAPON_UNFAMILIAR": "비선호 무기 75%",
+"HEAVY_WARRIOR": "방어 +15%",
+"HEAVY_MAGE": "주문 위력 −20%",
+"HEAVY_ARCHER": "이동속도 −12%",
+"CLOTH_MAGE": "주문 위력 +15%",
+"LIGHT_ARCHER": "이동속도 +8%",
+"AFTER_EQUIP": "착용 후  공격 %d · 주문 %d · 방어 %d · 이동 %.2fm/s",
+"STAT_SPELL_DELTA": "주문 %+d",
+"SEALED_COMPARISON": "감정하면 장비를 비교할 수 있습니다.",
 "DELTA_LIFESTEAL": "흡혈 %+d%%",
 "DELTA_AREA": "범위 %+d%%",
 "CACHE_EMPTY": "이 보물 지점은 이미 조사했습니다.",
@@ -324,5 +340,11 @@ messages = {
 "SOURCE_ARTIFACT": "%s · %s 유물 집중 드롭 · 보스 격파 후 주문 가능",
 "COMBAT_PROFILE": "준비 %.2f초 · 회복 %.2f초 · 사거리 %.1fm",
 "COMBAT_PROJECTILE": " · 탄속 %.1fm/s",
+"DESIGN_88": "별실 작업복",
+"ROLE_88": "주문 위력을 돋우는 천옷",
+"DESC_88": "수리공이 남은 천 조각에 별자리를 수놓았다.",
+"DESIGN_89": "길잡이 조끼",
+"ROLE_89": "기동성을 살리는 경갑",
+"DESC_89": "접힌 지도와 예비 화살촉을 앞주머니에 담을 수 있다.",
 
 }

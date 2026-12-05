@@ -1,0 +1,15 @@
+[gd_resource type="Translation" format=3]
+
+[resource]
+locale = "ko"
+messages = {
+&"NAME": "회복 물약",
+&"FULL": "물약 주머니가 가득 찼습니다.",
+&"EMPTY": "회복 물약이 없습니다.",
+&"UNASSIGNED": "가방에서 회복 물약을 단축 슬롯에 지정하세요.",
+&"COOLDOWN": "물약 재사용 대기 중입니다.",
+&"FULL_HP": "체력이 가득 찼습니다.",
+&"PICKED": "회복 물약을 주웠습니다.",
+&"BOUGHT": "회복 물약을 구입했습니다.",
+&"DRANK": "회복 물약으로 체력을 %d 회복했습니다."
+}

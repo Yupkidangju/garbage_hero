@@ -23,7 +23,7 @@ static func render(hud, parent: Control, items: Array, prefix: String, empty: St
 	listing.add_child(grid)
 	var ts := float(hud.prefs.prefs.text_scale)
 	var price_h := roundi(22.0 * ts)
-	var tile_width := 86 if offers else 66
+	var tile_width := roundi((86 if offers else 66) * (1.0 + 0.35 * (ts - 1.0)))
 	var tile_height := roundi(82.0 + price_h) if offers else 70
 	for item in shown:
 		var id := int(item.get("design" if offers else "id",-1))
@@ -34,6 +34,7 @@ static func render(hud, parent: Control, items: Array, prefix: String, empty: St
 		button.expand_icon = true
 		button.add_theme_constant_override("icon_max_width",62 if offers else 52)
 		button.custom_minimum_size = Vector2(tile_width, tile_height)
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.tooltip_text = "%s\n%s\n%s"%[hud._weapon_name(item),hud._type_name(item),hud._stats(item)]
 		if item.get("locked",false): button.tooltip_text += "\n"+S.t("locked")
 		button.accessibility_name = hud._weapon_name(item)
@@ -56,14 +57,17 @@ static func render(hud, parent: Control, items: Array, prefix: String, empty: St
 		if offers:
 			var caption: String = S.t("sold") if bool(item.get("sold",false)) else str(int(item.get("price",0)))
 			var price: Label = hud._label(button,caption,13,S.MUTED if bool(item.get("sold",false)) else S.GOLD,true)
-			price.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			price.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 			price.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+			price.offset_left = 6
+			price.offset_right = -8
 			price.offset_top = -(price_h + 6)
 			price.offset_bottom = -7
 			price.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var reflow := func():
 		if is_instance_valid(grid) and is_instance_valid(scroll):
-			var columns := clampi(floori((scroll.size.x-15+6)/float(tile_width+6)),1,6)
+			var available := scroll.size.x - scroll.get_v_scroll_bar().get_combined_minimum_size().x
+			var columns := maxi(1, floori((available + 6) / float(tile_width + 6)))
 			if grid.columns!=columns: grid.columns = columns
 	scroll.resized.connect(reflow)
 	reflow.call_deferred()

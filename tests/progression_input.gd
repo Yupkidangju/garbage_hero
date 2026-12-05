@@ -11,6 +11,7 @@ var legacy_controls := false
 func _initialize() -> void:
 	folder = DirAccess.create_temp("garbagehero-progression-ui")
 	var save_dir := folder.get_current_dir().path_join("save")
+	ProjectSettings.set_setting("garbage_hero/test_auto_start", true)
 	OS.set_environment("GARBAGEHERO_SAVE_DIR",save_dir)
 	OS.set_environment("GARBAGEHERO_SETTINGS_PATH",folder.get_current_dir().path_join("settings.cfg"))
 	for arg in OS.get_cmdline_user_args():
@@ -254,6 +255,7 @@ func _verify() -> void:
 	await _service("elder")
 	await _click("Quest8")
 	var gold: int = game.snapshot.coins
+	await _click("AcceptQuest")
 	await _click("Claim")
 	var claim: Dictionary = game.snapshot.quests[8]
 	if not claim.claimed or game.snapshot.coins!=gold+claim.reward: _failure("New training quest reward")

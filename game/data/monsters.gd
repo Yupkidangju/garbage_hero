@@ -51,7 +51,7 @@ const BOSS := [
 	["coachman","carriage",335,15,1.44,7.6,.94],["gatekeeper","sluice",360,14,1.42,7.1,1.02],
 	["seamstress","seams",350,15,1.53,7.3,.92],["furnace","bellows",380,16,1.3,7.3,1.08]]
 
-const NORMAL_CAP := [16,24,32,40]
+const NORMAL_CAP := [16,24,32,40,40]
 # 앞줄 방어, 원거리, 회복. 소지역 특산 두 종에 이 역할 셋을 함께 배치한다.
 const GROUPS := [Vector3i(3,1,7),Vector3i(8,1,7),Vector3i(2,6,3),Vector3i(4,6,7),Vector3i(8,6,7),Vector3i(2,3,7)]
 
@@ -75,4 +75,4 @@ static func population(region:int, district:int) -> Array[int]:
 	return [niche,niche,(niche+1)%10,(niche+1)%10,(niche+2)%10,(niche+3)%10,roles.x,roles.y,roles.z]
 
 static func normal_cap(rank:int) -> int:
-	return NORMAL_CAP[clampi(rank,0,3)]
+	return NORMAL_CAP[clampi(rank,0,NORMAL_CAP.size()-1)]

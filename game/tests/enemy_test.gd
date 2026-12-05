@@ -48,7 +48,9 @@ func population() -> void:
 				var actor=spawn(r,3,kind,i)
 				names[actor.display_name]=true
 				expect(actor.is_in_group("enemies") and not actor.display_name.is_empty(),"Registered "+str(actor.species))
-				expect(actor.hp==roundi(Book.species(r,kind,i)[2]*(1.+.05*(r*3+54))),"Scaled health")
+				var base := Book.species(r,kind,i)
+				expect(actor.hp == roundi(base[2]*(1.+.05*r*3)*4.6)
+					and actor.power == roundi(base[3]*(1.+.025*r*3)*2.85),"Hell health and damage")
 				expect(actor.visual.body.get_child_count()>0,"Mesh for "+str(actor.species))
 				if r==0 and actor.species in ["mouse","bee","boar","scarab","drummer","deer","treant"]:
 					expect(actor.visual.animator!=null,"Blender rig "+str(actor.species))
@@ -85,6 +87,13 @@ func population() -> void:
 	print("species=",names.size()," attacks=",patterns)
 
 func invariant_checks() -> void:
+	var hp_by_rank := [24,40,66,110,186]
+	var attack_by_rank := [4,6,8,11,16]
+	for rank in hp_by_rank.size():
+		var subject = spawn(0,rank,"normal",0)
+		expect(subject.difficulty == rank and subject.max_hp == hp_by_rank[rank]
+			and subject.power == attack_by_rank[rank], "Forest mouse difficulty %d health and damage" % rank)
+		subject.free()
 	var actor=spawn(0,0,"boss",0)
 	expect(actor.hp==340 and actor.power==14,"Forest boss base stats")
 	expect(actor.visual.animator!=null,"Wheelback Blender animation player")

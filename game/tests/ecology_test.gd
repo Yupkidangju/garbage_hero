@@ -27,13 +27,24 @@ func living(hunt) -> int:
 		if is_instance_valid(actor): n+=1
 	return n
 
+func visit(region: int, rank: int) -> void:
+	if main.session._data.active_route >= 0:
+		check(main.session.act("return"),"return before next ecology visit")
+	check(main.session.act("depart", {"region":region,"difficulty":rank}),"persist ecology expedition state")
+	main._enter(region,rank)
+
 func _run() -> void:
 	slot=DirAccess.create_temp("garbagehero-ecology")
+	ProjectSettings.set_setting("garbage_hero/test_auto_start", true)
 	OS.set_environment("GARBAGEHERO_SAVE_DIR",slot.get_current_dir())
 	main=load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
+	var fixture: Dictionary = main.session._begin()
+	for route: Dictionary in fixture.routes:
+		route.cleared = true
+	check(main.session._commit(fixture),"prepare unlocked ecology routes")
 	for rank in 4:
-		main._enter(0,rank)
+		visit(0,rank)
 		freeze()
 		var hunt=main.director
 		check(hunt.enemies.size()==[16,24,32,40][rank],"Difficulty allocates the documented normal population")
@@ -41,7 +52,7 @@ func _run() -> void:
 		for i in 20: hunt._fill_slots()
 		check(living(hunt)==hunt.enemies.size(),"Repeated fill cannot exceed the normal cap")
 	for region in 6:
-		main._enter(region,1)
+		visit(region,1)
 		freeze()
 		var hunt=main.director
 		var seen:={}
@@ -71,7 +82,6 @@ func _run() -> void:
 				break
 		check(is_instance_valid(elite),"An elite is present inside the normal cap")
 		if is_instance_valid(elite):
-			main.session._data.active_route=region+6
 			check(elite.visual.get_node_or_null("EliteCrest")!=null,"Elite has a visible crown and banner")
 			var coins:int=after.coins
 			var drops:int=hunt.state.drops.size()
@@ -79,7 +89,7 @@ func _run() -> void:
 			elite.take_hit(100000)
 			check(main.session.ui_state().coins==coins+6 and hunt.state.drops.size()==drops+1,"One elite receipt persists difficulty-scaled triple coins and a guaranteed item exactly once")
 		await process_frame
-	main._enter(0,0)
+	visit(0,0)
 	freeze()
 	var hunt=main.director
 	for variant in 2:

@@ -1,0 +1,31 @@
+[gd_resource type="Translation" format=3]
+
+[resource]
+locale = "ko"
+messages = {
+&"name": "고물용사",
+&"new": "새로 시작",
+&"continue": "이어하기",
+&"slots": "저장 슬롯 선택",
+&"classes": "직업 선택",
+&"slot": "%d번 슬롯  ·  %s",
+&"empty": "비어 있음",
+&"damaged": "저장을 읽을 수 없음",
+&"legacy": "기존 용사  ·  레벨 %d",
+&"hero": "%s  ·  레벨 %d",
+&"origin": "기존 장비 계승  ·  %s",
+&"empty_gear": "착용 장비 없음",
+&"starting": "%s · %s",
+&"warrior": "전사",
+&"mage": "마법사",
+&"archer": "궁수",
+&"warrior_pick": "전사  ·  검·철퇴·창과 중갑",
+&"mage_pick": "마법사  ·  지팡이와 천옷",
+&"archer_pick": "궁수  ·  활과 경갑",
+&"replace": "%d번 슬롯의 %s 진행을 새 게임으로 바꿀까요?",
+&"confirm": "이 슬롯에 새로 시작",
+&"back": "돌아가기",
+&"retry": "슬롯 다시 확인",
+&"title": "타이틀로",
+&"exit": "게임 종료"
+}

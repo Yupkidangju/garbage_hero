@@ -1,0 +1,21 @@
+{
+  "exe_sha256": "d34d36f3be1a6c49c56525ae86469b92e4f417ddf0b43cf00dd80c385c4b0562",
+  "pck_sha256": "3a64ac7eaf0ee0753920e060158fdf9eb8c21719c7dea05fd765ca60dfc29238",
+  "windows": "Windows-11-10.0.26300-SP0",
+  "arguments": [
+    "--resolution",
+    "1920x1080",
+    "--disable-vsync",
+    "--log-file",
+    "D:\\godot\\garbagehero\\docs\\audit\\evidence_3_fix\\perf\\rest-native\\engine.log",
+    "--",
+    "--benchmark",
+    "--benchmark-warmup=10",
+    "--benchmark-seconds=30",
+    "--benchmark-output=D:\\godot\\garbagehero\\docs\\audit\\evidence_3_fix\\perf\\rest-native\\result.json"
+  ],
+  "power": "�쟾�썝 援ъ꽦�몴 GUID: 381b4222-f694-41f0-9685-ff5bb260df2e  (洹좏삎 議곗젙)",
+  "started_unix": 1796458097.5018911,
+  "exit_code": 0,
+  "wall_s": 47.902
+}

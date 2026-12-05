@@ -13,7 +13,7 @@ python scripts/build.py --target linux --test --smoke
 
 각 명령의 `--smoke`는 대상 운영체제에서 사용한다. Windows 또는 Linux 한 대에서 두 패키지를 교차 빌드하려면 `python scripts/build.py --target all`을 사용한다. Linux에서 Python 명령이 `python3`인 경우 해당 이름으로 실행한다. `--output`으로 출력 폴더를 선택할 수 있다.
 
-`dist/`에 Windows ZIP과 Linux tar.gz가 생성된다. 각각 실행 파일, 게임 데이터, Apache LICENSE·NOTICE, Godot 및 글꼴의 고지를 포함한다. Linux 파일에는 실행 권한을 기록한다. `--test`는 저장·월드·전투·필드 경로의 회귀 테스트를 실행한다. `--smoke`는 완성된 압축 파일을 임시 폴더에 풀고 실제 바이너리로 메인 씬을 120프레임 실행한다. 별도 슬롯에 생성된 저장의 헤더와 SHA-256까지 확인한다. 그래픽 드라이버와 실제 플레이 성능은 [기존 검증 기록](IMPLEMENTATION_SUMMARY.md)에 있다.
+`dist/`에 Windows ZIP과 Linux tar.gz가 생성된다. 각각 실행 파일, 게임 데이터, Apache LICENSE·NOTICE, Godot 및 글꼴의 고지를 포함한다. Linux 파일에는 실행 권한을 기록한다. `--test`는 저장·월드·전투·필드 경로의 회귀 테스트를 실행한다. `--smoke`는 임시 폴더에 압축을 풀고 실제 게임을 세 번 기동한다. 타이틀 대기 120프레임 동안의 저장 파일 수(0), 타이틀 입력으로 만든 마법사의 마을 입장, 다음 프로세스에서 이어하기와 저장의 GH01 헤더·SHA-256을 확인한다. 입력 드라이버는 검증할 때만 임시 압축 해제 폴더에 연결한다. [구현 및 검증 기록](IMPLEMENTATION_SUMMARY.md)
 
 ## GitHub Actions와 릴리즈
 
@@ -26,7 +26,7 @@ python scripts/build.py --target linux --test --smoke
 
 ## 배포용 성능 검증
 
-압축을 푼 배포 파일에도 명시적으로 실행하는 준비된 벤치마크가 포함된다. 임시 저장에 불지옥 화산 40일반+1보스를 만들고 실제 전투·렌더를 수행한 뒤 종료한다. Windows 예시는 기록 폴더가 이미 있을 때 실행한다.
+압축을 푼 배포 파일에도 명시적으로 실행하는 준비된 벤치마크가 포함된다. 임시 저장에 난이도 인덱스 3의 화산 40일반+1보스를 만들고 실제 전투·렌더를 수행한 뒤 종료한다. 다섯 난이도를 사용하는 개발본에서 이 인덱스 이름은 지옥이다. 이전 네 난이도 측정은 당시 전투 수치로 수행했다. Windows 예시는 기록 폴더가 이미 있을 때 실행한다.
 
 ```powershell
 .\GarbageHero.exe --resolution 1920x1080 --disable-vsync -- --benchmark --benchmark-output=C:/bench/performance.json 2>&1 | Out-String
@@ -37,6 +37,12 @@ Linux에서는 `./GarbageHero.x86_64 --resolution 1920x1080 --disable-vsync -- -
 종료 코드 0은 수집 완료를 뜻한다. 성능 통과는 실제 GPU·Forward+·1920×1080, debug/editor 빌드 false, min/max_actors 41, warmup_s 30·sample_s 120, 실제 기술 신호와 p95_ms 16.7 이하를 함께 확인한다. 헤드리스 결과는 기능 검사용이다. 편집기 소스 실행도 `tests/field_performance.gd`를 통해 같은 공통 실행기를 사용한다. [0.3.0 실측](tasks/evidence/performance030-release.json)
 
 ## 메뉴 개편 검사
+
+새 캐릭터 경로는 아래 명령으로 확인한다. `--job`에 `warrior`, `mage`, `archer`를 차례로 지정하면 각각 빈 임시 슬롯에서 출발해 수락·숲 사냥·합성·치료·수령 후 이어하기까지 진행한다.
+
+```powershell
+godot --headless --fixed-fps 60 --path game --script ../tests/class_journey.gd -- --job=mage
+```
 
 전체 `--test`에 `ui_workshop.gd`, `ui_hint_stability.gd`, `ui_workshop_review.gd`가 포함된다. 각각 실제 이벤트를 통한 화면 전환·거래·작은 창, 도움말 위치/탐색 이력, 큰 글자/상품 범위/속도 단위/판매 필터를 검사한다. 준비된 자금·레벨·장비는 임시 저장에서만 사용한다.
 

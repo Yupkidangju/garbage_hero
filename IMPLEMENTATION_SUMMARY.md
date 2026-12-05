@@ -1,6 +1,40 @@
 # 구현 작업 기록
 
-## 메뉴 작업실 개편 · 로컬 작업본
+### 감사 #4 후속 검증
+
+물약 블록이 빠진 30노선 저장을 거절한다. 결손 파일의 정상 체크섬과 높은 순번을 직접 확인한 뒤 직전 정상 세대의 물약 17병, 단축 슬롯 지정과 드롭 난수가 복구되는 것을 확인했다. 구형 24노선 두 표본도 정상 계승됐다. 공식 지옥 41개체 Windows 릴리스의 p95는 18.410ms로 16.7ms 기준에 미달해 성능은 HOLD다. [재현과 재측정](docs/audit/audit_4_remediation.md)
+
+## 회복 물약과 선택 난이도
+
+타이틀은 슬롯·직업·난이도를 확정한 후 메인에 전달한다. 촌장 화면의 `set_difficulty`는 실제 마을 이장 범위의 세션에 기록하며, 마차는 저장된 단계로 출발한다. `difficulty_rules.gd`의 배율과 지역 기본 레벨을 적 생성·처치 경험치·전리품 등급 산정에 공통으로 사용한다. 기존 24노선은 앞 24개에 그대로 두고 불지옥의 6개를 추가한다. 예전 엔딩 완료는 저장에서 이어받는다.
+
+물약은 `potions.gd`에서 회복량·가격·용량·드롭 확률을 정한다. 필드 감독은 노선 바닥에 남은 물약을 병으로 표시하며 기존 거리 조건으로 습득을 요청한다. 장비와 물약의 용량은 각각 판단한다. 세션이 물약 수량을 저장한 뒤 실제 용사의 HP를 회복하고 재사용 시간을 관리한다. 가방과 단축키는 같은 소비 경로를 사용한다. 기존 사용자가 이미 1에 다른 동작을 지정했으면 물약 동작을 빈 숫자 키에 배치한다. [제품 기준](spec.md) · [화면 설계](designs.md)
+
+| 확인한 경로 | 결과 |
+| --- | --- |
+| 다섯 난이도의 솔방울 숲 | 도토리쥐의 체력은 24→40→66→110→186, 피해는 4→6→8→11→16이었다. 같은 일반 처치 경험치는 6→15→30→60→120이었다. 같은 검 도안과 난수의 공격력은 12→14→15→27→35였다. |
+| 타이틀·촌장·마차 | 실제 입력으로 다섯 단계를 저장하고 불지옥 숲에 입장했다. 귀환·이어하기 후 선택한 단계가 유지됐다. Windows Vulkan 800×600·글자 150%에서 타이틀 선택 버튼을 확인했다. |
+| 물약 | 실제 전투 중 기본 키와 재지정 키, 가방에서 마시기, 마을·필드 상인의 구매와 거리 기반 드롭 습득을 확인했다. 물약 회귀 52개와 Windows Vulkan 실제 창 입력 검사 25개가 통과했다. |
+| 이전 저장 | 24노선 기록과 기존 엔딩을 유지하면서 30노선으로 확장했다. 세션 검사 1,536개와 이전 저장 회귀 115개에서 실패가 없었다. |
+
+최종 Windows 패키지는 등록 QA 38개, 41개체 벤치마크의 일시정지 취소, 패키지 내 문양 53개 검사 및 지옥으로 새 마법사를 만들어 재실행 후 같은 난이도로 이어하는 검사를 통과했다. ZIP SHA-256은 `5c1ef076ded60742f09b63ed375319d61b6f919471a93a29e933e7a1d22936f7`이다. 노말의 세 직업 첫 원정도 각각 검증했다. 신규 다섯 단계의 30개 노선 완주 밸런스는 미측정이다. [최종 빌드 로그](artifacts/difficulty-potions/final/build.log)
+
+### 감사 #3 수정 후 상태
+
+구버전 저장 계승, 안전지대 타격, 치명타 갱신, 만석 가방 거래 및 인계 문서 5건이 재검증을 통과했다. 같은 41개체 Windows 릴리스에서 프레임 간격 p95는 18.419ms에서 18.020ms로 측정돼 16.7ms 기준은 HOLD다. [항목별 수정 전후와 최종 패키지 검증](docs/audit/audit_3_remediation.md)
+
+## 직업과 원정 생활 · 2026-12-05 개발본
+
+`TitleScreen`에서 세 슬롯을 읽고 선택을 확정하면 `Session`이 해당 경로에 저장한다. 새 저장 형식은 4이며 기존 1~3 형식을 읽는다. 1번 슬롯의 구버전 용사는 직업을 선택한 뒤 장비·노선·기존 투자 점수와 수령 이력을 이어간다. 새 캐릭터의 시작 장비, 첫 숲 무기 보상, 첫 합성 판정은 같은 도안을 참조한다. 직업 적성은 원본 장비를 보존하며 실효 능력치와 장비 비교에 함께 반영된다. [설계 결정](DESIGN_DECISIONS.md)
+
+의뢰 기록에는 고정 의뢰 수락 여부와 6개 지역의 반복 의뢰·진행량·전용 난수 상태가 들어간다. 필드 상인의 위치 후보·발견·매진은 원정 단위로 유지된다. 치유·감정·거래는 실제 서비스 위치에서 처리한다. 전설·신화의 옵션은 획득 시 결정하고 미감정품의 가방·비교·합성 결과·알림에는 공개용 요약을 쓴다.
+
+- **세 직업 첫 원정**은 실제 이동·전투·메뉴 입력으로 검증했다. 각 직업이 신규 슬롯에서 의뢰를 받고 숲에서 9마리를 처치해 자기 무기를 합성했다. 전사와 마법사는 HP 35를 4코인, 궁수는 HP 50을 5코인에 치료받고 귀환했다. 세 캐릭터 모두 보상과 재화가 이어하기 후 복구됐다. 직업별 쉬움 숲 첫 원정까지의 기록이다. [입력 결과](art/review/expedition-ui/class-journeys.log)
+- **필드 서비스**는 준비 슬롯에서 전투 중 지름길 차단, 지도 발견, 구매·판매, 감정 비용과 중복 치료 방지, 저장 실패 때 HP·재화 보존을 확인했다. 여섯 지역의 상인 위치 후보 18곳을 포함한 월드 검사를 통과했다. [서비스 입력](art/review/expedition-ui/field-services.log) · [월드 검사](art/review/expedition-ui/world-services.log)
+- **메뉴 정렬**은 같은 준비 슬롯을 사용해 가방·상점·창고·이장 화면을 세 해상도와 100·125·150%에서 측정했다. 1280×720에서 카드 오른쪽 빈 폭은 50·83·111px에서 각각 0px가 됐다. Windows Vulkan에서 Tab으로 각 화면의 마지막 조작에 접근하는 검사를 포함해 1,177개 단언이 통과했다. [개편 전 측정](art/review/expedition-ui/layout-before.log) · [개편 후 측정](art/review/expedition-ui/layout-after.log) · [직업 선택 800×600·150%](art/review/expedition-ui/after/classes-800x600-150.png)
+- **회귀·패키지**는 등록 스크립트 35개와 벤치마크 일시정지 취소 검사를 통과했다. Windows와 WSL Ubuntu에서 각각 최종 압축을 풀어 타이틀 대기, 새 마법사 생성, 프로세스 재시작 후 이어하기와 저장 체크섬을 확인했다. Windows ZIP SHA-256은 `0e6c9d21d3a70d9aba012908b9166aad52dfe7f97c0e82482270441b8333be4d`, Linux tar.gz는 `cbd12f600846ed6cd763a10926cc6c3930bf6aeb75d12407adeec2a9236b2387`이다. 버전 표기는 0.4.1인 로컬 개발 패키지다. 세 직업의 후반 24노선 플레이 밸런스와 Linux 데스크톱 화면 출력은 이번 판정 범위 밖이다.
+
+## 메뉴 작업실 개편 · 2026-11-24 작업 기록
 
 공통 프레임과 고정 아이콘 탐색은 `hud_shell.gd`, 장비/상품 그림 격자는 `hud_catalog.gd`, 선행 기술 노드는 `hud_skill_graph.gd`가 담당한다. `hud.gd`는 진입 이력과 화면별 선택·검색·스크롤을 소유하고 기존 command와 세션 거래를 계속 사용한다. 추가 문양52개는 자체 SVG이며 `art/ui_workshop/build_glyphs.py`로 재생성할 수 있다.
 
@@ -8,7 +42,7 @@
 
 ## 0.3.0 전체 확장
 
-맵6×256×224m, 소지역30곳과 물길·감속·깊은물 통행 제약, 몬스터78종·40일반+1보스의 고밀도, 장비88도안·모델·그림과 실제 고유 효과를 연결했다. 인벤토리·스킬·상점·지도·마차·HUD를 작업실 양식과 전용 일러스트로 보강했다. 원본 v1/v2 저장을 보전하며 slot-v3의 두 세대로 진행을 이어간다. 완료 판정과 실제 입력·아트·성능·배포 증거는 전체 확장 기록에서 관리한다. [현재 목표와 증거](tasks/expansion_030.md)
+맵6×256×224m, 소지역30곳과 물길·감속·깊은물 통행 제약, 몬스터78종·40일반+1보스의 고밀도, 장비88도안·모델·그림과 실제 고유 효과를 연결했다. 인벤토리·스킬·상점·지도·마차·HUD를 작업실 양식과 전용 일러스트로 보강했다. 원본 v1/v2 저장을 보전하며 slot-v3의 두 세대로 진행을 이어간다. 완료 판정과 실제 입력·아트·성능·배포 증거는 전체 확장 기록에서 관리한다. [0.3.0 목표와 증거](tasks/expansion_030.md)
 
 2026-11-24 KST, 구현 커밋 `d69eb6e`의 `v0.3.0` 공개 릴리즈를 완료했다. main과 태그의 Windows·Linux CI가 각각 통과했고 태그의 게시 작업도 성공했다. 공개된 두 패키지를 인증 없이 내려받아 해시를 대조하고 Windows·WSL Ubuntu에서 실행·저장 생성을 확인했다. 기준 Windows 배포판의 1080p·41체·120초 p95는14.729ms다. [릴리즈와 최종 검증](tasks/expansion_030.md#공개-릴리즈-최종-판정--2026-11-24-kst)
 
@@ -18,7 +52,7 @@
 
 2026-11-18. Windows에서 실행 가능한 Godot 프로젝트다. 시작 씬은 수레마을이며 마차로 숲에 들어간다. 기획 규칙은 데이터와 저장 세션이 담당하고, 전투·지형·모델·HUD는 실제 게임 씬에서 연결한다. [실행과 조작](README.md)
 
-## 구현한 첫 원정
+## 0.1.0 첫 원정 기록
 
 마차 탑승, 두 갈래 숲길, 3대1 합성, 중간보스 두 번, 고목왕, 귀환 표석, 사막 도착을 새 슬롯에서 키보드·마우스 입력으로 확인했다. 3회 기준 96~125초였으며 이 값은 경로와 적의 위치를 참조해 조작한 자동 플레이 시간이다. 쉬움 일반 적의 감지 거리를 이후에 조정했다. 사람의 초회 소요 시간은 별도 측정 대상이다. [첫 원정 입력 기록](tasks/first_expedition_results.md)
 
@@ -43,18 +77,37 @@
 
 Radeon 780M의 1080p 불지옥 25체 전투에서 예고선 메시 생성을 수정한 후 120초 기준 중앙값 13.410ms, p95 20.938ms를 측정했다. 목표는 p95 16.7ms다. 오디오 재생 중 창을 닫을 때 남던 WAV 참조는 종료 처리 수정 후 별도 검사를 통과했다. [부하 조건과 남은 성능 차이](tasks/performance_results.md)
 
-## 모듈 간 계약 (v0.3.0 현행 기준)
+## 모듈 간 계약 · 0.4.1 개발본
 
-- 메인 씬은 세션, 월드, 플레이어, 몬스터(`field_director.gd`), 화면(`hud.gd`)을 소유한다. 지역 번호는 마을 -1, 필드 0~5, 난이도 0~3이다. 게임 기획서의 테마 순번에서 1을 뺀 내부 번호다.
-- `res://scripts/session.gd`는 Node다. `start_slot(folder)`, `world_state(region, difficulty) -> Dictionary`, `can_travel(region, difficulty)`, `record_kill(region, difficulty, kind, spawn_id, pos:Vector3, context:Dictionary={})`, `tick_rest(region, difficulty, seconds:int)`, `pickup(item_id)`, `open_cache(region, difficulty, cache_id, pos)`, `discover(region, landmark_id)`, `act(action:String, args:Dictionary) -> bool`, `ui_state() -> Dictionary`를 제공한다. 변경 시 `changed`, 안내 시 `notice(message:String)`를 보낸다. `kind`는 `normal`/`mini`/`boss`다. UI 상태에는 `coins`, `bag`, `chest`, `equipped`(장착 무기), `equipment`(7부위 딕셔너리), `stats`(전투 능력치 및 `stats.effects` 고유 패시브 합산), `auto`, `first_merge`, `forest_clear`, `progression`(레벨·XP·능력치·스킬 등급·장착 슬롯), `traveler`(12종 재고·방문 횟수), `quests`(24개), `cleared`(24노선)가 있다.
-- `res://scripts/player.gd`는 CharacterBody3D다. `configure_build(gear:Dictionary, stats:Dictionary, progression:Dictionary, equipment:Dictionary={})`, `take_damage(amount:int)`와 `died`, `health_changed(current:int, maximum:int)`, `cue(kind:String)`를 제공한다. 몬스터 그룹은 `enemies`, 플레이어 그룹은 `player`다. 플레이어가 몬스터의 `take_hit(amount:int, pull:Vector3, incoming:Vector3)`를 호출하며, 방어력은 비율 감쇄(`K=60`)로 적용한다.
-- `res://scripts/enemy.gd`는 CharacterBody3D다. `setup(area:int, rank:int, category:String, variant:int, id:String)`(정예 여부는 `is_elite` 메타데이터로 전달), `take_hit(amount:int, pull:Vector3, incoming:Vector3)`, `defeated(kind:String, spawn_id:String, pos:Vector3)`, `cue(kind:String)`를 제공한다. 지역별 일반 몬스터는 각 10종(총 60종), 중간보스 각 2종(12종), 필드보스 각 1종(6종)으로 총 78종이며 전원 리깅 GLB를 사용한다.
-- `res://scripts/world.gd`는 Node3D다. `build(region:int)`, `entry_point()->Vector3`, `spawn_points()->Array[Vector3]`, `boss_point()->Vector3`, `service_near(pos:Vector3)->String`, `cache_near(pos:Vector3)->String`, `constrain_motion(origin, displacement, radius)`를 제공한다. 서비스 키는 `coach`/`elder`/`shop`/`chest`/`traveler`/`return`이다.
-- `res://scripts/hud.gd`는 CanvasLayer다. `refresh(info:Dictionary)`, `open_panel(kind:String)`, `close_panel()`, `panel_open()->bool`, `toast(message:String)`를 제공한다. `command(action:String, args:Dictionary)`, `panel_changed(opened:bool)`, `panel_switched(kind:String)`를 메인에 보낸다. HUD 패널은 `LineEdit`·3D `SubViewport`를 유지하며 부분 갱신하고, 일시정지 중에도 UI 오디오 보이스가 정상 재생된다.
-- 거래·성장 명령은 `equip`/`unequip`/`lock`/`store`/`withdraw`/`sell`/`pickup`에 `id`, `merge`에 `ids`, `auto`에 `enabled`, `buy`에 `vendor`+`design`, `claim`에 `quest`(0~23), `allocate_stat`에 `stat`, `learn_skill`에 `skill`, `equip_skill`에 `slot`+`skill`, `travel`에 `region`/`difficulty`를 쓴다.
-- Blender 원본은 `art/blender/`에 보관하고 런타임 리깅 GLB 121종은 `game/assets/models/` 아래로 이관한다.
+- 메인 씬은 타이틀에서 슬롯·직업·난이도를 확정한 후 세션, 월드, 플레이어, 필드 감독, HUD를 연결한다. 지역은 마을 −1과 필드 0~5, 난이도는 0~4다. `SlotStore.profile_path(base, index)`에서 1번은 저장 루트, 2·3번은 각각 그 아래 `profile-2`, `profile-3`이다. 1번에서 발견된 형식 1~3은 첫 이어하기에서 직업을 정하고 형식 4로 계승한다. [저장·복구 규칙](spec.md#5-상태와-저장-계약)
+- 세션 진입점은 `start_slot(folder = "user://save", mode = "auto", job = "warrior", expected_seq = -1, initial_difficulty = 0) -> bool`이다. 타이틀은 빈 슬롯에 `new`, 저장된 슬롯에 `continue`, 덮어쓰기 확인을 받은 슬롯에 대상 저장 순번을 지정해 `replace`를 전달한다. 새 직업의 시작 무기·갑옷 도안 ID는 전사 0·11, 마법사 8·88, 궁수 7·89다. 구형 장비는 기존 도안과 실물을 보존하며 감정 완료로 읽는다.
+- `world_state(region, difficulty)`와 `can_travel(region, difficulty)`는 노선 상태와 출발 가능 여부를 돌려준다. `record_kill(region, difficulty, kind, spawn_id, pos, context = {})`에서 종류는 `normal`, `mini`, `boss`다. `tick_rest(region, difficulty, seconds)`, `pickup(item_id)`, `open_cache(region, difficulty, key, pos)`, `discover(region: int, difficulty: int, landmark: String) -> bool`은 세션에 결과를 반영한다. 세션은 변경 시 `changed`, 안내 시 `notice(message)`를 보낸다.
+- `ui_state()`에는 `equipped`(현재 무기), `equipment`(7개 부위), `stats`(전투 능력치·고유 효과), `progression`(직업·성장·기술), `field_merchant`, `offers`, `difficulty_selected`, `potion`, 30노선의 `cleared` 등이 있다. `quests`는 공통 6개와 지역별 3개씩의 고정 의뢰 24개, 지역별 현재 반복 의뢰 6개로 총 30행이다. 고정 ID는 0~23이다. 반복 의뢰를 수령하면 해당 지역에 새 ID가 발급되므로 `accept_quest`, `claim`에는 선택한 행의 `id`를 `quest` 값으로 전달한다.
+- 플레이어는 `configure_build(gear: Dictionary, stats: Dictionary, progression: Dictionary, equipment: Dictionary) -> void`로 현재 무기·합산 능력치·성장 정보·7부위 장비를 함께 받는다. `take_damage(amount: int) -> bool`, `died`, `health_changed(current, maximum)`, `cue(kind)`를 제공한다. 몬스터의 `setup(area, rank, category, variant, id)`와 `take_hit(amount, pull = Vector3.ZERO, incoming = Vector3.ZERO) -> int`는 지역별 일반 10종, 중간보스 2종, 필드보스 1종에 공통이다. 정예는 `is_elite` 메타데이터로 표시한다. 여섯 지역의 78종이 리깅 GLB를 사용한다.
+- 월드는 `build(area: int, merchant_site = 0)`, `entry_point()`, `spawn_points()`, `boss_point()`, `constrain_motion(origin, displacement, radius)`를 제공한다. `service_points()`는 시설별 월드 좌표를, `service_near(pos)`는 수평 거리로 반경 안에서 가장 가까운 시설 키를 돌려준다. 범위 밖은 빈 문자열이다. 아래 표의 반경은 미터 단위다.
 
-## 검증
+| 장소 | 시설 키와 상호작용 반경 | 지도·거래 조건 |
+| --- | --- | --- |
+| 마을 | `coach` 2.05, `elder` 2.35, `shop` 2.05, `chest` 1.85, `traveler` 1.95 | 이동상인은 방문 중에 지도와 상호작용에 나타난다. 이장은 의뢰 수락·수령, 상설 상인은 구매·판매·감정을 담당한다. |
+| 필드 | `return` 2.5, `healer` 2.5, `field_merchant` 2.5 | 고정 치유사는 지도에 표시된다. 원정 상인은 8m 안에서 발견하면 지도에 표시된다. 치유와 상인 거래·감정은 필드에 위협이 있으면 차단한다. |
+| 필드 보물상자 | `cache_near(pos)`가 상자 중심 2.2m 이내의 상자 ID를 반환 | 메인은 주변 시설이 없고 해당 주기에 미개봉인 상자에 `cache` 상호작용을 표시한다. |
+
+- HUD는 `refresh(data)`, `open_panel(kind, remember_parent = true)`, `close_panel()`, `panel_open()`, `toast(message)`와 `command(action, args)`, `panel_changed(opened)`, `panel_switched(kind)` 신호를 사용한다. `act(action: String, args: Dictionary = {}) -> bool`로 장착·잠금·보관·인출·판매·습득·감정에는 `id`, 합성에는 `ids`, 자동 모드에는 `enabled`, 구매에는 `vendor`와 `design`을 전달한다. 치료는 `heal`이다. 능력치·기술은 `allocate_stat`의 `stat`, `learn_skill`의 `skill`, `equip_skill`의 `slot`·`skill`로 바꾼다. 마차 HUD의 `travel`은 메인이 근접 조건을 검사한 뒤 세션의 `depart`에 `region`·`difficulty`를 전달한다.
+
+Blender 제작 원본은 `art/blender/`, 런타임 모델은 `game/assets/models/` 아래에 있다.
+
+쉬움 숲에 출발한 세션으로 물레방앗간에 도달했을 때의 호출과, 같은 세션의 장비를 플레이어에 적용하는 예제다. 실제 탐방에서는 메인이 `world.landmark_near(player.global_position)`에서 받은 유효 ID를 사용한다.
+
+```gdscript
+func record_forest_mill(session) -> bool:
+	return session.discover(0, 0, "0:mill")
+
+func refresh_hero_build(session, hero) -> void:
+	var state: Dictionary = session.ui_state()
+	hero.configure_build(state.equipped, state.stats, state.progression, state.equipment)
+```
+
+## 지도·저장·전투 검증 이력
 
 지역 지도는 지면 제작에 사용한 길 마스크와 실제 서비스 좌표를 표시한다. M을 눌러 보고 닫을 때까지 전투와 시간이 멈춘다.
 
@@ -62,10 +115,10 @@ Radeon 780M의 1080p 불지옥 25체 전투에서 예고선 메시 생성을 수
 
 세션의 확률·거래·저장 경계, 물리 판정과 보스 주기, 24노선의 진행을 검증하고 Godot MCP로 실제 창의 이동·메뉴·전투를 확인한다. 실행한 범위와 남은 품질 검증은 이 기록에 갱신한다.
 
-### 몬스터와 예고 판정
+### 2026-11-18 몬스터와 예고 판정 기록
 
 첫 숲 원정에서 여러 무리가 동시에 합류한 플레이 기록을 받아 일반 몬스터의 추격 거리를 조정했다. 쉬움 숲에서 솔가시벌은 6.6m, 나머지는 6m 이내에서 추격한다. 일반 난이도 9m, 어려움·불지옥 12.1m, 보스 19m 경계 전후의 추격·복귀·대기를 자동 검증했다.
 
-종별 이름과 수치는 `game/data/monsters_ko.tres`, `game/data/monsters.gd`에 있다. 숲 7종은 Blender 리그와 종별 7개 클립을 사용한다. 나머지 38종은 `monster_model.gd`에서 종별 실루엣을 만들고 다리·꼬리·날개를 움직인다. 사냥·예고·판정·회복은 `enemy.gd`의 물리 시계가 구동한다. `monster_attack.gd`는 같은 길이·폭·부채꼴 각도로 위험 표시와 피해 범위를 계산하고, 월드의 `ground_at`으로 능선·교량에 표시와 발사체를 맞춘다.
+종별 이름과 수치는 `game/data/monsters_ko.tres`, `game/data/monsters.gd`에 있다. 숲 7종은 Blender 리그와 종별 7개 클립을 사용한다. 당시 나머지 38종은 `monster_model.gd`에서 종별 실루엣을 만들고 다리·꼬리·날개를 움직였다. 0.4.1의 전체 78종은 위 모듈 계약의 리깅 GLB를 사용한다. 사냥·예고·판정·회복은 `enemy.gd`의 물리 시계가 구동한다. `monster_attack.gd`는 같은 길이·폭·부채꼴 각도로 위험 표시와 피해 범위를 계산하고, 월드의 `ground_at`으로 능선·교량에 표시와 발사체를 맞춘다.
 
 2026-11-18 Godot 4.7.2에서 `godot --headless --path game --script res://tests/enemy_test.gd`를 검증했다. 전체 45종·불지옥 공격 행동 61개, 숲 7종의 클립 49개, 중복 사망 차단, 안전지대, 방어 방향, 보스의 갈퀴 저항, 분열, 바퀴 예고와 뿌리 고리의 안전 틈을 확인했다. 숲 능선의 0.674m 상승 구간에서 표시 정점과 목표 높이의 최대 차이는 0.004m였고, 다리 양쪽 진입로와 상판을 지나는 별도 직선도 통과했다. 같은 능선에서 사슴의 돌진 차선과 고목왕의 뿌리 고리를 Compatibility 렌더러로 촬영해 메시와 예고의 배치를 함께 확인했다. [숲 보스 예고 검수 화면](art/review/forest_telegraphs.png) 자동 검증의 패턴 수는 도감·판정 단위의 결과이며 실제 플레이의 난이도와 회피 성공률은 별도 플레이 평가 대상이다.

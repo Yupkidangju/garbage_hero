@@ -1,6 +1,6 @@
 extends "first_expedition.gd"
 
-# 쉬움 화산 클리어 뒤 일반 숲 진입까지가 기본 범위다. --target=N은 N개
+# 노말 화산 클리어 뒤 어려움 숲 진입까지가 기본 범위다. --target=N은 N개
 # 노선 클리어와 다음 노선 입장을 검증한다. 재시도할 때는 실제 플레이로
 # 작성한 이 테스트의 임시 폴더를 --resume=경로에 전달할 수 있다.
 var target_routes := 6
@@ -19,13 +19,14 @@ var shop_balance := -1
 var lowest_boss_hp := {}
 var sell_to_slots := 0
 var tactical := false
+const Difficulty = preload("res://data/difficulty_rules.gd")
 
 func _initialize() -> void:
 	for option in OS.get_cmdline_user_args():
 		if option == "--tactical":
 			tactical = true
 		if option.begins_with("--target="):
-			target_routes = clampi(option.trim_prefix("--target=").to_int(), 1, 24)
+			target_routes = clampi(option.trim_prefix("--target=").to_int(), 1, Difficulty.ROUTE_COUNT)
 		if option.begins_with("--resume="):
 			campaign_dir = option.trim_prefix("--resume=").simplify_path()
 	if campaign_dir.is_empty():
@@ -40,6 +41,7 @@ func _initialize() -> void:
 		push_error("Use a test-created campaign directory.")
 		quit(2)
 		return
+	ProjectSettings.set_setting("garbage_hero/test_auto_start", true)
 	OS.set_environment("GARBAGEHERO_SAVE_DIR", campaign_dir.path_join("save"))
 	OS.set_environment("GARBAGEHERO_SETTINGS_PATH", campaign_dir.path_join("settings.cfg"))
 	print("CAMPAIGN_SAVE ", campaign_dir)
@@ -93,7 +95,7 @@ func _campaign() -> void:
 			unlock_times[route] = snappedf(ticks/60.0, 0.01)
 			print("CAMPAIGN_CLEAR ", route, " sim_s=", unlock_times[route], " deaths=",deaths," species=",species_seen.size())
 			route_start = ticks
-			if cleared_count == 24:
+			if cleared_count == Difficulty.ROUTE_COUNT:
 				_stop(game.snapshot.ending, "final boss cleared")
 				return
 		if game.hud.panel_open():
@@ -131,6 +133,16 @@ func _panel() -> void:
 		return
 	if training:
 		_train_panel(_buttons())
+		return
+	if game.hud.active == "elder":
+		var rank := _next_difficulty()
+		if int(game.snapshot.difficulty_selected) == rank:
+			_tap(KEY_ESCAPE)
+			next_ui = ticks + 6
+		elif game.hud.section != "difficulty":
+			_press_named("Tabdifficulty")
+		else:
+			_press_named("Difficulty%d" % rank)
 		return
 	if game.hud.active == "shop":
 		if game.snapshot.bag.size() >= 28:
@@ -173,11 +185,7 @@ func _panel() -> void:
 			return
 		name_wanted = "Equip" if game.hud.selected == equipment_goal else "BagItem%d" % equipment_goal
 	else:
-		@warning_ignore("integer_division")
-		var rank := cleared_count / 6
-		if game.hud.difficulty != rank:
-			name_wanted = "Difficulty%d" % rank
-		elif game.hud.route != cleared_count % 6:
+		if game.hud.route != cleared_count % 6:
 			name_wanted = "Route%d" % (cleared_count % 6)
 		else:
 			name_wanted = "Depart"
@@ -206,6 +214,16 @@ func _sale_candidate() -> int:
 	return selected
 
 func _town() -> void:
+	if int(game.snapshot.difficulty_selected) != _next_difficulty():
+		if game.world.service_near(game.player.position) == "elder":
+			_stop_walking()
+			if ticks >= next_ui:
+				_tap(KEY_F)
+				next_ui = ticks + 5
+				opened_tick = ticks
+		else:
+			_navigate(game.world.service_points().get("elder"))
+		return
 	var restock: bool = game.snapshot.coins >= 32 and game.snapshot.equipped.get("atk", 0) < 55
 	if not shopped and (restock or game.snapshot.bag.size() >= 28) and cleared_count >= 6:
 		if game.world.service_near(game.player.position) == "shop":
@@ -218,6 +236,10 @@ func _town() -> void:
 			_navigate(game.world.service_points().get("shop"))
 		return
 	super._town()
+
+func _next_difficulty() -> int:
+	@warning_ignore("integer_division")
+	return mini(Difficulty.COUNT - 1, cleared_count / Difficulty.REGION_COUNT)
 
 func _observe() -> void:
 	for enemy in get_nodes_in_group("enemies"):

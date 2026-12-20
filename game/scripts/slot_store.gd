@@ -2,13 +2,16 @@ extends RefCounted
 
 # 최신 파일을 쓰는 동안에도 이전 정상 파일을 그대로 읽을 수 있는 두 세대 저장.
 const MAGIC = "GH01"
-const SCHEMA = 4
+const SCHEMA = 5
 const Growth = preload("res://data/progression.gd")
 const Equipment = preload("res://scripts/equipment.gd")
 const Loot = preload("res://data/loot_rules.gd")
 const Quests = preload("res://data/quest_book.gd")
 const Difficulty = preload("res://data/difficulty_rules.gd")
 const Potions = preload("res://data/potions.gd")
+const InnRules = preload("res://data/inn_rules.gd")
+const FogOfWar = preload("res://scripts/world/fog_of_war.gd")
+const FieldLayout = preload("res://scripts/world/field_layout.gd")
 const BAG_LIMIT = Equipment.BAG_CAPACITY
 const CHEST_LIMIT = 120
 const VALID_PHASES := ["hunt", "mini", "boss", "rest"]
@@ -38,7 +41,7 @@ func summary() -> Dictionary:
 		if Difficulty.region_cleared(data.routes, region - 1):
 			farthest_region = region
 	var selected: int = data.get("difficulty_selected", 0)
-	return {"state":"legacy" if data.schema < SCHEMA else "ready", "seq":data.seq,
+	return {"state":"legacy" if data.schema < 4 else "ready", "seq":data.seq,
 		"level":progression.get("level", 1), "job":progression.get("job", ""), "recovered":recovered,
 		"route":Difficulty.route_index(farthest_region, selected), "difficulty_selected":selected,
 		"gear":Equipment.slots(data)}
@@ -60,7 +63,7 @@ func _read(path: String, schema: int = SCHEMA) -> Dictionary:
 	if _digest(bytes) != checksum:
 		return {}
 	var decoded: Variant = bytes_to_var(bytes)
-	if not decoded is Dictionary or decoded.get("schema") != schema or not decoded.get("seq") is int:
+	if not decoded is Dictionary or not (decoded.get("schema") is int) or decoded.get("schema") != schema or not (decoded.get("seq") is int):
 		return {}
 	for key in ["coins", "next_id", "active_route", "equipped", "bag", "chest", "auto", "first_merge", "forest_kills",
 		"bonus_stage", "routes", "claimed", "traveler", "pending_traveler", "rng", "normal_receipts"]:
@@ -77,7 +80,7 @@ func _read(path: String, schema: int = SCHEMA) -> Dictionary:
 	if schema >= 2:
 		if not decoded.get("gear_slots") is Dictionary or not Equipment.valid_slots(decoded):
 			return {}
-		if not Growth.valid(decoded.get("progression"), schema < SCHEMA) or not Quests.valid_history(decoded.get("quest_history")):
+		if not Growth.valid(decoded.get("progression"), schema < 4, schema) or not Quests.valid_history(decoded.get("quest_history")):
 			return {}
 	if schema >= 3 and not _cache_records_valid(decoded):
 		return {}
@@ -87,7 +90,57 @@ func _read(path: String, schema: int = SCHEMA) -> Dictionary:
 		return {}
 	if not _valid_potion_shape(decoded):
 		return {}
+	if schema >= 5 and not _valid_v5_fields(decoded):
+		return {}
 	return decoded
+
+func _valid_v5_fields(data: Dictionary) -> bool:
+	if not Potions.valid_consumables(data.get("consumables"), data.get("potions")):
+		return false
+	if not data.has("inn_buff") or not (data.inn_buff is String):
+		return false
+	if data.inn_buff != "" and not InnRules.valid_buff(data.inn_buff):
+		return false
+	if not _valid_waypoints(data.get("waypoints")):
+		return false
+	if not _valid_fog(data.get("fog_of_war")):
+		return false
+	return true
+
+func _valid_waypoints(raw: Variant) -> bool:
+	if not raw is Dictionary or raw.size() != Difficulty.REGION_COUNT:
+		return false
+	for k in raw.keys():
+		if not (k is String):
+			return false
+	for r in Difficulty.REGION_COUNT:
+		var rk := str(r)
+		if not raw.has(rk) or not (raw[rk] is Array):
+			return false
+		var seen := {}
+		var entry_id := "%d:wp_entry" % r
+		for wp in raw[rk]:
+			if not (wp is String) or not FieldLayout.valid_waypoint(r, wp) or seen.has(wp):
+				return false
+			seen[wp] = true
+		if not seen.has(entry_id):
+			return false
+	return true
+
+func _valid_fog(raw: Variant) -> bool:
+	if not raw is Dictionary or raw.size() != Difficulty.REGION_COUNT:
+		return false
+	for k in raw.keys():
+		if not (k is String):
+			return false
+	for r in Difficulty.REGION_COUNT:
+		var rk := str(r)
+		if not raw.has(rk) or not (raw[rk] is PackedByteArray):
+			return false
+		var sz: int = (raw[rk] as PackedByteArray).size()
+		if sz != 0 and sz != FogOfWar.BYTE_COUNT:
+			return false
+	return true
 
 func _valid_potion_shape(data: Dictionary) -> bool:
 	var routes: Variant = data.get("routes")
@@ -100,7 +153,7 @@ func _valid_potion_shape(data: Dictionary) -> bool:
 func _valid_difficulty_shape(data: Dictionary, schema: int) -> bool:
 	if not data.routes is Array:
 		return false
-	if data.routes.size() == Difficulty.LEGACY_ROUTE_COUNT:
+	if schema < 5 and data.routes.size() == Difficulty.LEGACY_ROUTE_COUNT:
 		return not data.has("difficulty_selected") and not data.has("legacy_ending")
 	return schema >= 4 and data.routes.size() == Difficulty.ROUTE_COUNT and Difficulty.valid_rank(data.get("difficulty_selected")) and data.get("legacy_ending", false) is bool
 
@@ -286,7 +339,11 @@ func _cache_records_valid(data: Dictionary) -> bool:
 	return true
 
 func commit(data: Dictionary) -> bool:
-	if unreadable or not _valid_potion_shape(data) or DirAccess.make_dir_recursive_absolute(directory) != OK:
+	if unreadable or not _valid_potion_shape(data):
+		return false
+	if int(data.get("schema", 0)) >= 5 and not _valid_v5_fields(data):
+		return false
+	if DirAccess.make_dir_recursive_absolute(directory) != OK:
 		return false
 	var bank := 1 if active_bank == 0 else 0
 	var path := _path(bank)

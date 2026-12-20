@@ -32,21 +32,68 @@ const BLUEPRINTS = [
 	["ring",1.04,1], ["ring",1.10,2], ["ring",1.10,0], ["ring",1.12,2], ["ring",1.15,-1], ["ring",1.20,1],
 	["necklace",1.04,0], ["necklace",1.08,2], ["necklace",1.10,0], ["necklace",1.15,0], ["necklace",1.16,1], ["necklace",1.20,1],
 	["armor",1.0,0], ["armor",1.0,0],
+	["sword",1.04,2], ["armor",1.11,0], ["helmet",1.12,0], ["boots",1.14,0], ["bow",1.02,2], ["shield",1.13,0], ["staff",1.08,1], ["ring",1.11,2],
+	["spear",1.09,2], ["armor",1.09,0], ["boots",1.15,0], ["necklace",1.12,1], ["sword",1.11,1], ["mace",1.12,-1], ["helmet",1.13,0], ["ring",1.14,1],
+	["mace",1.17,0], ["armor",1.10,0], ["helmet",1.14,0], ["ring",1.13,2], ["bow",1.13,3], ["shield",1.16,0], ["staff",1.15,0], ["boots",1.11,0],
+	["bow",1.16,2], ["armor",1.12,0], ["shield",1.15,0], ["necklace",1.14,1], ["spear",1.18,1], ["helmet",1.13,0], ["ring",1.15,2],
+	["staff",1.21,1], ["armor",1.14,0], ["boots",1.16,0], ["helmet",1.15,0], ["sword",1.21,2], ["shield",1.17,0], ["necklace",1.16,1],
+	["sword",1.25,1], ["armor",1.18,0], ["helmet",1.17,0], ["ring",1.18,2], ["mace",1.27,-1], ["spear",1.29,2], ["boots",1.18,0],
 ]
 const WEAPONS = ["sword", "bow", "staff", "spear", "mace"]
 const TWO_HANDED = ["bow", "staff", "spear"]
 const STATS = ["atk", "crit", "defense", "max_hp", "speed"]
 const TOWN_DESIGNS = [0, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 88, 89]
 const REGIONAL_DESIGNS = [
-	[1,17,23,35,41,47,52,58,70,76,82],
-	[2,18,24,30,42,48,53,59,64,71,83],
-	[3,19,25,31,36,43,54,60,65,77,84],
-	[4,20,26,32,37,49,55,61,66,72,78],
-	[5,21,27,38,44,50,62,67,73,79,85],
-	[6,22,28,33,39,45,56,68,74,80,86],
+	[1,17,23,35,41,47,52,58,70,76,82,90,91,92,93,94,95,97],
+	[2,18,24,30,42,48,53,59,64,71,83,98,99,100,101,102,103,105],
+	[3,19,25,31,36,43,54,60,65,77,84,107,108,109,110,111,112,113],
+	[4,20,26,32,37,49,55,61,66,72,78,114,115,116,117,118,119],
+	[5,21,27,38,44,50,62,67,73,79,85,121,122,123,124,125,126],
+	[6,22,28,33,39,45,56,68,74,80,86,128,129,130,131,132,134],
 ]
-const ARTIFACT_DESIGNS = [[29,63], [34,69], [40,75], [46,81], [51,87], [57]]
-const EFFECT_CAPS = {"pierce":3, "lifesteal":0.12, "area":0.35}
+const ARTIFACT_DESIGNS = [[29,63,96], [34,69,104], [40,75,106], [46,81,120], [51,87,127], [57,133]]
+const EFFECT_INT_KEYS := ["pierce", "mana_on_hit"]
+const EFFECT_KEYS := [
+	"pierce", "lifesteal", "area", "burn_chance", "chill_chance", "poison_chance",
+	"stun_chance", "cdr", "mana_on_hit", "thorns", "boss_damage", "crit_damage",
+]
+const EFFECT_CAPS := {
+	"pierce": 3, "lifesteal": 0.12, "area": 0.35,
+	"burn_chance": 0.45, "chill_chance": 0.45, "poison_chance": 0.45, "stun_chance": 0.25,
+	"cdr": 0.30, "mana_on_hit": 4, "thorns": 0.35, "boss_damage": 0.30, "crit_damage": 0.45,
+}
+const SETS := {
+	"set_forest": {
+		"pieces": [94, 91, 92, 93],
+		"2": {"stats": {"max_hp": 35, "defense": 3}, "effects": {"thorns": 0.08}},
+		"4": {"stats": {"atk": 6}, "effects": {"burn_chance": 0.14, "cdr": 0.08}},
+	},
+	"set_desert": {
+		"pieces": [98, 99, 100, 101],
+		"2": {"stats": {"crit": 5, "speed": 0.20}, "effects": {"boss_damage": 0.08}},
+		"4": {"stats": {"atk": 7}, "effects": {"crit_damage": 0.18, "mana_on_hit": 1}},
+	},
+	"set_grave": {
+		"pieces": [112, 107, 108, 109],
+		"2": {"stats": {"max_hp": 40, "crit": 4}, "effects": {"chill_chance": 0.10}},
+		"4": {"stats": {"defense": 6}, "effects": {"stun_chance": 0.10, "mana_on_hit": 1}},
+	},
+	"set_swamp": {
+		"pieces": [114, 115, 119, 117],
+		"2": {"stats": {"max_hp": 45, "defense": 4}, "effects": {"poison_chance": 0.12}},
+		"4": {"stats": {"atk": 7}, "effects": {"lifesteal": 0.05, "thorns": 0.10}},
+	},
+	"set_snow": {
+		"pieces": [121, 122, 123, 124],
+		"2": {"stats": {"defense": 5, "speed": 0.18}, "effects": {"chill_chance": 0.14}},
+		"4": {"stats": {"max_hp": 60}, "effects": {"cdr": 0.12, "boss_damage": 0.12}},
+	},
+	"set_volcano": {
+		"pieces": [128, 129, 130, 131],
+		"2": {"stats": {"atk": 8, "defense": 5}, "effects": {"burn_chance": 0.14}},
+		"4": {"stats": {"atk": 12, "crit": 6}, "effects": {"boss_damage": 0.16, "crit_damage": 0.20}},
+	},
+}
 const WEIGHT_LOW = [82.0, 16.0, 2.0, 0.0, 0.0, 0.0, 0.0]
 const WEIGHT_MID = [43.0, 32.0, 17.0, 6.5, 1.4, 0.1, 0.0]
 const WEIGHT_HIGH = [18.0, 31.0, 27.0, 15.0, 7.5, 1.4, 0.1]
@@ -74,7 +121,7 @@ static func regional_pool(region: int) -> Array:
 	return REGIONAL_DESIGNS[region] + ARTIFACT_DESIGNS[region]
 
 static func _district_index(region: int, district: String) -> int:
-	for index in 5:
+	for index in 7:
 		if district == "%d:district_%d" % [region, index]:
 			return index
 	return -1
@@ -258,9 +305,24 @@ static func effect_text(design: int) -> String:
 	var passive := effects(design)
 	for effect: String in passive:
 		var value := float(passive[effect])
-		var number := roundi(value if effect == "pierce" else 100.0 * value)
+		var number := roundi(value if effect in EFFECT_INT_KEYS else 100.0 * value)
 		parts.append(caption("EFFECT_" + effect.to_upper()) % number)
 	return " · ".join(parts)
+
+static func set_id_of(design: int) -> String:
+	var profile := catalog(design)
+	return str(profile.get("set_id", ""))
+
+static func set_info(set_id: String) -> Dictionary:
+	if not SETS.has(set_id):
+		return {}
+	return {
+		"id": set_id,
+		"name": caption("SET_" + set_id.to_upper()),
+		"pieces": SETS[set_id].pieces.duplicate(),
+		"bonus2_text": caption("SET_" + set_id.to_upper() + "_2"),
+		"bonus4_text": caption("SET_" + set_id.to_upper() + "_4"),
+	}
 
 static func source_text(design: int) -> String:
 	var profile := catalog(design)
@@ -283,6 +345,10 @@ static func design_view(design: int, grade: int) -> Dictionary:
 		"visual":profile.visual.duplicate(true), "family":item_kind, "archetype":str(profile.visual.shape),
 		"region":int(profile.region), "district":int(profile.district), "artifact":bool(profile.artifact),
 		"effect_id":str(profile.effect_id), "effect_text":effect_text(design), "effects":effects(design),
+		"set_id":str(profile.get("set_id", "")),
+		"set_name":caption("SET_" + str(profile.get("set_id", "")).to_upper()) if not str(profile.get("set_id", "")).is_empty() else "",
+		"set_bonus2_text":caption("SET_" + str(profile.get("set_id", "")).to_upper() + "_2") if not str(profile.get("set_id", "")).is_empty() else "",
+		"set_bonus4_text":caption("SET_" + str(profile.get("set_id", "")).to_upper() + "_4") if not str(profile.get("set_id", "")).is_empty() else "",
 		"source_text":source_text(design), "district_id":"%d:district_%d" % [int(profile.region),int(profile.district)] if int(profile.region) >= 0 else "",
 		"grade":grade, "grade_name":caption("GRADE_%d" % grade),
 		"slot":item_slot, "slot_name":caption("SLOT_" + item_slot.to_upper()),

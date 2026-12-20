@@ -8,7 +8,7 @@ static func build(hud) -> Dictionary:
 	var stack: VBoxContainer = hud._col(hud.modal,10)
 	stack.z_index = 1
 	var top: HBoxContainer = hud._row(stack,12)
-	var crest: String = {"healer":"heart","field_merchant":"traveler"}.get(hud.active,hud.active)
+	var crest: String = {"healer":"heart","field_merchant":"traveler","waypoint":"pin","inn":"inn"}.get(hud.active,hud.active)
 	hud._image(top,"res://assets/ui/glyphs/%s.svg"%crest,Vector2(38,38)).name = "MenuCrest"
 	var title: VBoxContainer = hud._col(top,0)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -85,9 +85,23 @@ static func _navigation(hud, parent: Control, rail: bool) -> void:
 		spring.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		nav.add_child(spring)
 		var person: String = {"field_merchant":"traveler","healer":"elder"}.get(hud.active,hud.active if hud.active in ["shop","traveler","elder"] else "hero")
-		var portrait: TextureRect = hud._image(nav,"res://assets/ui/portraits/%s.png"%person,Vector2(64,80 if person!="hero" else 64))
-		portrait.name = "Portrait"+person
-		portrait.tooltip_text = S.t(person+"_greeting")+"\n"+S.t(person+"_caption") if person!="hero" else S.t("hero")
+		if hud.active == "inn":
+			var badge := PanelContainer.new()
+			badge.custom_minimum_size = Vector2(64,64)
+			badge.add_theme_stylebox_override("panel",S.box(S.DEEP,S.GOLD,6))
+			badge.mouse_filter = Control.MOUSE_FILTER_PASS
+			badge.tooltip_text = S.t("inn_greeting")+"\n"+S.t("inn_info")
+			nav.add_child(badge)
+			var emblem: TextureRect = hud._image(badge,"res://assets/ui/glyphs/inn.svg",Vector2(44,44))
+			emblem.name = "Portraitinn"
+			emblem.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			emblem.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			emblem.mouse_filter = Control.MOUSE_FILTER_PASS
+			emblem.tooltip_text = badge.tooltip_text
+		else:
+			var portrait: TextureRect = hud._image(nav,"res://assets/ui/portraits/%s.png"%person,Vector2(64,80 if person!="hero" else 64))
+			portrait.name = "Portrait"+person
+			portrait.tooltip_text = S.t(person+"_greeting")+"\n"+S.t(person+"_caption") if person!="hero" else S.t("hero")
 
 static func _nav_button(hud, parent: Control, kind: String, id: String, rail: bool) -> void:
 	var label := S.t("nav_"+kind)
@@ -103,7 +117,7 @@ static func _nav_button(hud, parent: Control, kind: String, id: String, rail: bo
 	content.offset_bottom = -4
 	content.alignment = BoxContainer.ALIGNMENT_CENTER
 	content.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var symbol: String = {"healer":"heart","field_merchant":"traveler"}.get(kind,kind)
+	var symbol: String = {"healer":"heart","field_merchant":"traveler","waypoint":"pin","inn":"inn"}.get(kind,kind)
 	var icon: TextureRect = hud._image(content,"res://assets/ui/glyphs/%s.svg"%symbol,Vector2(30,30))
 	icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	var title: Label = hud._label(content,label,12,S.GOLD if hud.active==kind else S.MUTED,hud.active==kind)
@@ -146,29 +160,39 @@ static func stats(hud, parent: Control, values: Dictionary, show_zero := true, m
 		hud._label(row,amount,17,S.MINT,true).name = "StatValue"+str(id)
 	if show_zero:
 		var effects: Dictionary = values.get("effects", {})
-		for key in Loot.EFFECT_CAPS:
+		for key: String in Loot.EFFECT_KEYS:
 			var val := float(effects.get(key, 0.0))
 			if is_zero_approx(val): continue
-			var text := _effect_badge(str(key), val)
+			var text := _effect_badge(key, val)
 			if text.is_empty(): continue
 			var plate := PanelContainer.new()
 			plate.add_theme_stylebox_override("panel",S.box(S.DEEP,S.MINT.darkened(0.35),1,3))
 			flow.add_child(plate)
 			var row: HBoxContainer = hud._row(plate,4)
 			plate.tooltip_text = text
-			hud._label(row,text,14,S.GOLD,true).name = "StatEffect"+str(key)
+			hud._label(row,text,14,S.GOLD,true).name = "StatEffect"+key
+		for s_entry: Dictionary in values.get("active_sets", []):
+			if int(s_entry.get("count", 0)) < 2: continue
+			var sid := str(s_entry.get("id", ""))
+			var s_text := S.t("set_header") % [str(s_entry.get("name", sid)), int(s_entry.get("count", 0))]
+			var s_plate := PanelContainer.new()
+			s_plate.add_theme_stylebox_override("panel", S.box(S.DEEP, S.GOLD.darkened(0.25), 1, 3))
+			flow.add_child(s_plate)
+			var s_row: HBoxContainer = hud._row(s_plate, 4)
+			if bool(s_entry.get("active_4", false)):
+				s_plate.tooltip_text = str(s_entry.get("bonus2_text", "")) + "\n" + str(s_entry.get("bonus4_text", ""))
+			else:
+				s_plate.tooltip_text = str(s_entry.get("bonus2_text", ""))
+			hud._label(s_row, s_text, 14, S.MINT, true).name = "StatSet_" + sid
 	return flow
 
 static func _effect_badge(key: String, val: float) -> String:
-	match key:
-		"pierce":
-			return S.t("effect_badge_pierce") % [roundi(val), int(Loot.EFFECT_CAPS.pierce)]
-		"lifesteal":
-			return S.t("effect_badge_lifesteal") % [roundi(val * 100.0), roundi(float(Loot.EFFECT_CAPS.lifesteal) * 100.0)]
-		"area":
-			return S.t("effect_badge_area") % [roundi(val * 100.0), roundi(float(Loot.EFFECT_CAPS.area) * 100.0)]
-		_:
-			return ""
+	if not Loot.EFFECT_CAPS.has(key):
+		return ""
+	var cap := float(Loot.EFFECT_CAPS[key])
+	if key in Loot.EFFECT_INT_KEYS:
+		return S.t("effect_badge_" + key) % [roundi(val), roundi(cap)]
+	return S.t("effect_badge_" + key) % [roundi(val * 100.0), roundi(cap * 100.0)]
 
 static func _stat_number(value: float, id: String) -> String:
 	return ("%.2f"%value) if id=="speed" else str(roundi(value))

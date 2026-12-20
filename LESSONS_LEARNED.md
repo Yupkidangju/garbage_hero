@@ -19,3 +19,11 @@
 - PCK의 텍스처 메타데이터를 스크립트의 .remap과 같다고 가정하지 않는다. 별도 빈 프로젝트에서 pack을 마운트하고 ResourceLoader로 실제52개 Texture2D를 로드해 소스 폴더의 우연한 fallback을 배제했다.
 
 원본 재현·독립 지적과 해결·검증 한계는 [메뉴 개편 기록](tasks/ui_workshop_refactor.md)에 보전했다.
+
+## v0.6.0 볼륨업(Phase 1~6) 마감 · 2026-12-20
+
+- **직교 카메라 + 단일 그림자 캐스케이드 · Early-Z 분리 · MultiMesh 셀 가시 거리**: `PROJECTION_ORTHOGONAL` 뷰에서 `SHADOW_PARALLEL_2_SPLITS`는 불필요한 2차 패스 비용을 만든다. `SHADOW_ORTHOGONAL`(야외 `40m`) 전환과 비오클루딩 전용 `discard` 제거 셰이더(`painted_solid.gdshader`, `village_prop_solid.gdshader`) 분리가 GPU와 프레임 편차(`p95 18.410→15.452ms`, `p99 27.882→19.095ms`)를 크게 줄였다. 또한 MultiMesh 셀 크기를 `32m→64m`로 넓히면 Godot 4.7.2가 셀 AABB 중심 거리 기준으로 컬링·히스테리시스를 평가하므로 `visibility_range_end`도 `76.0→100.0m`로 함께 상향해야 대형 프롭 팝인(`DBG-F098`)을 막을 수 있다.
+- **CPU 베이크 지도 사전 구움 + 런타임 폴백**: `Image` CPU 베이크는 헤드리스/Vulkan 일관성은 좋지만 최초 진입 시 `311~970ms` 블로킹을 유발한다. 동일 함수(`bake_chart_image()`)로 무손실 PNG 15종을 사전 구우고 커스텀 `bounds`/`chart_id`만 CPU 폴백으로 남기면 40~106× 단축과 결정론적 회귀를 동시에 얻는다.
+- **고빈도 물리·월드 질의 무할당화 및 공간 해시**: `512×448m` 확장 시 `terrain.gd:stamp()`의 `get_pixel`/`set_pixel`, `field_surface()`의 중복 `sample_height`, `world.gd:clustered_sites` O(N²), 적의 정지 상태 `move_and_slide()`가 누적 비용의 대부분을 차지했다. `PackedByteArray` 직접 기록, 공간 해시, 무할당 `speed_at()` 및 정지·착지 스킵으로 필드 빌드 2.7~3.4×, 전체 46종 QA 실행 2.4× 단축(`821.9→336.98s`)을 달성했다.
+- **Godot 4.7.2 엄격 타입 · 패키지 자원 검증 (`SEC-F016`)**: `bool(variant)` 호출은 모크 `null`에서 `SCRIPT ERROR`를 내므로 `== true` 비교를 사용하고, `.pck` 스모크 검증 시 파일 경로 상수를 추측하지 말고 실제 에셋 목록과 대조해야 한다(`field_waypoint.glb`, `village_inn.glb`). 릴리스 내보내기에서는 `.gd`가 `.gdc`로 컴파일되어 격리 `.pck` 안에서 원본 스크립트 텍스트가 빈 문자열을 반환하므로, 매니페스트로 원본 소스 경로를 전달해 비공백 정규식 매치를 단언하고 Python `GDPC` v4(`dir_offset`) 디렉터리 테이블 전수 파싱으로 False-Green 사각지대를 제거해야 한다.
+- **Save Schema 단일 승격 및 독립 감사 게이트**: Phase 1~3에서 v4를 보존하고 Phase 4에서 v5로 1회 승격하며 Phase 5~6은 v5 무변경(390줄)으로 유지해 마이그레이션 회귀를 차단했다. 근거는 [v0.6.0 기획서](tasks/volume_up_060.md) Section 10 및 [실측 JSON](tasks/evidence/performance060-release.json)이다.

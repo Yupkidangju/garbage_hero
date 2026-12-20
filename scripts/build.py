@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import tarfile
@@ -23,7 +24,7 @@ TARGETS = {
 }
 QA = ["game/tests/session_test.gd", "game/tests/progression_test.gd", "game/tests/potions_test.gd",
       "game/tests/equipment_test.gd", "game/tests/quest_book_test.gd", "game/tests/appraisal_test.gd", "tests/title_flow.gd",
-      "game/tests/expansion_session_test.gd", "game/tests/arsenal_test.gd", "game/tests/world_test.gd",
+      "game/tests/expansion_session_test.gd", "game/tests/arsenal_test.gd", "game/tests/world_test.gd", "game/tests/fog_of_war_test.gd",
       "game/tests/expansion_030_test.gd", "game/tests/item_expansion_test.gd",
       "game/tests/content_030_test.gd", "game/tests/ecology_test.gd",
       "game/tests/combat_expansion_test.gd", "game/tests/combat_boundary_test.gd", "game/tests/world_traversal_test.gd",
@@ -34,7 +35,9 @@ QA = ["game/tests/session_test.gd", "game/tests/progression_test.gd", "game/test
       "tests/retry_cleave.gd", "tests/mixed_groups.gd", "tests/forest_paths.gd", "tests/progression_input.gd",
       "tests/area_map.gd", "tests/audio_shutdown.gd", "tests/ui_030.gd",
       "tests/ui_workshop.gd", "tests/ui_workshop_wide.gd", "tests/ui_hint_stability.gd", "tests/ui_workshop_review.gd",
-      "tests/field_services_input.gd", "tests/jobs_combat.gd", "tests/potion_input.gd", "tests/expedition_layout.gd"]
+      "tests/field_services_input.gd", "tests/jobs_combat.gd", "tests/potion_input.gd", "tests/expedition_layout.gd", "tests/minimap_fow.gd",
+      "tests/village_interiors.gd", "game/tests/phase4_combat_test.gd", "tests/phase4_ui_input.gd",
+      "game/tests/phase5_encounters_test.gd", "tests/phase5_combat_ui.gd"]
 
 
 def version():
@@ -116,6 +119,50 @@ def test_benchmark_cancel(godot):
         print("Paused benchmark rejected after collecting active samples.", flush=True)
 
 
+def verify_pck_entries(pck_path: Path, target: str) -> None:
+    """Parse the full GDPC directory table and reject forbidden dev/source entries."""
+    with pck_path.open("rb") as f:
+        magic = f.read(4)
+        if magic != b"GDPC":
+            raise RuntimeError(f"Invalid PCK magic in {pck_path}: {magic!r}")
+        fmt_ver, _maj, _min, _patch, flags = struct.unpack("<IIIII", f.read(20))
+        if flags & 1:
+            raise RuntimeError(f"Encrypted PCK directory unsupported for audit: {pck_path}")
+        _file_base = struct.unpack("<Q", f.read(8))[0]
+        if fmt_ver >= 3:
+            dir_offset = struct.unpack("<Q", f.read(8))[0]
+            f.seek(dir_offset)
+        else:
+            f.seek(16 * 4, os.SEEK_CUR)
+        file_count = struct.unpack("<I", f.read(4))[0]
+        if file_count <= 0:
+            raise RuntimeError(f"PCK contains no entries: {pck_path}")
+        forbidden = []
+        for _ in range(file_count):
+            plen = struct.unpack("<I", f.read(4))[0]
+            raw = f.read(plen)
+            f.seek(36, os.SEEK_CUR)
+            entry = raw.rstrip(b"\x00").decode("utf-8", errors="replace").replace("\\", "/")
+            if entry.startswith("res://"):
+                entry = entry[6:]
+            low = entry.lstrip("/").lower()
+            if (
+                low == ".mcp"
+                or low.startswith(".mcp/")
+                or "/.mcp/" in low
+                or low == "tests"
+                or low.startswith("tests/")
+                or "/tests/" in low
+                or re.search(r"(?:^|/)[^/]*\.blend", low) is not None
+            ):
+                forbidden.append(entry)
+    if forbidden:
+        raise RuntimeError(
+            f"Forbidden entries found in {target} PCK ({len(forbidden)}): " + ", ".join(forbidden[:10])
+        )
+    print(f"GDPC_AUDIT {target} fmt={fmt_ver} entries={file_count} forbidden=0", flush=True)
+
+
 def smoke(archive, target, release, godot=None):
     if native_target() != target:
         raise RuntimeError("Run the package smoke test on its target operating system.")
@@ -157,6 +204,7 @@ def smoke(archive, target, release, godot=None):
                 break
         if not valid_save:
             raise RuntimeError("The packaged main scene did not create a valid save.")
+        verify_pck_entries(app / "GarbageHero.pck", target)
         if godot:
             iso = work / "isolated"
             iso.mkdir()
@@ -167,9 +215,16 @@ def smoke(archive, target, release, godot=None):
                 "pack": str(app / "GarbageHero.pck"),
                 "target": target,
                 "glyphs": glyphs,
+                "hud_shell_source": str(GAME / "scripts/hud_shell.gd"),
             }), encoding="utf-8")
-            run([godot, "--headless", "--path", str(iso), "--script", str(ROOT / "tests/packaged_glyphs.gd"),
-                 "--", f"--manifest={manifest}"], cwd=ROOT, timeout=120)
+            out = run([godot, "--headless", "--path", str(iso), "--script", str(ROOT / "tests/packaged_glyphs.gd"),
+                       "--", f"--manifest={manifest}"], cwd=ROOT, timeout=120)
+            if f"PACKED_SHELL {target} " not in out:
+                raise RuntimeError(f"Packaged hud_shell source check missing for {target}.")
+            if f"PACKED_GLYPHS {target} {len(glyphs)} loaded, 0 failures" not in out:
+                raise RuntimeError(f"Packaged glyph verification failed for {target}.")
+            if f"PACKED_ASSETS {target} maps=15 blend_leaks=0 tests_leaks=0" not in out:
+                raise RuntimeError(f"Packaged asset verification failed for {target}.")
         print(f"Packaged {target} game started, created a mage via the title and continued it.", flush=True)
 
 

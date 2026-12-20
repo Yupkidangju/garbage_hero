@@ -2,6 +2,7 @@ extends RefCounted
 ## 정적 소품의 면을 공간 셀로 묶어 그림자와 컬링 단위를 공유한다.
 
 const PAINT = preload("res://scripts/world/painted.gdshader")
+const PAINT_SOLID = preload("res://scripts/world/painted_solid.gdshader")
 const CONTACT = preload("res://scripts/world/contact.gdshader")
 const HEIGHT = preload("res://scripts/world/height.gd")
 
@@ -28,7 +29,7 @@ func _init(parent: Node3D, seed_value: int,region:=-1) -> void:
 	node = parent
 	area=region
 	rng.seed = seed_value
-	opaque.shader = PAINT
+	opaque.shader = PAINT_SOLID
 	fade.shader = PAINT
 	fade.set_shader_parameter("occluding", true)
 	contact.shader=CONTACT
@@ -39,7 +40,8 @@ func at(pos: Vector3, yaw := 0.0, size := 1.0, can_occlude := false) -> void:
 	pos.y+=HEIGHT.altitude(Vector2(pos.x,pos.z),area)
 	frame = Transform3D(Basis(Vector3.UP,yaw).scaled(Vector3.ONE*size),pos)
 	occludes = can_occlude
-	cell = Vector2i(floori(pos.x/9.0),floori(pos.z/9.0))
+	var step := 32.0 if area >= 0 else 9.0
+	cell = Vector2i(floori(pos.x / step), floori(pos.z / step))
 
 func clr(value: String) -> Color:
 	if not pigment.has(value):
@@ -149,7 +151,7 @@ func patch(x:float,z:float,rx:float,rz:float,color:String,y:=0.012,sides:=14,une
 	for i in sides:
 		tri(center,points[i],points[(i+1)%sides],Vector3.UP,clr(color))
 
-func solid(p:Vector3,s:Vector3) -> void:
+func solid(p:Vector3,s:Vector3) -> StaticBody3D:
 	var body := StaticBody3D.new()
 	body.collision_layer = 1
 	body.collision_mask = 0
@@ -160,6 +162,7 @@ func solid(p:Vector3,s:Vector3) -> void:
 	collider.shape = shape
 	body.add_child(collider)
 	node.add_child(body)
+	return body
 
 func shadow(x:float,z:float,rx:float,rz:float,power:=.25) -> void:
 	var key:=Vector3i(cell.x,cell.y,2)

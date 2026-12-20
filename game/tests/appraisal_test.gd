@@ -93,6 +93,7 @@ func test_appraisal(session, folder: String) -> void:
 	check(Loot.describe(old).identified and Loot.describe(old).atk == old.atk, "old saved legendary is already usable")
 
 func test_trade_capacity(session) -> void:
+	session.service_query = func(): return {"id":"chest"}
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1024
 	var state: Dictionary = session._begin()

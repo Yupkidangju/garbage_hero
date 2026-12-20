@@ -105,29 +105,38 @@ func actual_terrain_checks() -> void:
 	for region in 6:
 		world.build(region)
 		await ticks(2)
-		var center := -74.0-float(region)*0.8
+		var river_z := 42.0
+		var center := world._layout.river_center_x(region, river_z)
+		var max_edge := -INF
+		for dz: float in [-0.34, 0.0, 0.34]:
+			max_edge = maxf(max_edge, world._layout.river_center_x(region, river_z + dz) + world._layout.river_half_width(region, river_z + dz))
 		var direction: Vector3 = -world.axes.global_basis.x
 		for action in ["dodge","rush"]:
-			hero.position = world_point(world,Vector2(center+5.55,0))
+			hero.position = world_point(world,Vector2(max_edge+0.55,river_z))
 			hero.velocity = Vector3.ZERO
 			await ticks(2)
 			hero._start_move(action,direction)
 			await ticks(40)
 			var local: Vector3 = world.axes.to_local(hero.global_position)
-			check(local.x>=center+5.32 and local.x<center+5.50 and absf(hero.position.y-world.ground_at(hero.position))<0.06,"Actual river blocks grounded %s in region %d" % [action,region])
+			check(local.x>=max_edge+0.25 and local.x<max_edge+0.55 and absf(hero.position.y-world.ground_at(hero.position))<0.06,"Actual river blocks grounded %s in region %d (local=%s edge=%.2f)" % [action,region,str(local),max_edge])
 			check(hero.terrain_state().blocked_kind=="deep","Shoreline contact explains the blocked "+action)
-		hero.position = world_point(world,Vector2(center+8,0))
+		hero.position = world_point(world,Vector2(max_edge+3.0,river_z))
 		hero.velocity = Vector3.ZERO
 		await ticks(2)
 		hero.apply_knockback(direction*20.0)
-		check(world.axes.to_local(hero.position).x>=center+5.32,"Actual deep river stops long knockback in region %d" % region)
-		hero.position = world_point(world,Vector2(center+7.7,-34))
+		check(world.axes.to_local(hero.position).x>=max_edge+0.25,"Actual deep river stops long knockback in region %d" % region)
+		var br: Dictionary = world._layout.crossings[2]
+		var bp: Vector2 = br.pos
+		var bhs: Vector2 = br.half_size
+		hero.position = world_point(world,Vector2(bp.x+bhs.x+1.5,bp.y))
 		hero.velocity = Vector3.ZERO
 		await ticks(2)
-		hero.apply_knockback(direction*16.0)
-		check(world.axes.to_local(hero.position).x<center-5.4 and absf(hero.position.y-world.ground_at(hero.position))<0.06,"Actual bridge passes grounded knockback in region %d: local=%s surface=%s" % [region,str(world.axes.to_local(hero.position)),str(world.surface_at(hero.position))])
+		hero.apply_knockback(direction*(bhs.x*2.0+4.0))
+		check(world.axes.to_local(hero.position).x<bp.x-bhs.x+0.5 and absf(hero.position.y-world.ground_at(hero.position))<0.06,"Actual bridge passes grounded knockback in region %d: local=%s surface=%s" % [region,str(world.axes.to_local(hero.position)),str(world.surface_at(hero.position))])
 		if region == 3:
-			for sample in [{"at":Vector2(0,48),"distance":5.0,"kind":"ground"},{"at":Vector2(center+6,0),"distance":3.5,"kind":"shallow"},{"at":Vector2(70,20),"distance":3.0,"kind":"swamp"}]:
+			var ford: Dictionary = world._layout.crossings[3]
+			var fpos: Vector2 = ford.pos
+			for sample in [{"at":Vector2(0,152),"distance":5.0,"kind":"ground"},{"at":Vector2(fpos.x,fpos.y-2.2),"distance":3.5,"kind":"shallow"},{"at":Vector2(150,40),"distance":3.0,"kind":"swamp"}]:
 				hero.position = world_point(world,sample.at)
 				hero.velocity = Vector3.ZERO
 				await ticks(2)

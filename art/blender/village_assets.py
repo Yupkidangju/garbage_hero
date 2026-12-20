@@ -109,21 +109,25 @@ def box(g, center, size, rgb, mat_idx=MAT_C_MATTE, bevel=0.015, bone='Root', out
                     rgb=rgb, bone=bone, mat_idx=mat_idx, outline=outline)
 
 
-def add_wagon_wheel(g, center, radius, thickness=0.075, axis='Y', bone='Root'):
+def add_wagon_wheel(g, center, radius, thickness=0.075, axis='Y', bone='Root', detail='high'):
     """High-craft beveled wood-and-iron spoked wheel (axis='Y' faces front/back -Y/+Y; 'X' faces left/right)."""
     cx, cy, cz = center
+    if detail == 'field':
+        hoop_n, hub_n, cap_n, cap_steps, spoke_n = 16, 10, 8, 3, 6
+    else:
+        hoop_n, hub_n, cap_n, cap_steps, spoke_n = 32, 16, 14, 6, 10
     # Build wheel around Y axis by default (hoop is natively around Y!), matching carriage side wheels!
     hoop(g, (cx, cy, cz), radius * 0.96, radius * 0.14, thickness * 0.85, WOOD_MID, bone,
-         n=32, mat_idx=MAT_C_LEATHER, outline=0.85)
+         n=hoop_n, mat_idx=MAT_C_LEATHER, outline=0.85)
     hoop(g, (cx, cy, cz), radius, radius * 0.06, thickness * 0.95, IRON, bone,
-         n=32, mat_idx=MAT_C_METAL, outline=0.9)
+         n=hoop_n, mat_idx=MAT_C_METAL, outline=0.9)
     # Hub barrel + brass end caps
     g.sweep_tube([(cx, cy - thickness * 1.25, cz), (cx, cy + thickness * 1.25, cz)],
-                 [radius * 0.21, radius * 0.21], IRON, bone, n=16, subdiv=1,
+                 [radius * 0.21, radius * 0.21], IRON, bone, n=hub_n, subdiv=1,
                  mat_idx=MAT_C_METAL, outline=0.65, up_hint=(1, 0, 0))
     for sgn in (-1, 1):
         g.oval((cx, cy + sgn * thickness * 1.32, cz), (radius * 0.15, thickness * 0.45, radius * 0.15),
-               BRASS, bone, n=14, steps=6, mat_idx=MAT_C_METAL, outline=0.45)
+               BRASS, bone, n=cap_n, steps=cap_steps, mat_idx=MAT_C_METAL, outline=0.45)
     # 8 turned tapered spokes
     for i in range(8):
         a = TAU * i / 8.0
@@ -132,7 +136,7 @@ def add_wagon_wheel(g, center, radius, thickness=0.075, axis='Y', bone='Root'):
             [(cx + u * radius * 0.14, cy, cz + v * radius * 0.14),
              (cx + u * radius * 0.86, cy, cz + v * radius * 0.86)],
             [radius * 0.085, radius * 0.058], [WOOD_MID, WOOD_HI], bone,
-            n=10, subdiv=1, mat_idx=MAT_C_LEATHER, outline=0.55, up_hint=(0, 1, 0),
+            n=spoke_n, subdiv=1, mat_idx=MAT_C_LEATHER, outline=0.55, up_hint=(0, 1, 0),
         )
 
 

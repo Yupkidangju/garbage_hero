@@ -73,14 +73,15 @@ func advance(delta: float) -> void:
 static func _make_mesh(style: String) -> ArrayMesh:
 	var builder := SurfaceTool.new()
 	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
-	if style in ["bow","piercing_arrow"]:
-		_facets(builder, -0.30, -0.13, 0.0, 0.068, Color("#ffd078"))
+	if style in ["bow","piercing_arrow","viper_shot","rain_of_scrap","venom_dart"]:
+		var head_color := Color("#7fd65c") if style in ["viper_shot","venom_dart"] else (Color("#70d6f0") if style == "rain_of_scrap" else Color("#ffd078"))
+		_facets(builder, -0.30, -0.13, 0.0, 0.068, head_color)
 		_facets(builder, -0.13, -0.10, 0.068, 0.018, Color("#f8e7bf"))
 		_facets(builder, -0.10, 0.30, 0.018, 0.018, Color("#a87542"))
 		_facets(builder, 0.22, 0.36, 0.022, 0.065, Color("#f2aa55"))
 	else:
-		var color := Color("#ff723d") if style == "ember" else (Color("#71e9ff") if style == "staff" else Color("#ffcb78"))
-		var width := 0.115 if style == "staff" else 0.079
+		var color := Color("#ff723d") if style == "ember" else (Color("#70d6f0") if style in ["staff","glacial_lance"] else Color("#ffcb78"))
+		var width := 0.13 if style == "glacial_lance" else (0.115 if style == "staff" else 0.079)
 		_facets(builder, -0.26, 0.0, 0.0, width, color.lightened(0.45))
 		_facets(builder, 0.0, 0.33, width, 0.0, color.darkened(0.18))
 	var paint := StandardMaterial3D.new()

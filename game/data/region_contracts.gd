@@ -25,7 +25,7 @@ static func _draw(data: Dictionary, region: int, generation: int, previous: Stri
 	var kinds := KINDS.duplicate()
 	kinds.erase(previous)
 	var kind: String = kinds[rng.randi_range(0, kinds.size() - 1)]
-	var limit: int = Monsters.NORMAL[region].size() if kind == "species" else (5 if kind == "district" else Layout.TITLES[region].size())
+	var limit: int = Monsters.NORMAL[region].size() if kind == "species" else (Layout.DISTRICT_COUNT if kind == "district" else Layout.TITLES[region].size())
 	var subject := rng.randi_range(0, limit - 1)
 	var second := -1
 	if kind == "patrol":
@@ -47,7 +47,7 @@ static func valid(data: Dictionary) -> bool:
 			return false
 		if not q.get("subject") is int or not q.get("second") is int or not q.get("visited") is int:
 			return false
-		var limit: int = Monsters.NORMAL[region].size() if q.kind == "species" else (5 if q.kind == "district" else Layout.TITLES[region].size())
+		var limit: int = Monsters.NORMAL[region].size() if q.kind == "species" else (Layout.DISTRICT_COUNT if q.kind == "district" else Layout.TITLES[region].size())
 		if q.subject < 0 or q.subject >= limit:
 			return false
 		if q.kind == "patrol":

@@ -8,6 +8,8 @@ const MoveBook = preload("res://data/combat_moves.gd")
 const CombatFX = preload("res://scripts/combat_fx.gd")
 const Projectile = preload("res://scripts/hero_projectile.gd")
 const Growth = preload("res://data/progression.gd")
+const Loot = preload("res://data/loot_rules.gd")
+const StatusEffects = preload("res://data/status_effects.gd")
 const CharacterInk = preload("res://scripts/character_ink.gd")
 const Wardrobe = preload("res://scripts/hero_equipment.gd")
 const HERO_PATH := "res://assets/models/hero.glb"
@@ -41,11 +43,12 @@ var _grade := 0
 var _visible_grade := 0
 var _visible_weapon := "sword"
 var _ranks := {"hook":1}
-var _loadout: Array = ["hook","",""]
+var _loadout: Array = ["hook","","",""]
 var _gear: Dictionary = {}
 var _equipment: Dictionary = {}
 var _effects: Dictionary = {}
 var _strike_effects: Dictionary = {}
+var statuses: Dictionary = {}
 var _lifesteal_fraction := 0.0
 var _surface := {"kind":"ground", "speed":1.0, "walkable":true}
 var _wet_time := 0.0
@@ -54,7 +57,10 @@ var _foot_side := 1
 var _preview_accumulator := 0.0
 var _blocked_surface_time := 0.0
 var _timers := {"dodge":0.0, "hook":0.0, "spin":0.0, "slam":0.0, "volley":0.0, "nova":0.0, "rush":0.0,
-	"brace":0.0, "ember":0.0, "piercing_arrow":0.0}
+	"ignite_slash":0.0, "frost_wave":0.0, "venom_dart":0.0, "shock_stomp":0.0, "aegis_ward":0.0, "war_cry":0.0,
+	"brace":0.0, "iron_cleave":0.0, "fortress_roar":0.0,
+	"ember":0.0, "glacial_lance":0.0, "arcane_tempest":0.0,
+	"piercing_arrow":0.0, "viper_shot":0.0, "rain_of_scrap":0.0}
 
 var _move := ""
 var _spec: Dictionary = {}
@@ -194,6 +200,22 @@ func configure_build(gear: Dictionary, stats: Dictionary, progression: Dictionar
 		health_changed.emit(hp, max_hp)
 
 
+func set_camera_mode(indoor: bool) -> void:
+	var axis := SCREEN_DOWN * cos(deg_to_rad(38.0)) + Vector3.UP * sin(deg_to_rad(38.0))
+	_camera.size = 11.2 if indoor else 15.0
+	var focus_offset := (Vector3.UP * 1.25 - SCREEN_DOWN * 1.85) if indoor else Vector3.UP * 0.65
+	_camera.position = focus_offset + axis * 24.0
+
+
+func restore_full() -> void:
+	if hp <= 0 or preview_mode:
+		return
+	hp = max_hp
+	mp = float(max_mp)
+	_healing_fraction = 0.0
+	health_changed.emit(hp, max_hp)
+
+
 func bind_terrain(world: Node3D) -> void:
 	terrain_world = null if preview_mode else world
 
@@ -208,14 +230,71 @@ func combat_recent() -> bool:
 	return _recent_combat
 
 
-func heal(amount: int) -> int:
+func heal(amount: int, apply_status_mult: bool = true) -> int:
 	if hp <= 0 or preview_mode:
 		return 0
-	var gain := clampi(amount, 0, max_hp - hp)
+	var mult := StatusEffects.heal_mult(statuses) if apply_status_mult else 1.0
+	var adjusted := maxi(0, roundi(float(amount) * mult))
+	var gain := clampi(adjusted, 0, max_hp - hp)
 	if gain > 0:
 		hp += gain
 		health_changed.emit(hp,max_hp)
 	return gain
+
+
+func restore_mp(amount: int) -> int:
+	if hp <= 0 or preview_mode or amount <= 0:
+		return 0
+	var before := floori(mp)
+	mp = minf(float(max_mp), mp + float(amount))
+	return floori(mp) - before
+
+
+func apply_status(kind: String, duration: float = -1.0, power_val: float = -1.0) -> bool:
+	if hp <= 0 or preview_mode:
+		return false
+	var applied := StatusEffects.apply(statuses, kind, duration, power_val, false, false, false)
+	if applied:
+		if kind == "stun":
+			interrupt_action()
+		elif kind == "shield":
+			health_changed.emit(hp, max_hp)
+	return applied
+
+
+func apply_elixir(elixir_id: String) -> bool:
+	if elixir_id not in StatusEffects.ELIXIR_IDS:
+		return false
+	return apply_status(elixir_id, 30.0, -1.0)
+
+
+func active_statuses() -> Array[Dictionary]:
+	return StatusEffects.view_list(statuses)
+
+
+func shield_amount() -> int:
+	return StatusEffects.shield_amount(statuses)
+
+
+func interrupt_action() -> void:
+	velocity = Vector3.ZERO
+	_move = ""
+	_spec = {}
+	_frame = 0
+	_chain = false
+	_hit_ids.clear()
+	_dodge_safe = false
+	_hitstop = 0
+	_hold_impact_pose = false
+	_latched_actions.clear()
+	_pending_mouse_attack = false
+	_mouse_attack_unhandled = false
+	if not preview_mode:
+		collision_mask = 1 | 4
+	_fx.interrupt()
+	_update_gear_mesh()
+	if _hurt_lock <= 0.0 and hp > 0:
+		_play("Locomotion")
 
 
 func tick_recovery(delta: float, field: bool, threat: bool) -> void:
@@ -277,7 +356,8 @@ func preview_tick(delta: float) -> void:
 			_tick_move(1.0/60.0)
 		_animate(1.0/60.0)
 		_sample_blade()
-		_advance_action_frame()
+		if hp > 0 and _hurt_lock <= 0.0 and not StatusEffects.is_stunned(statuses):
+			_advance_action_frame()
 		for child in get_children():
 			if child is Projectile and not child.is_queued_for_deletion():
 				child.advance(1.0/60.0)
@@ -314,7 +394,7 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_UNPAUSED:
 		_unpause_grace = 2
 		_wait_release_actions.clear()
-		for act_name: String in ["attack", "dodge", "hook", "spin", "slam"]:
+		for act_name: String in ["attack", "dodge", "hook", "spin", "slam", "skill_4"]:
 			if Input.is_action_pressed(act_name):
 				_wait_release_actions.append(act_name)
 		_wait_for_release = "attack" in _wait_release_actions
@@ -364,6 +444,25 @@ func _physics_process(delta: float) -> void:
 		_timers[key] = maxf(0.0, float(_timers[key])-delta)
 	_hurt_grace = maxf(0.0, _hurt_grace-delta)
 	_dodge_safe = false
+	var st_tick: Dictionary = StatusEffects.tick(statuses, delta)
+	var dot_dmg := int(st_tick.get("dot_damage", 0))
+	if dot_dmg > 0 and hp > 0:
+		var abs_res := StatusEffects.absorb_shield(statuses, dot_dmg)
+		var rem_dot := int(abs_res.remaining)
+		if rem_dot > 0:
+			hp = maxi(0, hp - rem_dot)
+			if hp <= 0:
+				interrupt_action()
+				_death_time = 0.62
+				_play("Death", _death_time)
+				_emit_cue("death")
+			health_changed.emit(hp, max_hp)
+		elif int(abs_res.absorbed) > 0:
+			health_changed.emit(hp, max_hp)
+	var expired: Array = st_tick.get("expired", [])
+	if "shield" in expired:
+		health_changed.emit(hp, max_hp)
+	var spd_mult := StatusEffects.speed_mult(statuses)
 	if not preview_mode:
 		var pass_through := _move in ["dodge", "rush"] and _frame >= int(_spec.get("windup", 0)) and _frame < int(_spec.get("windup", 0)) + int(_spec.get("active", 0))
 		collision_mask = 1 if pass_through else (1 | 4)
@@ -384,6 +483,8 @@ func _physics_process(delta: float) -> void:
 		_hurt_lock -= delta
 		if _hurt_lock <= 0.0:
 			_play("Locomotion")
+	elif StatusEffects.is_stunned(statuses):
+		motion = Vector3.ZERO
 	else:
 		var stick := Input.get_vector("move_left", "move_right", "move_up", "move_down")
 		var walk := SCREEN_RIGHT*stick.x + SCREEN_DOWN*stick.y
@@ -392,7 +493,7 @@ func _physics_process(delta: float) -> void:
 		var pressed := raw_attack and not _wait_for_release and _unpause_grace == 0
 		_handle_controls(walk, pressed)
 		if _move.is_empty():
-			motion = walk * _speed
+			motion = walk * _speed * spd_mult
 			var aim := _aim(walk)
 			if not aim.is_zero_approx():
 				_turn_to(facing.lerp(aim.normalized(), 1.0-exp(-22.0*delta)) if facing.dot(aim)>-0.98 else aim)
@@ -412,7 +513,8 @@ func _physics_process(delta: float) -> void:
 	_surface_feedback(global_position-before)
 	_animate(delta)
 	_sample_blade()
-	_advance_action_frame()
+	if hp > 0 and _hurt_lock <= 0.0 and not StatusEffects.is_stunned(statuses):
+		_advance_action_frame()
 
 
 func _sample_blade() -> void:
@@ -542,24 +644,26 @@ func _start_move(action: String, direction: Vector3) -> void:
 			mark_combat()
 	_move = action
 	_spec = spec
-	_strike_effects = {
-		"pierce":clampi(int(_effects.get("pierce",0)),0,3),
-		"lifesteal":clampf(float(_effects.get("lifesteal",0.0)),0.0,0.12),
-		"area":clampf(float(_effects.get("area",0.0)),0.0,0.35),
-	}
-	if action in ["hook","spin","slam","nova","rush"]:
+	_strike_effects = {}
+	for ek: String in Loot.EFFECT_KEYS:
+		if ek in Loot.EFFECT_INT_KEYS:
+			_strike_effects[ek] = clampi(int(_effects.get(ek, 0)), 0, int(Loot.EFFECT_CAPS[ek]))
+		else:
+			_strike_effects[ek] = clampf(float(_effects.get(ek, 0.0)), 0.0, float(Loot.EFFECT_CAPS[ek]))
+	if action in ["hook","spin","slam","nova","rush","ignite_slash","frost_wave","shock_stomp","war_cry","iron_cleave","fortress_roar","arcane_tempest"] and _spec.has("range"):
 		_spec.range *= 1.0+float(_strike_effects.area)
 		if _spec.has("width"):
 			_spec.width *= 1.0+float(_strike_effects.area)
-	var power := _spell_power if action in ["staff","nova","ember"] else _power
-	_strike_power = power * float(_spec.get("power", 0.0)) * Growth.damage_multiplier(int(_ranks.get(action, 1)))
+	var power := _spell_power if action in ["staff","nova","ember","frost_wave","glacial_lance","arcane_tempest"] else _power
+	_strike_power = power * float(_spec.get("power", 0.0)) * Growth.damage_multiplier(int(_ranks.get(action, 1))) * StatusEffects.damage_mult(statuses)
 	_strike_critical = _critical
 	_frame = 0
 	_chain = false
 	_hit_ids.clear()
 	_turn_to(direction)
 	if _spec.has("cooldown"):
-		_timers[action] = _spec.cooldown
+		var cd_mult := 1.0 if action == "dodge" else maxf(0.50, 1.0 - float(_strike_effects.cdr) - StatusEffects.cdr_bonus(statuses))
+		_timers[action] = float(_spec.cooldown) * cd_mult
 	_play(_spec.clip, (float(_spec.windup)+float(_spec.active)+float(_spec.recovery))/60.0)
 	if action == "dodge":
 		_emit_cue("dodge")
@@ -585,15 +689,56 @@ func _tick_move(delta: float) -> Vector3:
 				_hook()
 		"brace":
 			if tick == 0:
+				var rank_b := maxi(1, int(_ranks.get("brace", 1)))
 				_brace_time = 3.0
+				apply_status("shield", 4.0, float(roundi(float(max_hp) * (0.08 + 0.05 * float(rank_b)))))
 				_fx.nova(global_position,facing,0.95)
-		"bow", "staff", "volley", "ember", "piercing_arrow":
+				_emit_cue("nova")
+		"aegis_ward":
+			if tick == 0:
+				var rank_a := maxi(1, int(_ranks.get("aegis_ward", 1)))
+				apply_status("shield", 6.0, float(roundi(float(max_hp) * (0.22 + 0.05 * float(rank_a)))))
+				_fx.nova(global_position,facing,1.4)
+				_emit_cue("nova")
+		"war_cry":
+			if tick == 0:
+				apply_status("berserk", 6.0, 0.25)
+				_fx.nova(global_position,facing,float(_spec.range))
+				_emit_cue("nova")
+				_sector_hits()
+		"fortress_roar":
+			if tick == 0:
+				var rank_f := maxi(1, int(_ranks.get("fortress_roar", 1)))
+				apply_status("shield", 6.0, float(roundi(float(max_hp) * (0.20 + 0.04 * float(rank_f)))))
+				apply_status("berserk", 5.0, 0.25)
+				_fx.nova(global_position,facing,float(_spec.range))
+				_emit_cue("nova")
+				_sector_hits()
+		"bow", "staff", "volley", "ember", "piercing_arrow", "venom_dart", "glacial_lance", "viper_shot", "rain_of_scrap":
 			if tick == 0:
 				_release_projectiles()
-		"nova":
+		"nova", "frost_wave":
 			if tick == 0:
 				_fx.nova(global_position, facing, _spec.range)
 				_emit_cue("nova")
+				_sector_hits()
+		"arcane_tempest":
+			if tick == 0 or tick == 12:
+				_hit_ids.clear()
+				_fx.nova(global_position, facing, _spec.range)
+				_emit_cue("nova")
+				_sector_hits()
+		"shock_stomp", "iron_cleave":
+			if tick == 0:
+				_fx.begin_ribbon()
+				_fx.slam(global_position, facing, _spec.range)
+				_emit_cue("slam")
+				_sector_hits()
+		"ignite_slash":
+			if tick == 0:
+				_fx.begin_ribbon()
+				_fx.strike(global_position, facing, 2, _spec.range)
+				_emit_cue("swing2")
 				_sector_hits()
 		"rush":
 			if tick == 0:
@@ -725,19 +870,21 @@ func _release_projectiles() -> void:
 	if is_instance_valid(terrain_world) and terrain_world.has_method("ground_at"):
 		var min_y: float = float(terrain_world.call("ground_at", base_origin)) + 0.38
 		base_origin.y = maxf(base_origin.y, min_y)
-	var spread := [-17.0, 0.0, 17.0] if _move == "volley" else [0.0]
+	var spread := [-17.0, 0.0, 17.0] if _move == "volley" else ([-7.5, 7.5] if _move == "viper_shot" else ([-26.0, -13.0, 0.0, 13.0, 26.0] if _move == "rain_of_scrap" else [0.0]))
+	var skill_status := str(_spec.get("status", ""))
+	var skill_status_dur := float(_spec.get("status_dur", 0.0))
 	var space := get_world_3d().direct_space_state
 	for degrees in spread:
 		var heading := facing.rotated(Vector3.UP, deg_to_rad(degrees))
 		var origin := base_origin
-		var pierce := 2 if _move=="piercing_arrow" else int(_strike_effects.pierce)
+		var pierce := maxi(2, int(_strike_effects.pierce)) if _move in ["piercing_arrow", "glacial_lance"] else int(_strike_effects.pierce)
 		var excluded: Array[RID] = []
 		var blocked := false
 		# 각 탄환별로 근접 벽·적 충돌을 독립 판정해 volley 3발이 1발 피격으로 전탄 증발하지 않게 한다.
 		if not preview_mode and not origin.is_equal_approx(chest):
 			var pellet_origin := chest + heading * minf(origin.distance_to(chest), 0.95)
 			pellet_origin.y = origin.y
-			if _move == "volley":
+			if _move in ["volley", "viper_shot", "rain_of_scrap"]:
 				origin = pellet_origin
 			var query := PhysicsRayQueryParameters3D.create(chest, origin, 1 | 4)
 			query.hit_from_inside = true
@@ -750,7 +897,7 @@ func _release_projectiles() -> void:
 				if body != null and body.is_in_group("enemies"):
 					if body is CollisionObject3D:
 						excluded.append(body.get_rid())
-					_projectile_hit(body, _strike_power, _strike_critical, heading, _strike_effects)
+					_projectile_hit(body, _strike_power, _strike_critical, heading, _strike_effects, skill_status, skill_status_dur)
 					if pierce > 0:
 						pierce -= 1
 						origin = contact.position
@@ -768,7 +915,7 @@ func _release_projectiles() -> void:
 		if _move=="ember":
 			shot.burst.connect(_ember_impact.bind(_strike_power,_strike_critical,direction,_strike_effects.duplicate()))
 		else:
-			shot.struck.connect(_projectile_hit.bind(_strike_power, _strike_critical, direction, _strike_effects.duplicate()))
+			shot.struck.connect(_projectile_hit.bind(_strike_power, _strike_critical, direction, _strike_effects.duplicate(), skill_status, skill_status_dur))
 		shot.launch(_move, origin, direction, _spec.speed, reach, pierce, excluded)
 		if preview_mode:
 			shot.set_physics_process(false)
@@ -779,7 +926,7 @@ func _shot_direction(origin: Vector3, heading: Vector3, reach: float, excluded: 
 	if preview_mode:
 		return heading
 	# 발사 원점(origin) 기준 전방 대상만 조준해 초근접 적에게 역방향 발사되는 현상을 차단한다.
-	var deepest := _move=="piercing_arrow"
+	var deepest := _move in ["piercing_arrow", "glacial_lance"]
 	var selected_distance := 0.0 if deepest else reach
 	var destination := origin + heading * reach
 	for enemy: Node3D in get_tree().get_nodes_in_group("enemies"):
@@ -811,13 +958,14 @@ func _weapon_tip_length() -> float:
 	return 1.04
 
 
-func _projectile_hit(enemy: Node3D, power: float, crit: int, direction: Vector3, effects: Dictionary = {}) -> void:
-	_deal_hit(enemy, Vector3.ZERO, power, crit, direction, true, effects)
+func _projectile_hit(enemy: Node3D, power: float, crit: int, direction: Vector3, effects: Dictionary = {}, skill_status := "", skill_status_dur := 0.0) -> void:
+	_deal_hit(enemy, Vector3.ZERO, power, crit, direction, true, effects, skill_status, skill_status_dur)
 
 
 func _ember_impact(at: Vector3, power: float, crit: int, direction: Vector3, effects: Dictionary) -> void:
 	var center := at-direction*0.05
-	_fx.nova(center,direction,2.5)
+	var blast_r := 2.5 * (1.0 + clampf(float(effects.get("area", 0.0)), 0.0, 0.35))
+	_fx.nova(center,direction,blast_r)
 	if preview_mode or hp<=0:
 		return
 	for candidate in get_tree().get_nodes_in_group("enemies"):
@@ -825,8 +973,8 @@ func _ember_impact(at: Vector3, power: float, crit: int, direction: Vector3, eff
 		if enemy == null or enemy.is_queued_for_deletion():
 			continue
 		var offset := enemy.global_position-center
-		if absf(offset.y)<=2.0 and Vector2(offset.x,offset.z).length()<=2.5+_target_radius(enemy) and _clear_path_from(center,enemy):
-			_deal_hit(enemy,Vector3.ZERO,power,crit,direction,true,effects)
+		if absf(offset.y)<=2.0 and Vector2(offset.x,offset.z).length()<=blast_r+_target_radius(enemy) and _clear_path_from(center,enemy):
+			_deal_hit(enemy,Vector3.ZERO,power,crit,direction,true,effects,"burn",4.0)
 
 
 func _hook() -> void:
@@ -881,17 +1029,24 @@ func _hook() -> void:
 
 func _hit(enemy: Node3D, pull: Vector3) -> void:
 	_hit_ids[enemy.get_instance_id()] = true
-	if _deal_hit(enemy, pull, _strike_power, _strike_critical, facing, false, _strike_effects) and _move in ["slam", "mace", "attack3"]:
+	var skill_status := str(_spec.get("status", ""))
+	var skill_status_dur := float(_spec.get("status_dur", 0.0))
+	if skill_status in ["shield", "berserk"]:
+		skill_status = ""
+	if _deal_hit(enemy, pull, _strike_power, _strike_critical, facing, false, _strike_effects, skill_status, skill_status_dur) and _move in ["slam", "mace", "attack3", "shock_stomp", "iron_cleave"]:
 		_hold_impact_pose = true
-		_shake = maxf(_shake, 0.10 if _move == "slam" else 0.05)
+		_shake = maxf(_shake, 0.10 if _move in ["slam", "shock_stomp", "iron_cleave"] else 0.05)
 
 
-func _deal_hit(enemy: Node3D, pull: Vector3, power: float, crit: int, direction: Vector3, projectile := false, effects: Dictionary = {}) -> bool:
+func _deal_hit(enemy: Node3D, pull: Vector3, power: float, crit: int, direction: Vector3, projectile := false, effects: Dictionary = {}, skill_status := "", skill_status_dur := 0.0) -> bool:
 	if preview_mode or not is_instance_valid(enemy) or enemy.is_queued_for_deletion():
 		return false
 	var critical := _rng.randf()*100.0 < crit
-	var damage := maxi(1, roundi(power*(_crit_damage_mult if critical else 1.0)))
+	var boss_bonus := 1.0 + clampf(float(effects.get("boss_damage", 0.0)), 0.0, 0.30) if (str(enemy.get("kind")) in ["mini", "boss"] or enemy.get("is_named") == true) else 1.0
+	var damage := maxi(1, roundi(power * boss_bonus * (_crit_damage_mult if critical else 1.0)))
 	var at := enemy.global_position + Vector3.UP*clampf(_target_radius(enemy)*1.4,0.55,1.55)
+	var e_hp_raw: Variant = enemy.get("hp")
+	var had_shield := e_hp_raw != null and int(e_hp_raw) > 0 and enemy.has_method("shield_amount") and int(enemy.call("shield_amount")) > 0
 	var result: Variant
 	if projectile:
 		result = enemy.call("take_hit", damage, pull, direction)
@@ -900,10 +1055,24 @@ func _deal_hit(enemy: Node3D, pull: Vector3, power: float, crit: int, direction:
 	if result is int:
 		damage = result
 	if damage <= 0:
+		if had_shield and enemy.get("hp") != null and int(enemy.get("hp")) > 0:
+			mark_combat()
 		return false
 	mark_combat()
+	if enemy.has_method("apply_status"):
+		if not skill_status.is_empty():
+			enemy.call("apply_status", skill_status, skill_status_dur if skill_status_dur > 0.0 else -1.0, -1.0)
+			if not projectile and _move == "arcane_tempest":
+				enemy.call("apply_status", "chill", 3.5, -1.0)
+		for pair in [["burn_chance","burn"], ["chill_chance","chill"], ["poison_chance","poison"], ["stun_chance","stun"]]:
+			var chance := float(effects.get(pair[0], 0.0))
+			if chance > 0.0 and _rng.randf() < chance:
+				enemy.call("apply_status", pair[1], -1.0, -1.0)
+	var mana_gain := int(effects.get("mana_on_hit", 0))
+	if mana_gain > 0:
+		restore_mp(mana_gain)
 	if hp > 0 and hp < max_hp:
-		_lifesteal_fraction += damage * clampf(float(effects.get("lifesteal",0.0)),0.0,0.12)
+		_lifesteal_fraction += damage * clampf(float(effects.get("lifesteal",0.0)),0.0,0.12) * StatusEffects.heal_mult(statuses)
 		var healing := floori(_lifesteal_fraction+0.00001)
 		if healing > 0:
 			_lifesteal_fraction -= healing
@@ -916,13 +1085,19 @@ func _deal_hit(enemy: Node3D, pull: Vector3, power: float, crit: int, direction:
 	return true
 
 
-func take_damage(amount: int) -> bool:
+func take_damage(amount: int, source_enemy: Node3D = null) -> bool:
 	if preview_mode or hp <= 0 or amount <= 0 or _dodge_safe or _hurt_grace > 0.0:
 		return false
 	mark_combat()
-	var guard := 0.7 if _brace_time>0 else 1.0
-	amount = maxi(1, roundi(float(amount) * guard * 60.0 / (60.0 + float(maxi(0, _defense)))))
-	hp = maxi(0, hp-amount)
+	var guard := 0.7 if _brace_time > 0.0 else 1.0
+	amount = maxi(1, roundi(float(amount) * guard * StatusEffects.damage_taken_mult(statuses) * 60.0 / (60.0 + float(maxi(0, _defense)))))
+	var thorns_ratio := clampf(float(_effects.get("thorns", 0.0)), 0.0, 0.35)
+	if thorns_ratio > 0.0 and is_instance_valid(source_enemy) and not source_enemy.is_queued_for_deletion() and source_enemy.has_method("take_hit"):
+		var reflect_dmg := maxi(1, roundi(float(amount) * thorns_ratio))
+		source_enemy.call("take_hit", reflect_dmg, Vector3.ZERO, Vector3.ZERO, true)
+	var abs_res := StatusEffects.absorb_shield(statuses, amount)
+	var remaining_dmg := int(abs_res.remaining)
+	hp = maxi(0, hp - remaining_dmg)
 	_move = ""
 	_chain = false
 	_hitstop = 0

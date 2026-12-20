@@ -74,6 +74,8 @@ var active_part: Node3D
 var species := ""
 var body: Node3D
 var base_size := 1.0
+var _phase2_aura: Node3D = null
+var _named_aura: Node3D = null
 
 func build(id:String, region:int, kind:String) -> void:
 	species = id
@@ -139,7 +141,40 @@ func build(id:String, region:int, kind:String) -> void:
 			biped()
 	finish_part()
 
-func mark_elite() -> void:
+func _compute_top_y() -> float:
+	var top_y := 1.15
+	var found_aabb := false
+	for node in body.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		if mi != null and mi.mesh != null:
+			var aabb := mi.mesh.get_aabb()
+			var hi := mi.transform.origin.y + aabb.end.y
+			if not found_aabb or hi > top_y:
+				top_y = hi
+				found_aabb = true
+	return top_y if found_aabb else 1.15
+
+func _make_aura_ring(node_name: String, radius: float, tube: float, hex: String) -> MeshInstance3D:
+	var ring := MeshInstance3D.new()
+	ring.name = node_name
+	var torus := TorusMesh.new()
+	torus.inner_radius = maxf(0.1, radius - tube)
+	torus.outer_radius = radius + tube
+	torus.rings = 32
+	torus.ring_segments = 6
+	ring.mesh = torus
+	ring.scale.y = 0.14
+	ring.position.y = 0.07
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color(hex)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color.a = 0.85
+	ring.material_override = mat
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return ring
+
+func mark_elite(tint_hex: String = "") -> void:
 	# 테두리 색만 바꾸지 않고, 머리 위 세 갈래 표식과 등 깃발을 실루엣에 더한다.
 	if elite_mesh==null:
 		var holder:=Node3D.new()
@@ -154,21 +189,42 @@ func mark_elite() -> void:
 	var badge:=MeshInstance3D.new()
 	badge.name="EliteCrest"
 	badge.mesh=elite_mesh
-	var top_y := 1.15
-	var found_aabb := false
-	for node in body.find_children("*", "MeshInstance3D", true, false):
-		var mi := node as MeshInstance3D
-		if mi != null and mi.mesh != null:
-			var aabb := mi.mesh.get_aabb()
-			var hi := mi.transform.origin.y + aabb.end.y
-			if not found_aabb or hi > top_y:
-				top_y = hi
-				found_aabb = true
+	var top_y := _compute_top_y()
 	body.scale*=1.12
-	if found_aabb:
-		badge.position.y = clampf(top_y * 1.12 - 1.28, -0.75, 2.6)
+	badge.position.y = clampf(top_y * 1.12 - 1.28, -0.75, 2.6)
 	badge.scale = Vector3.ONE * 1.12
 	add_child(badge)
+	if not tint_hex.is_empty():
+		add_child(_make_aura_ring("AffixAura", 0.68, 0.055, tint_hex))
+
+func mark_named(aura_hex: String = "e2a8ff") -> void:
+	var top_y := _compute_top_y()
+	body.scale *= 1.38
+	var crown := Node3D.new()
+	crown.name = "NamedCrown"
+	var holder := Node3D.new()
+	var paint := Painter.new(holder, 3022)
+	for side: float in [-1.0, -0.5, 0.0, 0.5, 1.0]:
+		var h_add := 0.52 - absf(side) * 0.16
+		paint.tube(Vector3(side * 0.24, 1.36, 0.0), Vector3(side * 0.34, 1.36 + h_add, 0.0), 0.085, 0.008, aura_hex, 6)
+	paint.ring(Vector3(0.0, 1.36, 0.0), Vector3.UP, 0.30, 0.05, "ffe18c", 18)
+	paint.finish()
+	var crest := MeshInstance3D.new()
+	crest.mesh = holder.get_child(0).mesh
+	holder.free()
+	crown.add_child(crest)
+	crown.position.y = clampf(top_y * 1.38 - 1.22, -0.45, 3.4)
+	crown.scale = Vector3.ONE * 1.22
+	add_child(crown)
+	_named_aura = _make_aura_ring("NamedAura", 1.12, 0.085, aura_hex)
+	add_child(_named_aura)
+
+func mark_phase2() -> void:
+	if is_instance_valid(_phase2_aura):
+		return
+	body.scale *= 1.06
+	_phase2_aura = _make_aura_ring("Phase2Aura", 1.55, 0.11, "ff5f47")
+	add_child(_phase2_aura)
 
 func legs(height:float,width:float,color:String) -> void:
 	for side:float in [-1.,1.]:
@@ -817,6 +873,11 @@ func play(next:String, duration:=0.0) -> void:
 func advance(delta:float) -> void:
 	age += delta
 	clock += delta
+	if is_instance_valid(_phase2_aura):
+		var pulse := 1.0 + 0.08 * sin(clock * 6.0)
+		_phase2_aura.scale = Vector3(pulse, 0.14, pulse)
+	if is_instance_valid(_named_aura):
+		_named_aura.rotate_y(delta * 0.9)
 	if animator:
 		return
 	var step := sin(clock*(10 if pose=="Run" else 3))

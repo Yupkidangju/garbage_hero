@@ -56,6 +56,32 @@ SHAPES = {
     "screen": '<rect x="4" y="5" width="40" height="29" rx="3" fill="#304947"/><path d="M24 34v9m-9 0h18M10 27h28"/>',
     "controls": '<path d="M10 13h28l7 20q2 11-8 5l-6-5H17l-6 5Q1 44 3 33z" fill="#304947"/><path d="M14 19v11m-5-5h10M32 20h1m4 6h1"/>',
     "plus": '<path d="M24 7v34M7 24h34"/>',
+    "pin": '<path d="M24 5c-8.3 0-15 6.4-15 14.3 0 9.6 15 23.7 15 23.7s15-14.1 15-23.7C39 11.4 32.3 5 24 5z" fill="#304947"/><circle cx="24" cy="19" r="5.5" fill="#e9bb6b"/>',
+    "inn": '<path d="M6 22 24 7l18 15" fill="#76613b"/><path d="M10 20v21h28V20" fill="#304947"/><rect x="14" y="29" width="20" height="8" rx="2" fill="#e9bb6b"/><path d="M14 29v12m20-12v12M18 25h6"/>',
+    "door": '<path d="M10 43V16a14 14 0 0 1 28 0v27z" fill="#304947"/><path d="M15 43V17a9 9 0 0 1 18 0v26"/><circle cx="29" cy="29" r="2.2" fill="#e9bb6b"/><path d="M6 43h36"/>',
+    "mp_potion": '<path d="M18 5h12v8H18z" fill="#76613b"/><path d="M20 13v7c0 3-3 5-6 8a10 10 0 0 0 7 16h6a10 10 0 0 0 7-16c-3-3-6-5-6-8v-7z" fill="#304947"/><path d="M13 31q6 3 11 1t11 0q2 9-8 12h-6q-11-3-8-13z" fill="#3c7fb8"/><path d="m24 27 4 6-4 6-4-6z" fill="#9de2ff"/>',
+    "atk_elixir": '<path d="M19 5h10v8H19z" fill="#76613b"/><path d="M19 13h10l10 26a4 4 0 0 1-4 5H13a4 4 0 0 1-4-5z" fill="#304947"/><path d="M14 30h20l5 12H9z" fill="#c96432"/><path d="M24 22l4 8h-8z" fill="#ffd078"/>',
+    "swift_elixir": '<path d="M19 5h10v8H19z" fill="#76613b"/><path d="M19 13h10l10 26a4 4 0 0 1-4 5H13a4 4 0 0 1-4-5z" fill="#304947"/><path d="M14 30h20l5 12H9z" fill="#3fa891"/><path d="m18 28 7-6-2 6h6l-7 8 2-6z" fill="#a8ffe6"/>',
+    "guard_elixir": '<path d="M19 5h10v8H19z" fill="#76613b"/><path d="M19 13h10l10 26a4 4 0 0 1-4 5H13a4 4 0 0 1-4-5z" fill="#304947"/><path d="M14 30h20l5 12H9z" fill="#5e7ba3"/><path d="M24 23l7 3-2 7-5 4-5-4-2-7z" fill="#d9e8ff"/>',
+    "return_scroll": '<rect x="11" y="7" width="26" height="34" rx="4" fill="#304947"/><path d="M7 11h34M7 37h34"/><circle cx="24" cy="24" r="7" fill="#76613b"/><path d="m24 19 4 5h-3v5h-2v-5h-3z" fill="#e9bb6b"/>',
+    "status_burn": '<path d="M24 5c8 9 13 15 13 23a13 13 0 0 1-26 0c0-6 4-11 7-15 1 4 3 6 4 6-1-5 0-10 2-14z" fill="#d9622b"/><path d="M24 23c4 4 6 7 6 10a6 6 0 0 1-12 0c0-3 2-6 6-10z" fill="#ffd078"/>',
+    "status_chill": '<path d="M24 4v40M4 24h40M10 10l28 28M38 10 10 38" stroke="#9be8ff"/><circle cx="24" cy="24" r="6" fill="#3c8eb5"/>',
+    "status_poison": '<path d="M24 6c7 11 13 18 13 25a13 13 0 0 1-26 0c0-7 6-14 13-25z" fill="#4f9c3e"/><circle cx="20" cy="30" r="3" fill="#b7ff8f"/><circle cx="28" cy="26" r="2" fill="#b7ff8f"/>',
+    "status_stun": '<path d="M24 4l4 10 11-2-6 9 9 6-11 1-1 11-6-9-9 4 3-11-10-4 10-4-1-11 9 6z" fill="#d6ad3a"/>',
+    "status_shield": '<path d="M24 4 42 11l-3 19q-4 9-15 15Q13 39 9 30L6 11z" fill="#3f8f99"/><path d="M24 12v22M14 23h20"/>',
+    "status_berserk": '<path d="m8 38 6-24 10 10 10-10 6 24z" fill="#b53b49"/><path d="M16 32l4-6 4 4 4-4 4 6"/>',
+    "skill_ignite_slash": '<path d="M9 39C18 12 32 7 41 11c-9 8-14 18-17 30z" fill="#c95b2a"/><path d="M14 34C22 18 31 12 37 14" stroke="#ffd078"/>',
+    "skill_frost_wave": '<path d="M6 34q9-20 18-12t18-10" stroke="#9be8ff"/><circle cx="24" cy="26" r="14" fill="#346b82"/><path d="M24 15v22M13 26h22M16 18l16 16M32 18 16 34"/>',
+    "skill_venom_dart": '<path d="m8 40 24-24M24 11l16-4-4 16-6-6z" fill="#4f9c3e"/><circle cx="15" cy="21" r="3" fill="#b7ff8f"/>',
+    "skill_shock_stomp": '<path d="M6 34h36M14 34V12h20v22" fill="#76613b"/><path d="M8 24l6-6m26 6-6-6M18 40l6-6 6 6" stroke="#ffd078"/>',
+    "skill_aegis_ward": '<path d="M24 5 41 12l-3 18q-4 8-14 13Q14 38 10 30L7 12z" fill="#304947"/><circle cx="24" cy="24" r="8" fill="#5ecfd4"/><path d="M24 12v24"/>',
+    "skill_war_cry": '<circle cx="24" cy="24" r="10" fill="#b53b49"/><path d="M10 14a18 18 0 0 0 0 20M38 14a18 18 0 0 1 0 20M5 9a24 24 0 0 0 0 30M43 9a24 24 0 0 1 0 30"/>',
+    "skill_iron_cleave": '<path d="m8 38 22-26 10-4-6 12-18 22z" fill="#51645b"/><path d="M10 42h28" stroke="#ffd078"/><path d="m32 8 6-3"/>',
+    "skill_fortress_roar": '<path d="M8 10h8v8h8v-8h8v8h8v24H8z" fill="#76613b"/><path d="M18 42V28h12v14" fill="#304947"/><path d="M24 4v6m-10-4 3 5m17-5-3 5" stroke="#ffd078"/>',
+    "skill_glacial_lance": '<path d="M7 41 31 17M25 13 43 5l-8 18-4-6z" fill="#5cbde0"/><path d="m14 28 5 5m4-12 5 5"/>',
+    "skill_arcane_tempest": '<circle cx="24" cy="24" r="17" fill="#304947"/><path d="M12 24a12 12 0 1 1 12 12M18 24a6 6 0 1 0 6-6" stroke="#ff9b54"/><circle cx="24" cy="24" r="4" fill="#70d6f0"/>',
+    "skill_viper_shot": '<path d="m7 38 24-24m-17 28 24-24M29 10l9-3-3 9M36 14l9-3-3 9" stroke="#7fd65c"/>',
+    "skill_rain_of_scrap": '<path d="M12 6v24m12-22v28m12-24v22M7 24l5 8 5-8m2 4 5 8 5-8m2-6 5 8 5-8" stroke="#70d6f0"/>',
 }
 
 SHAPES["search_field"] = SHAPES["search"]
@@ -63,7 +89,7 @@ SHAPES["search_field"] = SHAPES["search"]
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     for name, shape in SHAPES.items():
-        size = 20 if name == "search_field" else 64
+        size = 20 if name == "search_field" else (192 if (name.startswith("skill_") or name in ("shield", "staff", "bow")) else 64)
         svg = f'<svg xmlns="http://www.w3.org/2000/svg" width="{size}" height="{size}" viewBox="0 0 48 48"><g fill="none" stroke="#f1d29c" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">{shape}</g></svg>\n'
         (OUT / f"{name}.svg").write_text(svg, encoding="utf-8")
     print(f"Created {len(SHAPES)} original brass glyphs in {OUT}")

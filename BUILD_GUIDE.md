@@ -22,7 +22,7 @@ python scripts/build.py --target linux --test --smoke
 - 릴리즈하려면 `game/project.godot`의 `config/version`과 CHANGELOG의 버전 절을 맞춘 후 해당 커밋에 `vX.Y.Z` 태그를 푸시한다. 태그와 게임 버전이 다르면 빌드가 실패한다.
 - 두 플랫폼이 모두 통과하면 게시 작업이 GitHub 초안 릴리즈에 검증된 패키지와 `SHA256SUMS.txt`를 올리고 공개한다. Actions 내 쓰기 권한은 게시 작업에 설정했다. [워크플로](.github/workflows/build-release.yml)
 
-다운로드 폴더에서 Linux는 `sha256sum --check SHA256SUMS.txt`로 두 파일을 확인할 수 있다. Windows는 `Get-FileHash -Algorithm SHA256 .\GarbageHero-v0.3.0-windows-x86_64.zip` 결과를 목록의 같은 파일과 비교한다.
+다운로드 폴더에서 Linux는 `sha256sum --check SHA256SUMS.txt`로 두 파일을 확인할 수 있다. Windows는 `Get-FileHash -Algorithm SHA256 .\GarbageHero-v0.6.0-windows-x86_64.zip` 결과를 목록의 같은 파일과 비교한다.
 
 ## 배포용 성능 검증
 
@@ -34,7 +34,7 @@ python scripts/build.py --target linux --test --smoke
 
 Linux에서는 `./GarbageHero.x86_64 --resolution 1920x1080 --disable-vsync -- --benchmark --benchmark-output=/tmp/garbagehero-performance.json`으로 실행한다. 기본은 30초 예열 후 120초 수집이다. `--benchmark-warmup=3 --benchmark-seconds=12`는 짧은 진단용이다. 메뉴를 열어 전투가 멈추면 점수를 취소하고 종료 코드 6과 오류 결과를 남긴다.
 
-종료 코드 0은 수집 완료를 뜻한다. 성능 통과는 실제 GPU·Forward+·1920×1080, debug/editor 빌드 false, min/max_actors 41, warmup_s 30·sample_s 120, 실제 기술 신호와 p95_ms 16.7 이하를 함께 확인한다. 헤드리스 결과는 기능 검사용이다. 편집기 소스 실행도 `tests/field_performance.gd`를 통해 같은 공통 실행기를 사용한다. [0.3.0 실측](tasks/evidence/performance030-release.json)
+종료 코드 0은 수집 완료를 뜻한다. 성능 통과는 실제 GPU·Forward+·1920×1080, debug/editor 빌드 false, min/max_actors 41, warmup_s 30·sample_s 120, 실제 기술 신호와 p95_ms 16.7 이하를 함께 확인한다. 헤드리스 결과는 기능 검사용이다. 편집기 소스 실행도 `tests/field_performance.gd`를 통해 같은 공통 실행기를 사용한다. [0.6.0 실측](tasks/evidence/performance060-release.json) (`p95_ms=15.452`, `p99_ms=19.095`, `median_ms=8.984`) · [0.3.0 실측](tasks/evidence/performance030-release.json)
 
 ## 메뉴 개편 검사
 
@@ -57,6 +57,6 @@ godot --path game --fixed-fps 60 --script ../tests/ui_workshop.gd -- "--capture-
 
 ## 로컬 운영·패키징 보안 경계
 
-- **패키징 배제(`game/export_presets.cfg`):** 개발 전용 `tests/*` 및 `.mcp/*`는 Windows/Linux 내보내기 프리셋의 `exclude_filter`로 명시 배제하며, `scripts/build.py --smoke` 단계에서 `tests/packaged_glyphs.gd`가 배포 `.pck` 내부의 SVG 52종 정상 로드 및 `.mcp/` 미혼입을 자동 검증한다.
+- **패키징 배제(`game/export_presets.cfg`):** 개발 전용 `tests/*`, `.mcp/*`, `*.blend*`는 Windows/Linux 내보내기 프리셋의 `exclude_filter`로 명시 배제하며, `scripts/build.py --smoke` 단계에서 Python `GDPC` 바이너리 엔트리 전수 파싱(`GDPC_AUDIT`, 금지 패턴 0건)과 `tests/packaged_glyphs.gd`가 원본 `hud_shell.gd` 정적 SVG 참조 추출, 배포 `.pck` 내부의 SVG **79종**, 사전 구움 지도 **15종**(`res://assets/maps/*.png`), 핵심 GLB 4종 정상 로드 및 `.mcp/`·`tests/`·`*.blend*` 미혼입(`PACKED_ASSETS maps=15 blend_leaks=0 tests_leaks=0`)을 자동 검증한다.
 - **런타임 CLI 및 환경변수:** 배포 바이너리는 로컬 단일 사용자 오프라인 실행을 전제로 `--benchmark`(`--benchmark-output`, `--benchmark-warmup`, `--benchmark-seconds`) 및 환경변수 `GARBAGEHERO_SAVE_DIR`, `GARBAGEHERO_SETTINGS_PATH`, `GODOT_PATH`(실행 스크립트용)를 지원한다. 이 인터페이스들은 로컬 테스트·벤치마크·프로필 격리 전용이며, 시스템 보호 경로나 다중 사용자 공유 경로를 지정하지 않도록 주의한다.
-- **통합 QA 게이트:** `scripts/build.py --test`는 기존 25종 외에 `tests/area_map.gd`, `game/tests/save_guard_test.gd`, `tests/audio_shutdown.gd`, `tests/ui_workshop_wide.gd` 및 감사 회귀 테스트를 포함해 일괄 실행한다.
+- **통합 QA 게이트:** `scripts/build.py --test`는 공식 등록 QA **45종**(`tests/area_map.gd`, `game/tests/fog_of_war_test.gd`, `tests/minimap_fow.gd`, `tests/village_interiors.gd`, `game/tests/phase4_combat_test.gd`, `tests/phase4_ui_input.gd`, `game/tests/phase5_encounters_test.gd`, `tests/phase5_combat_ui.gd`, `game/tests/save_guard_test.gd`, `tests/audio_shutdown.gd`, `tests/ui_workshop_wide.gd`, 감사 회귀 테스트 등)과 `tests/benchmark_cancel.gd`를 포함해 총 **46종**을 일괄 실행한다.

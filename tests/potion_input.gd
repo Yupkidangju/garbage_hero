@@ -10,7 +10,7 @@ func _initialize() -> void:
 		cfg.set_value("input", "move_right", ["key", KEY_1])
 		if cfg.save(OS.get_environment("GARBAGEHERO_SETTINGS_PATH")) != OK:
 			_failure("prepare old key binding")
-		shortcut = KEY_2
+		shortcut = KEY_4
 
 func _verify() -> void:
 	watchdog_deadline = Time.get_ticks_msec() + 120000
@@ -20,7 +20,7 @@ func _verify() -> void:
 	await _settle(8)
 	var events := InputMap.action_get_events("use_potion")
 	check(events.size() == 1 and events[0].physical_keycode == shortcut, "potion key avoids a legacy digit collision")
-	if shortcut == KEY_2:
+	if shortcut == KEY_4:
 		check(InputMap.action_get_events("move_right")[0].physical_keycode == KEY_1, "old movement binding retains 1")
 		# Actual input helpers use D to walk. Restore it after verifying the old import.
 		var move_right := InputEventKey.new()
@@ -61,10 +61,10 @@ func _verify() -> void:
 	await _click("OpenSettings")
 	await _click("Tabcontrols")
 	await _click("Binduse_potion")
-	await _press(KEY_3)
+	await _press(KEY_5)
 	var cfg := ConfigFile.new()
 	check(cfg.load(OS.get_environment("GARBAGEHERO_SETTINGS_PATH")) == OK
-		and cfg.get_value("input", "use_potion") == ["key", KEY_3], "actual remap persists 3 to settings")
+		and cfg.get_value("input", "use_potion") == ["key", KEY_5], "actual remap persists 5 to settings")
 	await _press(KEY_ESCAPE)
 	await _press(KEY_ESCAPE)
 	for frame in 495:
@@ -77,7 +77,7 @@ func _verify() -> void:
 	await _click("AssignPotion")
 	check(not game.snapshot.potion.assigned, "the bag can unassign the potion")
 	await _press(KEY_I)
-	await _press(KEY_3)
+	await _press(KEY_5)
 	check(game.snapshot.potion.count == 2, "the unassigned key cannot spend the stack")
 
 	await _press(KEY_I)
@@ -96,7 +96,7 @@ func _verify() -> void:
 	wounded = hero.hp
 	await _press(shortcut)
 	check(game.snapshot.potion.count == 1, "the previous key no longer consumes a potion")
-	await _press(KEY_3)
+	await _press(KEY_5)
 	check(hero.hp == mini(hero.max_hp, wounded + Potions.recovery(hero.max_hp))
 		and game.snapshot.potion.count == 0, "the new assigned key heals and consumes the last potion")
 

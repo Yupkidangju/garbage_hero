@@ -2040,5 +2040,1204 @@
       "accent": "#cda471",
       "feature": "short moss green vest with a crossed leather strap and a pocket"
     }
+  },
+  {
+    "id": 90,
+    "kind": "sword",
+    "region": 0,
+    "district": 5,
+    "artifact": false,
+    "name_key": "DESIGN_90",
+    "role_key": "ROLE_90",
+    "description_key": "DESC_90",
+    "effect_id": "burn_chance",
+    "effects": {
+      "burn_chance": 0.16
+    },
+    "modifiers": {
+      "crit": 0.9
+    },
+    "set_id": "",
+    "visual": {
+      "variant": 1,
+      "shape": "resin_torch_blade",
+      "material": "moss_iron_timber",
+      "color": "#4f6e49",
+      "accent": "#c99b52",
+      "feature": "resin coated jagged blade with glowing amber edge"
+    }
+  },
+  {
+    "id": 91,
+    "kind": "armor",
+    "region": 0,
+    "district": 5,
+    "artifact": false,
+    "name_key": "DESIGN_91",
+    "role_key": "ROLE_91",
+    "description_key": "DESC_91",
+    "effect_id": "thorns",
+    "effects": {
+      "thorns": 0.12
+    },
+    "modifiers": {
+      "defense": 0.95,
+      "max_hp": 1.15
+    },
+    "set_id": "set_forest",
+    "visual": {
+      "variant": 1,
+      "shape": "moss_thorn_plate",
+      "material": "moss_iron_timber",
+      "color": "#4f6e49",
+      "accent": "#c99b52",
+      "feature": "bark plate torso studded with angled pine thorns"
+    },
+    "armor_class": "light"
+  },
+  {
+    "id": 92,
+    "kind": "helmet",
+    "region": 0,
+    "district": 6,
+    "artifact": false,
+    "name_key": "DESIGN_92",
+    "role_key": "ROLE_92",
+    "description_key": "DESC_92",
+    "effect_id": "cdr",
+    "effects": {
+      "cdr": 0.08
+    },
+    "modifiers": {
+      "defense": 0.92,
+      "max_hp": 1.08
+    },
+    "set_id": "set_forest",
+    "visual": {
+      "variant": 1,
+      "shape": "pinewatch_helm",
+      "material": "moss_iron_timber",
+      "color": "#4f6e49",
+      "accent": "#c99b52",
+      "feature": "ridged forest helm with swept leaf crest"
+    }
+  },
+  {
+    "id": 93,
+    "kind": "boots",
+    "region": 0,
+    "district": 6,
+    "artifact": false,
+    "name_key": "DESIGN_93",
+    "role_key": "ROLE_93",
+    "description_key": "DESC_93",
+    "effect_id": "mana_on_hit",
+    "effects": {
+      "mana_on_hit": 1
+    },
+    "modifiers": {
+      "speed": 1.12
+    },
+    "set_id": "set_forest",
+    "visual": {
+      "variant": 1,
+      "shape": "sapstep_boots",
+      "material": "moss_iron_timber",
+      "color": "#4f6e49",
+      "accent": "#c99b52",
+      "feature": "layered leather boots with amber resin soles"
+    }
+  },
+  {
+    "id": 94,
+    "kind": "bow",
+    "region": 0,
+    "district": 5,
+    "artifact": false,
+    "name_key": "DESIGN_94",
+    "role_key": "ROLE_94",
+    "description_key": "DESC_94",
+    "effect_id": "poison_chance",
+    "effects": {
+      "poison_chance": 0.18
+    },
+    "modifiers": {
+      "crit": 1.15
+    },
+    "set_id": "set_forest",
+    "visual": {
+      "variant": 1,
+      "shape": "toadstool_bow",
+      "material": "moss_iron_timber",
+      "color": "#4f6e49",
+      "accent": "#c99b52",
+      "feature": "recurve limb bow dotted with tiny red fungus caps"
+    }
+  },
+  {
+    "id": 95,
+    "kind": "shield",
+    "region": 0,
+    "district": 6,
+    "artifact": false,
+    "name_key": "DESIGN_95",
+    "role_key": "ROLE_95",
+    "description_key": "DESC_95",
+    "effect_id": "thorns",
+    "effects": {
+      "thorns": 0.15
+    },
+    "modifiers": {
+      "defense": 1.08
+    },
+    "set_id": "",
+    "visual": {
+      "variant": 1,
+      "shape": "briarwire_shield",
+      "material": "moss_iron_timber",
+      "color": "#4f6e49",
+      "accent": "#c99b52",
+      "feature": "round oak buckler wrapped with barbed vine wire"
+    }
+  },
+  {
+    "id": 96,
+    "kind": "staff",
+    "region": 0,
+    "district": 6,
+    "artifact": true,
+    "name_key": "DESIGN_96",
+    "role_key": "ROLE_96",
+    "description_key": "DESC_96",
+    "effect_id": "cdr",
+    "effects": {
+      "cdr": 0.12
+    },
+    "modifiers": {
+      "crit": 1.1
+    },
+    "set_id": "",
+    "visual": {
+      "variant": 4,
+      "shape": "oldoak_coil_staff",
+      "material": "moss_iron_timber",
+      "color": "#4f6e49",
+      "accent": "#c99b52",
+      "feature": "spiral branch staff housing a bright brass mainspring"
+    }
+  },
+  {
+    "id": 97,
+    "kind": "ring",
+    "region": 0,
+    "district": 5,
+    "artifact": false,
+    "name_key": "DESIGN_97",
+    "role_key": "ROLE_97",
+    "description_key": "DESC_97",
+    "effect_id": "crit_damage",
+    "effects": {
+      "crit_damage": 0.14
+    },
+    "modifiers": {
+      "atk": 0.9,
+      "crit": 1.2
+    },
+    "set_id": "",
+    "visual": {
+      "variant": 1,
+      "shape": "pinecone_fang_ring",
+      "material": "moss_iron_timber",
+      "color": "#4f6e49",
+      "accent": "#c99b52",
+      "feature": "woven twig band crowned by a sharp copper seed tip"
+    }
+  },
+  {
+    "id": 98,
+    "kind": "spear",
+    "region": 1,
+    "district": 5,
+    "artifact": false,
+    "name_key": "DESIGN_98",
+    "role_key": "ROLE_98",
+    "description_key": "DESC_98",
+    "effect_id": "boss_damage",
+    "effects": {
+      "boss_damage": 0.12
+    },
+    "modifiers": {
+      "crit": 1.05
+    },
+    "set_id": "set_desert",
+    "visual": {
+      "variant": 2,
+      "shape": "dune_breaker_spear",
+      "material": "sunbrass_glass",
+      "color": "#c49752",
+      "accent": "#47d4d9",
+      "feature": "fluted glass spearhead ringed with sunbrass collars"
+    }
+  },
+  {
+    "id": 99,
+    "kind": "armor",
+    "region": 1,
+    "district": 5,
+    "artifact": false,
+    "name_key": "DESIGN_99",
+    "role_key": "ROLE_99",
+    "description_key": "DESC_99",
+    "effect_id": "crit_damage",
+    "effects": {
+      "crit_damage": 0.12
+    },
+    "modifiers": {
+      "defense": 1.04,
+      "max_hp": 1.1
+    },
+    "set_id": "set_desert",
+    "visual": {
+      "variant": 9,
+      "shape": "mirage_silk_vest",
+      "material": "sunbrass_glass",
+      "color": "#c49752",
+      "accent": "#47d4d9",
+      "feature": "light desert vest with angled turquoise glass scales"
+    },
+    "armor_class": "heavy"
+  },
+  {
+    "id": 100,
+    "kind": "boots",
+    "region": 1,
+    "district": 6,
+    "artifact": false,
+    "name_key": "DESIGN_100",
+    "role_key": "ROLE_100",
+    "description_key": "DESC_100",
+    "effect_id": "cdr",
+    "effects": {
+      "cdr": 0.09
+    },
+    "modifiers": {
+      "speed": 1.14
+    },
+    "set_id": "set_desert",
+    "visual": {
+      "variant": 2,
+      "shape": "sirocco_runner_boots",
+      "material": "sunbrass_glass",
+      "color": "#c49752",
+      "accent": "#47d4d9",
+      "feature": "flared brass runners strapped onto tan cloth boots"
+    }
+  },
+  {
+    "id": 101,
+    "kind": "necklace",
+    "region": 1,
+    "district": 6,
+    "artifact": false,
+    "name_key": "DESIGN_101",
+    "role_key": "ROLE_101",
+    "description_key": "DESC_101",
+    "effect_id": "mana_on_hit",
+    "effects": {
+      "mana_on_hit": 1
+    },
+    "modifiers": {
+      "crit": 1.05,
+      "max_hp": 1.1
+    },
+    "set_id": "set_desert",
+    "visual": {
+      "variant": 2,
+      "shape": "glassvein_pendant",
+      "material": "sunbrass_glass",
+      "color": "#c49752",
+      "accent": "#47d4d9",
+      "feature": "triangular prism crystal suspended in twin gold loops"
+    }
+  },
+  {
+    "id": 102,
+    "kind": "sword",
+    "region": 1,
+    "district": 6,
+    "artifact": false,
+    "name_key": "DESIGN_102",
+    "role_key": "ROLE_102",
+    "description_key": "DESC_102",
+    "effect_id": "burn_chance",
+    "effects": {
+      "burn_chance": 0.2
+    },
+    "modifiers": {
+      "crit": 0.88
+    },
+    "set_id": "",
+    "visual": {
+      "variant": 4,
+      "shape": "sunmirror_scimitar",
+      "material": "sunbrass_glass",
+      "color": "#c49752",
+      "accent": "#47d4d9",
+      "feature": "wide crescent brass blade reflecting bright ember edge"
+    }
+  },
+  {
+    "id": 103,
+    "kind": "mace",
+    "region": 1,
+    "district": 5,
+    "artifact": false,
+    "name_key": "DESIGN_103",
+    "role_key": "ROLE_103",
+    "description_key": "DESC_103",
+    "effect_id": "stun_chance",
+    "effects": {
+      "stun_chance": 0.12
+    },
+    "modifiers": {
+      "crit": 0.8
+    },
+    "set_id": "",
+    "visual": {
+      "variant": 3,
+      "shape": "sandbell_maul",
+      "material": "sunbrass_glass",
+      "color": "#c49752",
+      "accent": "#47d4d9",
+      "feature": "thick bronze bell head strapped to ribbed shaft"
+    }
+  },
+  {
+    "id": 104,
+    "kind": "helmet",
+    "region": 1,
+    "district": 5,
+    "artifact": true,
+    "name_key": "DESIGN_104",
+    "role_key": "ROLE_104",
+    "description_key": "DESC_104",
+    "effect_id": "cdr",
+    "effects": {
+      "cdr": 0.13
+    },
+    "modifiers": {
+      "defense": 0.96,
+      "max_hp": 1.12
+    },
+    "set_id": "",
+    "visual": {
+      "variant": 2,
+      "shape": "eclipse_visor_helm",
+      "material": "sunbrass_glass",
+      "color": "#c49752",
+      "accent": "#47d4d9",
+      "feature": "wide brim brass crown with twin rotating glass lenses"
+    }
+  },
+  {
+    "id": 105,
+    "kind": "ring",
+    "region": 1,
+    "district": 6,
+    "artifact": false,
+    "name_key": "DESIGN_105",
+    "role_key": "ROLE_105",
+    "description_key": "DESC_105",
+    "effect_id": "boss_damage",
+    "effects": {
+      "boss_damage": 0.14
+    },
+    "modifiers": {
+      "atk": 1.05,
+      "crit": 1.1
+    },
+    "set_id": "",
+    "visual": {
+      "variant": 2,
+      "shape": "oasis_seal_ring",
+      "material": "sunbrass_glass",
+      "color": "#c49752",
+      "accent": "#47d4d9",
+      "feature": "thick hexagonal brass ring with cyan inset drop"
+    }
+  },
+  {
+    "id": 106,
+    "kind": "mace",
+    "region": 2,
+    "district": 5,
+    "artifact": true,
+    "name_key": "DESIGN_106",
+    "role_key": "ROLE_106",
+    "description_key": "DESC_106",
+    "effect_id": "stun_chance",
+    "effects": {
+      "stun_chance": 0.1
+    },
+    "modifiers": {
+      "crit": 0.95
+    },
+    "set_id": "",
+    "visual": {
+      "variant": 3,
+      "shape": "requiem_pendulum_mace",
+      "material": "ashstone_bellmetal",
+      "color": "#5c5a6b",
+      "accent": "#9e86d9",
+      "feature": "hanging heavy clock pendulum capped with pale runes"
+    }
+  },
+  {
+    "id": 107,
+    "kind": "armor",
+    "region": 2,
+    "district": 5,
+    "artifact": false,
+    "name_key": "DESIGN_107",
+    "role_key": "ROLE_107",
+    "description_key": "DESC_107",
+    "effect_id": "mana_on_hit",
+    "effects": {
+      "mana_on_hit": 1
+    },
+    "modifiers": {
+      "defense": 0.72,
+      "max_hp": 0.96
+    },
+    "set_id": "set_grave",
+    "visual": {
+      "variant": 8,
+      "shape": "tallow_shroud_coat",
+      "material": "ashstone_bellmetal",
+      "color": "#5c5a6b",
+      "accent": "#9e86d9",
+      "feature": "high-collar indigo burial coat stitched with wax seals"
+    },
+    "armor_class": "cloth"
+  },
+  {
+    "id": 108,
+    "kind": "helmet",
+    "region": 2,
+    "district": 6,
+    "artifact": false,
+    "name_key": "DESIGN_108",
+    "role_key": "ROLE_108",
+    "description_key": "DESC_108",
+    "effect_id": "chill_chance",
+    "effects": {
+      "chill_chance": 0.15
+    },
+    "modifiers": {
+      "defense": 1.05,
+      "max_hp": 1.06
+    },
+    "set_id": "set_grave",
+    "visual": {
+      "variant": 3,
+      "shape": "ossuary_mask_helm",
+      "material": "ashstone_bellmetal",
+      "color": "#5c5a6b",
+      "accent": "#9e86d9",
+      "feature": "tall iron funerary helm with vertical grate visor"
+    }
+  },
+  {
+    "id": 109,
+    "kind": "ring",
+    "region": 2,
+    "district": 6,
+    "artifact": false,
+    "name_key": "DESIGN_109",
+    "role_key": "ROLE_109",
+    "description_key": "DESC_109",
+    "effect_id": "crit_damage",
+    "effects": {
+      "crit_damage": 0.15
+    },
+    "modifiers": {
+      "atk": 0.98,
+      "crit": 1.22
+    },
+    "set_id": "set_grave",
+    "visual": {
+      "variant": 3,
+      "shape": "epitaph_signet_ring",
+      "material": "ashstone_bellmetal",
+      "color": "#5c5a6b",
+      "accent": "#9e86d9",
+      "feature": "silvered octagonal signet ring etched with faint bell"
+    }
+  },
+  {
+    "id": 110,
+    "kind": "bow",
+    "region": 2,
+    "district": 5,
+    "artifact": false,
+    "name_key": "DESIGN_110",
+    "role_key": "ROLE_110",
+    "description_key": "DESC_110",
+    "effect_id": "chill_chance",
+    "effects": {
+      "chill_chance": 0.17
+    },
+    "modifiers": {
+      "crit": 1.25
+    },
+    "set_id": "",
+    "visual": {
+      "variant": 3,
+      "shape": "ravenwing_recurve",
+      "material": "ashstone_bellmetal",
+      "color": "#5c5a6b",
+      "accent": "#9e86d9",
+      "feature": "dark curved bow with fanned metal wing tips"
+    }
+  },
+  {
+    "id": 111,
+    "kind": "shield",
+    "region": 2,
+    "district": 6,
+    "artifact": false,
+    "name_key": "DESIGN_111",
+    "role_key": "ROLE_111",
+    "description_key": "DESC_111",
+    "effect_id": "stun_chance",
+    "effects": {
+      "stun_chance": 0.12
+    },
+    "modifiers": {
+      "defense": 1.12
+    },
+    "set_id": "",
+    "visual": {
+      "variant": 3,
+      "shape": "chapel_grate_shield",
+      "material": "ashstone_bellmetal",
+      "color": "#5c5a6b",
+      "accent": "#9e86d9",
+      "feature": "arched iron fence shield with central brass medallion"
+    }
+  },
+  {
+    "id": 112,
+    "kind": "staff",
+    "region": 2,
+    "district": 6,
+    "artifact": false,
+    "name_key": "DESIGN_112",
+    "role_key": "ROLE_112",
+    "description_key": "DESC_112",
+    "effect_id": "poison_chance",
+    "effects": {
+      "poison_chance": 0.22
+    },
+    "modifiers": {
+      "crit": 0.95
+    },
+    "set_id": "set_grave",
+    "visual": {
+      "variant": 6,
+      "shape": "vigil_censer_staff",
+      "material": "ashstone_bellmetal",
+      "color": "#5c5a6b",
+      "accent": "#9e86d9",
+      "feature": "curved dark lantern staff enclosing emerald ember orb"
+    }
+  },
+  {
+    "id": 113,
+    "kind": "boots",
+    "region": 2,
+    "district": 5,
+    "artifact": false,
+    "name_key": "DESIGN_113",
+    "role_key": "ROLE_113",
+    "description_key": "DESC_113",
+    "effect_id": "boss_damage",
+    "effects": {
+      "boss_damage": 0.1
+    },
+    "modifiers": {
+      "speed": 1.05,
+      "defense": 0.1
+    },
+    "set_id": "",
+    "visual": {
+      "variant": 3,
+      "shape": "belfry_tread_boots",
+      "material": "ashstone_bellmetal",
+      "color": "#5c5a6b",
+      "accent": "#9e86d9",
+      "feature": "heavy dark leather boots with bronze bell spurs"
+    }
+  },
+  {
+    "id": 114,
+    "kind": "bow",
+    "region": 3,
+    "district": 5,
+    "artifact": false,
+    "name_key": "DESIGN_114",
+    "role_key": "ROLE_114",
+    "description_key": "DESC_114",
+    "effect_id": "poison_chance",
+    "effects": {
+      "poison_chance": 0.19
+    },
+    "modifiers": {
+      "crit": 1.12
+    },
+    "set_id": "set_swamp",
+    "visual": {
+      "variant": 4,
+      "shape": "rootvenom_viper_bow",
+      "material": "marsh_copper_reed",
+      "color": "#3e6e62",
+      "accent": "#7de078",
+      "feature": "knotted vine bow tipped with emerald leaf blades"
+    }
+  },
+  {
+    "id": 115,
+    "kind": "armor",
+    "region": 3,
+    "district": 5,
+    "artifact": false,
+    "name_key": "DESIGN_115",
+    "role_key": "ROLE_115",
+    "description_key": "DESC_115",
+    "effect_id": "poison_chance",
+    "effects": {
+      "poison_chance": 0.15
+    },
+    "modifiers": {
+      "defense": 0.94,
+      "max_hp": 1.12
+    },
+    "set_id": "set_swamp",
+    "visual": {
+      "variant": 9,
+      "shape": "reedscale_coat",
+      "material": "marsh_copper_reed",
+      "color": "#3e6e62",
+      "accent": "#7de078",
+      "feature": "overlapping green reed plates bound by brass cord"
+    },
+    "armor_class": "light"
+  },
+  {
+    "id": 116,
+    "kind": "shield",
+    "region": 3,
+    "district": 6,
+    "artifact": false,
+    "name_key": "DESIGN_116",
+    "role_key": "ROLE_116",
+    "description_key": "DESC_116",
+    "effect_id": "poison_chance",
+    "effects": {
+      "poison_chance": 0.15
+    },
+    "modifiers": {
+      "defense": 1.06
+    },
+    "set_id": "",
+    "visual": {
+      "variant": 4,
+      "shape": "sluiceleech_shield",
+      "material": "marsh_copper_reed",
+      "color": "#3e6e62",
+      "accent": "#7de078",
+      "feature": "crescent bog-iron shield inlaid with glowing spore gem"
+    }
+  },
+  {
+    "id": 117,
+    "kind": "necklace",
+    "region": 3,
+    "district": 6,
+    "artifact": false,
+    "name_key": "DESIGN_117",
+    "role_key": "ROLE_117",
+    "description_key": "DESC_117",
+    "effect_id": "mana_on_hit",
+    "effects": {
+      "mana_on_hit": 1
+    },
+    "modifiers": {
+      "crit": 1.02,
+      "max_hp": 1.16
+    },
+    "set_id": "set_swamp",
+    "visual": {
+      "variant": 4,
+      "shape": "sunkendock_locket",
+      "material": "marsh_copper_reed",
+      "color": "#3e6e62",
+      "accent": "#7de078",
+      "feature": "five-petal lotus cage carrying bright cyan bead"
+    }
+  },
+  {
+    "id": 118,
+    "kind": "spear",
+    "region": 3,
+    "district": 5,
+    "artifact": false,
+    "name_key": "DESIGN_118",
+    "role_key": "ROLE_118",
+    "description_key": "DESC_118",
+    "effect_id": "poison_chance",
+    "effects": {
+      "poison_chance": 0.21
+    },
+    "modifiers": {
+      "crit": 1.05
+    },
+    "set_id": "",
+    "visual": {
+      "variant": 4,
+      "shape": "reedharpoon_trident",
+      "material": "marsh_copper_reed",
+      "color": "#3e6e62",
+      "accent": "#7de078",
+      "feature": "barbed leaf trident with braided reed shaft"
+    }
+  },
+  {
+    "id": 119,
+    "kind": "helmet",
+    "region": 3,
+    "district": 6,
+    "artifact": false,
+    "name_key": "DESIGN_119",
+    "role_key": "ROLE_119",
+    "description_key": "DESC_119",
+    "effect_id": "lifesteal",
+    "effects": {
+      "lifesteal": 0.04
+    },
+    "modifiers": {
+      "defense": 0.98,
+      "max_hp": 1.14
+    },
+    "set_id": "set_swamp",
+    "visual": {
+      "variant": 4,
+      "shape": "rootaltar_mask",
+      "material": "marsh_copper_reed",
+      "color": "#3e6e62",
+      "accent": "#7de078",
+      "feature": "crowned lily helmet with wooden root lattice"
+    }
+  },
+  {
+    "id": 120,
+    "kind": "ring",
+    "region": 3,
+    "district": 6,
+    "artifact": true,
+    "name_key": "DESIGN_120",
+    "role_key": "ROLE_120",
+    "description_key": "DESC_120",
+    "effect_id": "cdr",
+    "effects": {
+      "cdr": 0.14
+    },
+    "modifiers": {
+      "atk": 1.04,
+      "crit": 1.15
+    },
+    "set_id": "",
+    "visual": {
+      "variant": 4,
+      "shape": "mistripple_artifact_ring",
+      "material": "marsh_copper_reed",
+      "color": "#3e6e62",
+      "accent": "#7de078",
+      "feature": "open triple-wave ring holding a vivid seafoam stone"
+    }
+  },
+  {
+    "id": 121,
+    "kind": "staff",
+    "region": 4,
+    "district": 5,
+    "artifact": false,
+    "name_key": "DESIGN_121",
+    "role_key": "ROLE_121",
+    "description_key": "DESC_121",
+    "effect_id": "chill_chance",
+    "effects": {
+      "chill_chance": 0.22
+    },
+    "modifiers": {
+      "crit": 1.02
+    },
+    "set_id": "set_snow",
+    "visual": {
+      "variant": 5,
+      "shape": "glacierspire_staff",
+      "material": "froststeel_fur",
+      "color": "#6d8fa8",
+      "accent": "#a8e6ff",
+      "feature": "faceted ice crystal pinnacle wrapped in silver wire"
+    }
+  },
+  {
+    "id": 122,
+    "kind": "armor",
+    "region": 4,
+    "district": 5,
+    "artifact": false,
+    "name_key": "DESIGN_122",
+    "role_key": "ROLE_122",
+    "description_key": "DESC_122",
+    "effect_id": "chill_chance",
+    "effects": {
+      "chill_chance": 0.14
+    },
+    "modifiers": {
+      "defense": 0.88,
+      "max_hp": 1.04
+    },
+    "set_id": "set_snow",
+    "visual": {
+      "variant": 5,
+      "shape": "frostfur_plate",
+      "material": "froststeel_fur",
+      "color": "#6d8fa8",
+      "accent": "#a8e6ff",
+      "feature": "tiled pale steel plates lined with white fur collar"
+    },
+    "armor_class": "cloth"
+  },
+  {
+    "id": 123,
+    "kind": "boots",
+    "region": 4,
+    "district": 6,
+    "artifact": false,
+    "name_key": "DESIGN_123",
+    "role_key": "ROLE_123",
+    "description_key": "DESC_123",
+    "effect_id": "boss_damage",
+    "effects": {
+      "boss_damage": 0.12
+    },
+    "modifiers": {
+      "speed": 1.1,
+      "defense": 0.12
+    },
+    "set_id": "set_snow",
+    "visual": {
+      "variant": 5,
+      "shape": "cabin_crampon_boots",
+      "material": "froststeel_fur",
+      "color": "#6d8fa8",
+      "accent": "#a8e6ff",
+      "feature": "fur-rimmed winter boots fitted with long ice spikes"
+    }
+  },
+  {
+    "id": 124,
+    "kind": "helmet",
+    "region": 4,
+    "district": 6,
+    "artifact": false,
+    "name_key": "DESIGN_124",
+    "role_key": "ROLE_124",
+    "description_key": "DESC_124",
+    "effect_id": "cdr",
+    "effects": {
+      "cdr": 0.09
+    },
+    "modifiers": {
+      "defense": 1.06,
+      "max_hp": 1.08
+    },
+    "set_id": "set_snow",
+    "visual": {
+      "variant": 5,
+      "shape": "icewall_horned_helm",
+      "material": "froststeel_fur",
+      "color": "#6d8fa8",
+      "accent": "#a8e6ff",
+      "feature": "fur-trimmed steel helm flanked by swept pale horns"
+    }
+  },
+  {
+    "id": 125,
+    "kind": "sword",
+    "region": 4,
+    "district": 5,
+    "artifact": false,
+    "name_key": "DESIGN_125",
+    "role_key": "ROLE_125",
+    "description_key": "DESC_125",
+    "effect_id": "chill_chance",
+    "effects": {
+      "chill_chance": 0.2
+    },
+    "modifiers": {
+      "crit": 1.1
+    },
+    "set_id": "",
+    "visual": {
+      "variant": 5,
+      "shape": "icicle_longblade",
+      "material": "froststeel_fur",
+      "color": "#6d8fa8",
+      "accent": "#a8e6ff",
+      "feature": "serrated blue ice blade with frost crystal spine"
+    }
+  },
+  {
+    "id": 126,
+    "kind": "shield",
+    "region": 4,
+    "district": 6,
+    "artifact": false,
+    "name_key": "DESIGN_126",
+    "role_key": "ROLE_126",
+    "description_key": "DESC_126",
+    "effect_id": "thorns",
+    "effects": {
+      "thorns": 0.18
+    },
+    "modifiers": {
+      "defense": 1.14
+    },
+    "set_id": "",
+    "visual": {
+      "variant": 5,
+      "shape": "hexflake_shield",
+      "material": "froststeel_fur",
+      "color": "#6d8fa8",
+      "accent": "#a8e6ff",
+      "feature": "hexagonal ice-iron buckler with central blue shard"
+    }
+  },
+  {
+    "id": 127,
+    "kind": "necklace",
+    "region": 4,
+    "district": 6,
+    "artifact": true,
+    "name_key": "DESIGN_127",
+    "role_key": "ROLE_127",
+    "description_key": "DESC_127",
+    "effect_id": "crit_damage",
+    "effects": {
+      "crit_damage": 0.2
+    },
+    "modifiers": {
+      "crit": 1.15,
+      "max_hp": 1.18
+    },
+    "set_id": "",
+    "visual": {
+      "variant": 5,
+      "shape": "starfrost_compass",
+      "material": "froststeel_fur",
+      "color": "#6d8fa8",
+      "accent": "#a8e6ff",
+      "feature": "crystalline snowflake pendant set inside silver frame"
+    }
+  },
+  {
+    "id": 128,
+    "kind": "sword",
+    "region": 5,
+    "district": 5,
+    "artifact": false,
+    "name_key": "DESIGN_128",
+    "role_key": "ROLE_128",
+    "description_key": "DESC_128",
+    "effect_id": "burn_chance",
+    "effects": {
+      "burn_chance": 0.22
+    },
+    "modifiers": {
+      "crit": 0.92
+    },
+    "set_id": "set_volcano",
+    "visual": {
+      "variant": 6,
+      "shape": "slagforge_cleaver",
+      "material": "slag_iron_ember",
+      "color": "#6c433d",
+      "accent": "#ff8440",
+      "feature": "heavy dark cleaver with glowing molten core vents"
+    }
+  },
+  {
+    "id": 129,
+    "kind": "armor",
+    "region": 5,
+    "district": 5,
+    "artifact": false,
+    "name_key": "DESIGN_129",
+    "role_key": "ROLE_129",
+    "description_key": "DESC_129",
+    "effect_id": "thorns",
+    "effects": {
+      "thorns": 0.19
+    },
+    "modifiers": {
+      "defense": 1.12,
+      "max_hp": 1.18
+    },
+    "set_id": "set_volcano",
+    "visual": {
+      "variant": 6,
+      "shape": "ashforge_cuirass",
+      "material": "slag_iron_ember",
+      "color": "#6c433d",
+      "accent": "#ff8440",
+      "feature": "thick riveted iron cuirass veined with orange embers"
+    },
+    "armor_class": "heavy"
+  },
+  {
+    "id": 130,
+    "kind": "helmet",
+    "region": 5,
+    "district": 6,
+    "artifact": false,
+    "name_key": "DESIGN_130",
+    "role_key": "ROLE_130",
+    "description_key": "DESC_130",
+    "effect_id": "boss_damage",
+    "effects": {
+      "boss_damage": 0.15
+    },
+    "modifiers": {
+      "defense": 1.08,
+      "max_hp": 1.1
+    },
+    "set_id": "set_volcano",
+    "visual": {
+      "variant": 6,
+      "shape": "hearthchimney_helm",
+      "material": "slag_iron_ember",
+      "color": "#6c433d",
+      "accent": "#ff8440",
+      "feature": "boxy welding faceplate with slanted mini chimney"
+    }
+  },
+  {
+    "id": 131,
+    "kind": "ring",
+    "region": 5,
+    "district": 6,
+    "artifact": false,
+    "name_key": "DESIGN_131",
+    "role_key": "ROLE_131",
+    "description_key": "DESC_131",
+    "effect_id": "burn_chance",
+    "effects": {
+      "burn_chance": 0.15
+    },
+    "modifiers": {
+      "atk": 1.08,
+      "crit": 1.18
+    },
+    "set_id": "set_volcano",
+    "visual": {
+      "variant": 6,
+      "shape": "obsidian_ember_ring",
+      "material": "slag_iron_ember",
+      "color": "#6c433d",
+      "accent": "#ff8440",
+      "feature": "chunky dark obsidian bezel glowing with ember core"
+    }
+  },
+  {
+    "id": 132,
+    "kind": "mace",
+    "region": 5,
+    "district": 5,
+    "artifact": false,
+    "name_key": "DESIGN_132",
+    "role_key": "ROLE_132",
+    "description_key": "DESC_132",
+    "effect_id": "stun_chance",
+    "effects": {
+      "stun_chance": 0.14
+    },
+    "modifiers": {
+      "crit": 0.82
+    },
+    "set_id": "",
+    "visual": {
+      "variant": 6,
+      "shape": "derailed_wheel_hammer",
+      "material": "slag_iron_ember",
+      "color": "#6c433d",
+      "accent": "#ff8440",
+      "feature": "twin-plate iron rail hammer with molten vent lines"
+    }
+  },
+  {
+    "id": 133,
+    "kind": "spear",
+    "region": 5,
+    "district": 6,
+    "artifact": true,
+    "name_key": "DESIGN_133",
+    "role_key": "ROLE_133",
+    "description_key": "DESC_133",
+    "effect_id": "boss_damage",
+    "effects": {
+      "boss_damage": 0.2
+    },
+    "modifiers": {
+      "crit": 1.12
+    },
+    "set_id": "",
+    "visual": {
+      "variant": 7,
+      "shape": "furnace_heart_spear",
+      "material": "slag_iron_ember",
+      "color": "#6c433d",
+      "accent": "#ff8440",
+      "feature": "gear-guarded brass lance holding twin ember blades"
+    }
+  },
+  {
+    "id": 134,
+    "kind": "boots",
+    "region": 5,
+    "district": 6,
+    "artifact": false,
+    "name_key": "DESIGN_134",
+    "role_key": "ROLE_134",
+    "description_key": "DESC_134",
+    "effect_id": "mana_on_hit",
+    "effects": {
+      "mana_on_hit": 2
+    },
+    "modifiers": {
+      "speed": 1.1,
+      "defense": 0.13
+    },
+    "set_id": "",
+    "visual": {
+      "variant": 6,
+      "shape": "bellows_vent_boots",
+      "material": "slag_iron_ember",
+      "color": "#6c433d",
+      "accent": "#ff8440",
+      "feature": "ribbed crimson leather boots with twin brass nozzles"
+    }
   }
 ]

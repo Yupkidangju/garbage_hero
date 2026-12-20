@@ -115,17 +115,36 @@ func _legacy_difficulty() -> void:
 	var folder := temp.get_current_dir().path_join("difficulty-pre-expansion")
 	var run := Session.new()
 	var old: Dictionary = run._new_slot()
+	old.schema = 4
 	old.routes.resize(24)
 	old.erase("difficulty_selected")
 	old.erase("potions")
+	old.erase("consumables")
+	old.erase("inn_buff")
+	old.erase("waypoints")
+	old.erase("fog_of_war")
+	var v4_ranks := {}
+	for k in ["hook", "spin", "slam", "volley", "nova", "rush", "brace"]:
+		v4_ranks[k] = old.progression.ranks.get(k, 1 if k in ["hook", "brace"] else 0)
+	old.progression.ranks = v4_ranks
+	old.progression.loadout = old.progression.loadout.slice(0, 3)
 	old.routes[23].cleared = true
 	old.routes[4].cleared = true
 	old.routes[23].trace = 11
 	var store = run.Slot.new(folder)
-	if not check(store.commit(old), "write prior schema4 payload with 24 routes"):
+	DirAccess.make_dir_recursive_absolute(folder)
+	var original: String = store._schema_path(4, 0)
+	var payload := var_to_bytes(old)
+	var hash := HashingContext.new()
+	hash.start(HashingContext.HASH_SHA256)
+	hash.update(payload)
+	var wf := FileAccess.open(original, FileAccess.WRITE)
+	if wf:
+		wf.store_buffer("GH01".to_ascii_buffer() + hash.finish() + payload)
+		wf.close()
+	if not check(FileAccess.file_exists(original), "write prior schema4 payload with 24 routes"):
 		run.free()
 		return
-	var original: String = store._path(0)
 	var fingerprint := FileAccess.get_sha256(original)
 	check(run.start_slot(folder, "continue"), "load 24-route schema4 bank")
 	check(run._data.routes.size() == 30 and run._data.routes.slice(0, 24) == old.routes and run.ui_state().ending,
@@ -211,6 +230,7 @@ func _campaign() -> void:
 			check(session.act("buy", {"vendor":"traveler"}) and not session.act("buy", {"vendor":"traveler"}), "one traveler purchase")
 			var bought: Dictionary = session.ui_state().bag.back()
 			check(bought.design == 1 and bought.grade == 1, "traveler blueprint")
+			session.service_query = func(): return {"id":"chest"}
 			check(session.act("store", {"id":bought.id}) and session.ui_state().chest[0] == bought, "chest identity")
 			check(session.act("withdraw", {"id":bought.id}), "withdraw")
 		if index == 23:
@@ -309,7 +329,7 @@ func _recovery() -> void:
 		return
 	var folder := temp.get_current_dir().path_join("recovery")
 	# 한쪽 세대를 보존한 채 임시 파일과 같은 이름의 폴더를 만들어 쓰기 실패를 재현한다.
-	var target := folder.path_join("slot-v4-1.sav.tmp")
+	var target := folder.path_join("slot-v5-1.sav.tmp")
 	check(DirAccess.make_dir_absolute(target) == OK, "inject save failure")
 	var before: Dictionary = session._data.duplicate(true)
 	check(not session.act("depart", {"region":0, "difficulty":0}) and session._data == before, "failed save is rolled back")
@@ -318,14 +338,14 @@ func _recovery() -> void:
 	check(session.record_kill(0, 0, "normal", "n", Vector3.ZERO), "record")
 	check(not session.record_kill(0, 0, "normal", "n", Vector3.ZERO), "duplicate normal")
 	check(session.record_kill(0, 0, "normal", "n2", Vector3.ZERO), "second record")
-	var latest := folder.path_join("slot-v4-%d.sav" % session._slot.active_bank)
+	var latest := folder.path_join("slot-v5-%d.sav" % session._slot.active_bank)
 	var bad := FileAccess.open(latest, FileAccess.WRITE)
 	bad.store_string("truncated by test")
 	bad.close()
 	if _start("recovery"):
 		check(session.ui_state().coins == 1, "previous intact bank recovered after corruption")
-	var active := folder.path_join("slot-v4-%d.sav" % session._slot.active_bank)
-	var inactive := folder.path_join("slot-v4-%d.sav" % (1 - session._slot.active_bank))
+	var active := folder.path_join("slot-v5-%d.sav" % session._slot.active_bank)
+	var inactive := folder.path_join("slot-v5-%d.sav" % (1 - session._slot.active_bank))
 	for path in [active, inactive]:
 		var damaged := FileAccess.open(path, FileAccess.WRITE)
 		damaged.store_string("damaged")

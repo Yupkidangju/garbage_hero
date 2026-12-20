@@ -113,16 +113,68 @@ func _click(id: String) -> void:
 		return
 	_failure("Could not scroll to "+id)
 
-func _service(id: String) -> void:
-	for i in 420:
+func _walk_to_service(id: String) -> bool:
+	var target: Vector3 = game.world.service_points()[id]
+	var last_pos: Vector3 = game.player.position
+	var stall_frames := 0
+	var sidestep_frames := 0
+	var sidestep_sign := 1.0
+	for i in 900:
 		await physics_frame
-		if game.world.service_near(game.player.position)==id:
+		if game.world.service_near(game.player.position) == id:
 			_stop_walking()
-			await _press(KEY_F)
-			if game.hud.active!=id: _failure("F did not open "+id)
+			return true
+		var goal := target
+		if sidestep_frames > 0:
+			sidestep_frames -= 1
+			var to_t: Vector3 = target - game.player.position
+			to_t.y = 0.0
+			if to_t.length_squared() > 0.01:
+				var fwd: Vector3 = to_t.normalized()
+				var perp := Vector3(-fwd.z, 0.0, fwd.x) * sidestep_sign
+				goal = game.player.position + perp * 3.5 + fwd * 1.5
+		_walk_towards(goal)
+		if i % 12 == 11:
+			if game.player.position.distance_to(last_pos) < 0.18:
+				stall_frames += 1
+				sidestep_frames = 34
+				if stall_frames >= 3:
+					sidestep_sign = -sidestep_sign
+					stall_frames = 0
+			else:
+				stall_frames = 0
+			last_pos = game.player.position
+	_stop_walking()
+	return false
+
+func _service(id: String) -> void:
+	if game.world.is_interior() and not game.world.service_points().has(id):
+		if not await _walk_to_service("exit"):
+			_failure("Could not walk to interior exit before " + id)
 			return
-		_walk_towards(game.world.service_points()[id])
-	_failure("Could not walk to "+id)
+		await _press(KEY_F)
+		for _f in 6:
+			await physics_frame
+		if game.world.is_interior():
+			_failure("F did not exit interior before " + id)
+			return
+	if not game.world.service_points().has(id) and game.world.service_points().has("door_" + id):
+		var door_key := "door_" + id
+		if not await _walk_to_service(door_key):
+			_failure("Could not walk to " + door_key)
+			return
+		await _press(KEY_F)
+		for _f in 6:
+			await physics_frame
+		if not game.world.is_interior():
+			_failure("F did not enter " + id)
+			return
+	if not await _walk_to_service(id):
+		_failure("Could not walk to " + id)
+		return
+	await _press(KEY_F)
+	if game.hud.active != id:
+		_failure("F did not open " + id)
 
 func _buy_design(vendor: String, design: int) -> int:
 	var wallet: int = game.snapshot.coins
@@ -163,7 +215,7 @@ func _verify() -> void:
 	await _click("Tabtree")
 	await _click("Skillhook")
 	await _click("Assign2")
-	if game.snapshot.progression.loadout!=["","volley","hook"]: _failure("Skill reassignment")
+	if game.snapshot.progression.loadout!=["","volley","hook",""]: _failure("Skill reassignment")
 	await _press(KEY_K)
 	await _press(KEY_ESCAPE)
 	await _click("OpenSettings")

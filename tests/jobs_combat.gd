@@ -60,11 +60,16 @@ func run() -> void:
 	var legacy := Growth.from_legacy(true,false)
 	legacy.erase("job")
 	legacy.attributes.erase("intelligence")
-	legacy.ranks.erase("brace")
-	var loadout: Array = legacy.loadout.duplicate()
-	check(Growth.valid(legacy,true),"legacy valid")
+	for skill_id in legacy.ranks.keys():
+		if skill_id not in Growth.LEGACY_SHARED_IDS:
+			legacy.ranks.erase(skill_id)
+	legacy.loadout.resize(3)
+	var expected_loadout: Array = legacy.loadout.duplicate()
+	expected_loadout.append("")
+	check(Growth.valid(legacy,true,3),"legacy valid")
 	Growth.migrate_class(legacy,"mage")
-	check(Growth.valid(legacy) and legacy.loadout==loadout and legacy.ranks.ember==1,"migrated ranks and loadout")
+	Growth.migrate_v5(legacy)
+	check(Growth.valid(legacy) and legacy.loadout==expected_loadout and legacy.ranks.ember==1,"migrated ranks and loadout")
 	for job in Growth.JOB_SKILLS:
 		var fresh := Growth.fresh(job)
 		check(Growth.valid(fresh) and fresh.loadout[1]==Growth.JOB_SKILLS[job],"new loadout "+job)
@@ -80,7 +85,8 @@ func run() -> void:
 	equip_job("warrior",0)
 	await cast()
 	await frames(5)
-	check(hero.take_damage(10) and hero.hp==93 and hero._timers.brace>11, "warrior E mitigates")
+	check(hero.take_damage(10) and hero.hp==100 and hero.shield_amount()==6 and hero._timers.brace>11, "warrior E mitigates and absorbs with shield")
+	hero.hp = 93
 	hero.tick_recovery(4.99,true,false)
 	check(hero.hp==93,"before five seconds")
 	hero.tick_recovery(0.01,true,false)

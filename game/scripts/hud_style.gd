@@ -30,26 +30,39 @@ static func item_art(item: Dictionary) -> Texture2D:
 static func skill_art(id: String) -> Texture2D:
 	if id in ["brace","ember","piercing_arrow"]:
 		return glyph({"brace":"shield","ember":"staff","piercing_arrow":"bow"}[id])
-	return texture("res://assets/ui/skills/%s.png"%id)
+	if id in ["hook","spin","slam","volley","nova","rush"]:
+		return texture("res://assets/ui/skills/%s.png"%id)
+	return glyph("skill_"+id)
 
 static func skill_label(id: String) -> String:
-	if id in ["brace","ember","piercing_arrow"]:
-		return preload("res://data/progression.gd").caption("SKILL_"+id)
-	return t("short_"+id)
+	var short_key := t("short_"+id)
+	if not short_key.is_empty():
+		return short_key
+	return preload("res://data/progression.gd").caption("SKILL_"+id)
+
+static func consumable_glyph(id: String) -> Texture2D:
+	if id == "hp_potion":
+		return glyph("potion")
+	return glyph(id)
 
 static func glyph(id: String) -> Texture2D:
 	var aliases := {"weapon":"sword","attack":"sword","atk":"sword","defense":"shield","max_hp":"heart","crit":"critical","speed":"boots","vitality":"heart","tree":"skills","attributes":"strength","bag":"inventory","equipped":"armor","take":"withdraw","send":"store","display":"screen","traveler":"traveler"}
 	return texture("res://assets/ui/glyphs/%s.svg"%str(aliases.get(id,id)))
 
 static func control_glyph(id: String) -> String:
+	var explicit := {"Tabappraise":"search","Tabquests":"elder","Tabdifficulty":"shield","Tabpotion":"potion","Tabjob":"skills","Navhealer":"heart","Navfield_merchant":"traveler","Navwaypoint":"pin"}
+	if explicit.has(id): return str(explicit[id])
 	if id.begins_with("Nav"): return id.trim_prefix("Nav")
 	if id.begins_with("Open"): return id.trim_prefix("Open").to_lower()
 	if id.begins_with("Allocate"): return "plus"
 	if id.begins_with("Unequip"): return "withdraw"
-	if id == "Tabpotion": return "potion"
+	if id.begins_with("UseItem_"):
+		var cid := id.trim_prefix("UseItem_")
+		return "potion" if cid == "hp_potion" else cid
+	if id.begins_with("BuyItem_"): return "buy"
 	if id.begins_with("Assign"): return "equip"
 	if id.begins_with("Tab"): return id.trim_prefix("Tab")
-	var icons := {"Close":"close","Resume":"play","Quit":"quit","Equip":"equip","Lock":"lock","Material":"merge","Merge":"merge","ToggleAuto":"merge","LearnSkill":"upgrade","ReplaySkill":"play","ClearSkill":"back","Buy":"buy","Sell":"sell","Transfer":"store","Depart":"coach","Claim":"elder","ResetKeys":"controls","FilterPrevious":"back","FilterNext":"back","screen_shake":"screen","reduced_flash":"experience"}
+	var icons := {"Close":"close","Resume":"play","Quit":"quit","Equip":"equip","Lock":"lock","Material":"merge","Merge":"merge","ToggleAuto":"merge","LearnSkill":"upgrade","ReplaySkill":"play","ClearSkill":"back","Buy":"buy","Sell":"sell","Transfer":"store","Depart":"coach","Claim":"elder","ResetKeys":"controls","FilterPrevious":"back","FilterNext":"back","screen_shake":"screen","reduced_flash":"experience","show_minimap":"map"}
 	return str(icons.get(id,""))
 
 static func region_art(region: int) -> Texture2D:
@@ -126,6 +139,12 @@ static func icon(c: CanvasItem, id: String, at: Vector2, size: float, color: Col
 			paths = [[5,9,6,5,10,5,11,3,14,3,15,5,18,5,19,9],[4,10,20,10,20,20,4,20,4,10],[4,14,10,14],[14,14,20,14],[10,12,14,12,14,16,10,16,10,12]]
 		"town", "return":
 			paths = [[2,11,12,3,22,11],[5,10,5,20,19,20,19,10],[10,20,10,14,14,14,14,20]]
+		"inn":
+			paths = [[3,17,3,10,7,10,7,14,21,14,21,17],[3,17,21,17],[3,17,3,20],[21,17,21,20],[7,12,11,12],[14,9,17,4,20,9]]
+		"door":
+			paths = [[6,21,6,3,18,3,18,21],[4,21,20,21],[14,12,15,12]]
+		"exit":
+			paths = [[5,21,5,3,13,3,13,21],[11,12,21,12],[17,8,21,12,17,16]]
 		"coach":
 			paths = [[2,7,18,7,18,15,4,15,2,7],[5,7,7,4,15,4,17,7],[18,14,22,12]]
 			c.draw_arc(at + Vector2(6,18)*size/24.0,size*0.105,0,TAU,14,color,1.6,true)

@@ -2,6 +2,7 @@ extends RefCounted
 ## Applies stylized cel + ORM + optional hero-occlusion shader to village Blender GLB props & buildings.
 
 const PROP_SHADER = preload("res://scripts/world/village_prop.gdshader")
+const PROP_SOLID_SHADER = preload("res://scripts/world/village_prop_solid.gdshader")
 static var _cache: Dictionary = {}
 
 static func _classify(source: StandardMaterial3D) -> Dictionary:
@@ -60,14 +61,15 @@ static func apply(model: Node3D, occluding: bool, fade_list: Array[ShaderMateria
 			if not _cache.has(key):
 				var cfg := _classify(src)
 				var mat := ShaderMaterial.new()
-				mat.shader = PROP_SHADER
+				mat.shader = PROP_SHADER if occluding else PROP_SOLID_SHADER
 				mat.set_shader_parameter("base_color", src.albedo_color)
 				mat.set_shader_parameter("material_kind", cfg.kind)
 				mat.set_shader_parameter("shadow_tint", cfg.shadow_tint)
 				mat.set_shader_parameter("rim_color", cfg.rim_color)
 				mat.set_shader_parameter("rim_strength", cfg.rim_strength)
 				mat.set_shader_parameter("spec_strength", cfg.spec_strength)
-				mat.set_shader_parameter("occluding", occluding)
+				if occluding:
+					mat.set_shader_parameter("occluding", true)
 				if src.albedo_texture != null:
 					mat.set_shader_parameter("albedo_tex", src.albedo_texture)
 				var orm := src.roughness_texture if src.roughness_texture != null else src.metallic_texture
@@ -113,14 +115,15 @@ static func get_instanced_mesh(glb_path: String, occluding: bool, fade_list: Arr
 				continue
 			var cfg := _classify(src)
 			var mat := ShaderMaterial.new()
-			mat.shader = PROP_SHADER
+			mat.shader = PROP_SHADER if occluding else PROP_SOLID_SHADER
 			mat.set_shader_parameter("base_color", src.albedo_color * tint_color)
 			mat.set_shader_parameter("material_kind", cfg.kind)
 			mat.set_shader_parameter("shadow_tint", cfg.shadow_tint)
 			mat.set_shader_parameter("rim_color", cfg.rim_color)
 			mat.set_shader_parameter("rim_strength", cfg.rim_strength)
 			mat.set_shader_parameter("spec_strength", cfg.spec_strength)
-			mat.set_shader_parameter("occluding", occluding)
+			if occluding:
+				mat.set_shader_parameter("occluding", true)
 			if src.albedo_texture != null:
 				mat.set_shader_parameter("albedo_tex", src.albedo_texture)
 			var orm := src.roughness_texture if src.roughness_texture != null else src.metallic_texture

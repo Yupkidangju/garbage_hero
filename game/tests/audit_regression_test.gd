@@ -28,6 +28,7 @@ func _run() -> void:
 	_check_monster_loops()
 	_check_outline_shader()
 	_check_ui_keybind_guards()
+	_check_minimap_keybind_migration_and_reset()
 	_check_save_schema_security()
 	_check_progression_and_economy()
 	_check_combat_moves_and_loot()
@@ -100,9 +101,72 @@ func _check_ui_keybind_guards() -> void:
 	space.physical_keycode = KEY_SPACE
 	space.keycode = KEY_SPACE
 	space.pressed = true
-	for action in ["interact", "inventory", "skills", "map"]:
+	for action in Preferences.UI_ACTIONS:
 		check(prefs.remap(action, lmb) != "ok", "LMB rejected for UI action " + action)
 		check(prefs.remap(action, space) != "ok", "Space rejected for UI action " + action)
+
+
+func _action_physical_key(action: String) -> int:
+	if not InputMap.has_action(action):
+		return -1
+	var events := InputMap.action_get_events(action)
+	if events.is_empty():
+		return -1
+	if events[0] is InputEventKey:
+		var kev := events[0] as InputEventKey
+		return kev.physical_keycode if kev.physical_keycode > 0 else kev.keycode
+	return -1
+
+
+func _check_minimap_keybind_migration_and_reset() -> void:
+	var prev_env := OS.get_environment("GARBAGEHERO_SETTINGS_PATH")
+	var temp := DirAccess.create_temp("garbagehero-audit-prefs")
+	if not check(temp != null, "created temp dir for DBG-F060"):
+		return
+	var cfg_path := temp.get_current_dir().path_join("interface.cfg")
+	# v0.5.0 구 설정: dodge에 KEY_N 지정, minimap 키 없음
+	var legacy := ConfigFile.new()
+	legacy.set_value("input", "dodge", ["key", KEY_N])
+	check(legacy.save(cfg_path) == OK, "DBG-F060 saved legacy interface.cfg")
+	OS.set_environment("GARBAGEHERO_SETTINGS_PATH", cfg_path)
+	var p1 := Preferences.new()
+	p1.start()
+	check(_action_physical_key("dodge") == KEY_N, "DBG-F060 legacy dodge=KEY_N preserved")
+	check(_action_physical_key("minimap") != KEY_N and _action_physical_key("minimap") > 0, "DBG-F060 minimap migrated off KEY_N: %d" % _action_physical_key("minimap"))
+	var seen := {}
+	var dup_count := 0
+	for action in Preferences.ACTIONS:
+		var events := InputMap.action_get_events(action)
+		if not events.is_empty():
+			var sig := Preferences.S.key_name(events[0])
+			if seen.has(sig):
+				dup_count += 1
+			seen[sig] = action
+	check(dup_count == 0, "DBG-F060 zero dual bindings across all 18 actions: %d" % dup_count)
+	# minimap -> KEY_B 저장 후 새 Preferences.start() (타이틀 복귀 시뮬레이션) -> reset() 원 기본값 복원
+	var p_clean := Preferences.new()
+	DirAccess.remove_absolute(cfg_path)
+	p_clean.start()
+	var orig_keys := {}
+	for action in Preferences.ACTIONS:
+		orig_keys[action] = _action_physical_key(action)
+	var ev_b := InputEventKey.new()
+	ev_b.physical_keycode = KEY_B
+	ev_b.keycode = KEY_B
+	ev_b.pressed = true
+	check(p_clean.remap("minimap", ev_b) == "ok" and p_clean.save() == OK, "DBG-F060 remapped minimap to KEY_B and saved")
+	var p_reloaded := Preferences.new()
+	p_reloaded.start()
+	check(_action_physical_key("minimap") == KEY_B, "DBG-F060 reloaded minimap=KEY_B before reset")
+	p_reloaded.reset()
+	check(_action_physical_key("minimap") == KEY_N, "DBG-F060 reset() restores minimap to KEY_N(78): %d" % _action_physical_key("minimap"))
+	var mismatch := 0
+	for action in Preferences.ACTIONS:
+		if _action_physical_key(action) != int(orig_keys[action]):
+			mismatch += 1
+	check(mismatch == 0, "DBG-F060 reset() restores all 18 ACTIONS to boot defaults: mismatch=%d" % mismatch)
+	p_reloaded.reset()
+	OS.set_environment("GARBAGEHERO_SETTINGS_PATH", prev_env)
 
 
 func _write_signed_slot(path: String, data: Dictionary) -> void:
@@ -149,7 +213,7 @@ func _check_save_schema_security() -> void:
 		DirAccess.make_dir_absolute(folder)
 		var bad: Dictionary = valid_data.duplicate(true)
 		entry[1].call(bad)
-		_write_signed_slot(folder.path_join("slot-v4-0.sav"), bad)
+		_write_signed_slot(folder.path_join("slot-v5-0.sav"), bad)
 		var store := SlotStore.new(folder)
 		var loaded: Dictionary = store.load_slot()
 		check(loaded.is_empty() and store.unreadable, "SEC-F001 rejects tampered save: " + str(entry[0]))
@@ -169,9 +233,17 @@ func _check_save_schema_security() -> void:
 		legacy_save.routes.resize(24)
 		legacy_save.erase("difficulty_selected")
 		legacy_save.erase("potions")
+		legacy_save.erase("consumables")
+		legacy_save.erase("inn_buff")
+		legacy_save.erase("waypoints")
+		legacy_save.erase("fog_of_war")
 		legacy_save.progression.erase("job")
 		legacy_save.progression.attributes.erase("intelligence")
-		legacy_save.progression.ranks.erase("brace")
+		var v3_ranks := {}
+		for k in Growth.LEGACY_SHARED_IDS:
+			v3_ranks[k] = legacy_save.progression.ranks.get(k, 1 if k == "hook" else 0)
+		legacy_save.progression.ranks = v3_ranks
+		legacy_save.progression.loadout = legacy_save.progression.loadout.slice(0, 3)
 		legacy_save.progression.loadout[1] = ""
 		legacy_save.progression.level = lv
 		legacy_save.progression.xp = legacy_xp
@@ -197,7 +269,7 @@ func _check_progression_and_economy() -> void:
 		Growth.gain(p, 70, "boss")
 	check(p.level == 70, "level cap stops at 70")
 	check(Growth.has_learnable_skill(p), "fresh Lv70 has learnable skills")
-	for skill_id in ["hook", "spin", "volley", "slam", "rush", "nova"]:
+	for skill_id in Growth.shared_skill_ids() + Growth.job_skill_ids(str(p.job)):
 		while Growth.learn(p, skill_id):
 			pass
 	check(not Growth.has_learnable_skill(p), "all maxed skills hide learnable badge")
@@ -302,7 +374,7 @@ func _check_world_and_enemy_rules() -> void:
 	var w := World.new()
 	root.add_child(w)
 	w.build(0)
-	var edge_pos: Vector3 = w.axes.to_global(Vector3(127.8, 0.0, 0.0))
+	var edge_pos: Vector3 = w.axes.to_global(Vector3(w.Layout.BOUNDS.end.x - 0.2, 0.0, 0.0))
 	var outward: Vector3 = w.axes.global_basis * Vector3(1.0, 0.0, 0.0)
 	var inward: Vector3 = w.axes.global_basis * Vector3(-1.0, 0.0, 0.0)
 	var out_motion: Vector3 = w.constrain_motion(edge_pos, outward, 0.35)
@@ -310,7 +382,8 @@ func _check_world_and_enemy_rules() -> void:
 	check(out_motion.dot(outward) <= 0.01 and in_motion.dot(inward) > 0.5, "constrain_motion blocks outward push and permits inward escape at boundary margin")
 
 	# DBG-F003: West riverbank escape (-X) is permitted rather than pulled east toward Layout.ENTRY
-	var west_bank: Vector3 = w.axes.to_global(Vector3(-79.10, 0.0, 0.0))
+	var west_edge_x: float = w.Layout.river_center_x(0, 0.0) - w.Layout.river_half_width(0, 0.0) - 0.10
+	var west_bank: Vector3 = w.axes.to_global(Vector3(west_edge_x, 0.0, 0.0))
 	var west_step: Vector3 = w.axes.global_basis * Vector3(-0.06, 0.0, 0.0)
 	var west_result: Vector3 = w.constrain_motion(west_bank, west_step, 0.35)
 	check(west_result.dot(west_step.normalized()) > 0.02, "DBG-F003 west riverbank permits westward escape away from deep river")
@@ -335,9 +408,58 @@ func _check_world_and_enemy_rules() -> void:
 				all_sides = false
 		check(all_sides, "chest is interactable from all 4 cardinal sides (DBG-F018)")
 	var rail_count := 0
+	var rail_names := {}
 	for child in w.axes.find_children("BridgeRail*", "StaticBody3D", true, false):
 		rail_count += 1
-	check(rail_count >= 2, "river bridge has side railing colliders (DBG-F003)")
+		rail_names[child.name] = true
+	check(rail_count == 4 and rail_names.size() == 4, "river bridge has 4 uniquely named side railing colliders (DBG-F003/DBG-F051)")
+	# DBG-F051: BridgeRail colliders are indexed in _obstacles (only boundary_wall excluded)
+	var indexed_rails := 0
+	for rail: StaticBody3D in w.axes.find_children("BridgeRail_*", "StaticBody3D", true, false):
+		var col := rail.get_child(0) as CollisionShape3D
+		var local_p := w.axes.to_local(col.global_position)
+		var cell := Vector2i((Vector2(local_p.x, local_p.z) / 8.0).floor())
+		if not w._obstacles.get(cell, []).is_empty():
+			indexed_rails += 1
+	check(indexed_rails == 4, "DBG-F051 all 4 bridge rails are indexed in world._obstacles (%d/4)" % indexed_rails)
+
+	# DBG-F042: All 6 regions x 2 fords x dz in {0.05, 0.15, 0.25} permit 60Hz escape toward crossing center Z
+	var ford_ok := 0
+	var ford_total := 0
+	var step_len := 5.0 * 0.7 / 60.0
+	for f_reg in 6:
+		var fw := World.new()
+		root.add_child(fw)
+		fw.build(f_reg)
+		for cr: Dictionary in fw._layout.crossings:
+			if cr.kind != "ford":
+				continue
+			var cp: Vector2 = cr.pos
+			var chs: Vector2 = cr.half_size
+			for dz: float in [0.05, 0.15, 0.25]:
+				ford_total += 1
+				var pt_local := Vector2(cp.x, cp.y - chs.y + dz)
+				var origin_w: Vector3 = fw.axes.to_global(Vector3(pt_local.x, 0.0, pt_local.y))
+				var inward_w: Vector3 = fw.axes.global_basis * Vector3(0.0, 0.0, step_len)
+				var out_w: Vector3 = fw.constrain_motion(origin_w, inward_w, 0.34)
+				if out_w.length() > 0.04:
+					ford_ok += 1
+		fw.queue_free()
+	check(ford_total == 36 and ford_ok == 36, "DBG-F042 all 36 ford Z-margin cases escape at 60Hz (%d/%d)" % [ford_ok, ford_total])
+
+	# IMP-F024: Every static SVG referenced by hud_shell.gd exists and loads
+	var shell_src := FileAccess.get_file_as_string("res://scripts/hud_shell.gd")
+	var svg_re := RegEx.new()
+	svg_re.compile("assets/ui/glyphs/([a-z_]+)\\.svg")
+	var required_svgs := ["pin"]
+	for m in svg_re.search_all(shell_src):
+		var gname := m.get_string(1)
+		if gname not in required_svgs:
+			required_svgs.append(gname)
+	for gname: String in required_svgs:
+		var gpath := "res://assets/ui/glyphs/%s.svg" % gname
+		var tex: Texture2D = load(gpath) if ResourceLoader.exists(gpath) else null
+		check(tex != null and tex.get_width() > 0 and tex.get_height() > 0, "IMP-F024 static glyph loads: " + gpath)
 
 	# IMP-F007: Percentage defense mitigation K=60
 	var p := Player.new()
@@ -379,8 +501,10 @@ func _check_world_and_enemy_rules() -> void:
 	root.add_child(swimmer)
 	swimmer.terrain = w
 	swimmer.hero = p
-	swimmer.home = w.axes.to_global(Vector3(-85.0, 0.0, 0.0))
-	swimmer.global_position = w.axes.to_global(Vector3(-78.9, 0.0, 0.0))
+	var river_cx: float = w.Layout.river_center_x(0, 0.0)
+	swimmer.home = w.axes.to_global(Vector3(river_cx - 12.0, 0.0, 0.0))
+	swimmer.global_position = w.axes.to_global(Vector3(river_cx, 0.0, 0.0))
+	check(w.surface_at(swimmer.global_position).kind == "deep", "DBG-F048 swimmer starts inside actual deep river")
 	swimmer.returning = true
 	swimmer._physics_process(1.0 / 60.0)
 	check(Vector2(swimmer.velocity.x, swimmer.velocity.z).length() > 0.5, "DBG-F003 enemy in deep water keeps escape velocity")
@@ -448,7 +572,7 @@ func _check_director_retry_rules() -> void:
 	var obs := [""]
 	var block_after_rest := func():
 		var next_bank := 1 - int(sess._slot.active_bank)
-		obs[0] = sess._slot.directory.path_join("slot-v4-%d.sav.tmp" % next_bank)
+		obs[0] = sess._slot.directory.path_join("slot-v5-%d.sav.tmp" % next_bank)
 		DirAccess.make_dir_absolute(obs[0])
 	sess.changed.connect(block_after_rest, CONNECT_ONE_SHOT)
 	var first_ok := d._retry_rest()
@@ -478,3 +602,82 @@ func _check_director_retry_rules() -> void:
 
 	d.free()
 	sess.free()
+	_check_phase4_reaudit_regressions()
+
+func _check_phase4_reaudit_regressions() -> void:
+	# SEC-F014: 6-case v5 tamper fallback + legacy action strict String checks
+	var t_dir := DirAccess.create_temp("garbagehero-sec-f014")
+	var base := t_dir.get_current_dir()
+	var st := SlotStore.new(base)
+	var good_s := Session.new()
+	check(good_s.start_slot(base, "auto", "warrior"), "SEC-F014 seed good v5 slot")
+	var good_data: Dictionary = good_s._data.duplicate(true)
+	good_data.seq = 10
+	check(st.commit(good_data), "SEC-F014 commit seq=10")
+	var good_bank_idx: int = st.active_bank
+	var bad_bank_idx: int = 1 - good_bank_idx
+	good_s.free()
+	var cases := ["v5_schema_float", "v5_24_routes_no_diff", "cons_extra_key", "wp_key_stringname", "fog_key_stringname", "prog_job_stringname"]
+	for cname: String in cases:
+		var bad := good_data.duplicate(true)
+		bad.seq = 11
+		match cname:
+			"v5_schema_float": bad.schema = 5.0
+			"v5_24_routes_no_diff":
+				bad.routes.resize(24)
+				bad.erase("difficulty_selected")
+			"cons_extra_key": bad.consumables["extra"] = 1
+			"wp_key_stringname":
+				bad.waypoints.erase("0")
+				bad.waypoints[&"0"] = ["0:wp_entry"]
+			"fog_key_stringname":
+				bad.fog_of_war.erase("0")
+				bad.fog_of_war[&"0"] = PackedByteArray()
+			"prog_job_stringname": bad.progression.job = &"warrior"
+		var payload := var_to_bytes(bad)
+		var f := FileAccess.open(st._schema_path(5, bad_bank_idx), FileAccess.WRITE)
+		f.store_buffer("GH01".to_ascii_buffer() + st._digest(payload) + payload)
+		f.close()
+		var loader := SlotStore.new(base)
+		var loaded: Dictionary = loader.load_slot()
+		check(int(loaded.get("seq", -1)) == 10 and loader.recovered, "SEC-F014 rejects %s and falls back to seq=10" % cname)
+	DirAccess.remove_absolute(st._schema_path(5, bad_bank_idx))
+	var strict_s := Session.new()
+	check(strict_s.start_slot(base, "continue", "warrior"), "SEC-F014 open strict action session")
+	strict_s._data.coins = 100
+	strict_s._data.progression.stat_points = 1
+	strict_s._data.progression.skill_points = 1
+	strict_s.service_query = func() -> Dictionary: return {"id": "shop", "route": -1}
+	check(not strict_s.act("buy_potion", {"vendor": &"shop"}), "SEC-F014 buy_potion rejects StringName")
+	check(not strict_s.act("allocate_stat", {"stat": &"strength"}), "SEC-F014 allocate_stat rejects StringName")
+	check(not strict_s.act("learn_skill", {"skill": &"spin"}), "SEC-F014 learn_skill rejects StringName")
+	strict_s.free()
+	# DBG-F086: Legacy interface.cfg preserves user use_potion=KEY_2, skills=KEY_N & blocks physical_keycode-only KEY_SPACE
+	var cfg_tmp := DirAccess.create_temp("garbagehero-dbg-f086")
+	var cfg_path := cfg_tmp.get_current_dir().path_join("interface.cfg")
+	var cfg := ConfigFile.new()
+	cfg.set_value("input", "use_potion", ["key", KEY_2])
+	cfg.set_value("input", "skills", ["key", KEY_N])
+	cfg.save(cfg_path)
+	var prev_cfg_env := OS.get_environment("GARBAGEHERO_SETTINGS_PATH")
+	OS.set_environment("GARBAGEHERO_SETTINGS_PATH", cfg_path)
+	var prefs := Preferences.new()
+	prefs.start()
+	OS.set_environment("GARBAGEHERO_SETTINGS_PATH", prev_cfg_env)
+	var ev_pot: InputEventKey = InputMap.action_get_events("use_potion")[0]
+	var ev_sk: InputEventKey = InputMap.action_get_events("skills")[0]
+	var ev_u2: InputEventKey = InputMap.action_get_events("use_item_2")[0]
+	var ev_mm: InputEventKey = InputMap.action_get_events("minimap")[0]
+	check(ev_pot.physical_keycode == KEY_2 and ev_sk.physical_keycode == KEY_N, "DBG-F086 preserves user use_potion=2 and skills=N")
+	check(ev_u2.physical_keycode != KEY_2 and ev_mm.physical_keycode != KEY_N, "DBG-F086 moves new defaults away from user keys")
+	var synth_space := InputEventKey.new()
+	synth_space.pressed = true
+	synth_space.keycode = KEY_NONE
+	synth_space.physical_keycode = KEY_SPACE
+	check(prefs.remap("use_item_2", synth_space) == "key_reserved", "DBG-F086 blocks physical_keycode-only KEY_SPACE for UI_ACTIONS")
+	prefs.reset()
+	# IMP-F054: control_glyph() resolves real existing SVGs for all tested IDs
+	var Style = preload("res://scripts/hud_style.gd")
+	for cid in ["Tabappraise","Tabquests","Tabdifficulty","Tabpotion","Tabjob","Navhealer","Navfield_merchant","Navwaypoint","UseItem_hp_potion","UseItem_mp_potion","UseItem_return_scroll","Close","Resume","Equip","Buy","Sell"]:
+		var gn := Style.control_glyph(cid)
+		check(not gn.is_empty() and ResourceLoader.exists("res://assets/ui/glyphs/%s.svg" % gn), "IMP-F054 control_glyph(%s) -> %s.svg exists" % [cid, gn])

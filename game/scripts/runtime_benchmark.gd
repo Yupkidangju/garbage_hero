@@ -48,7 +48,7 @@ func _start() -> void:
 	for id in Loot.BLUEPRINTS.size():
 		assets_valid = assets_valid and ResourceLoader.exists("res://assets/ui/items/item_%03d.png" % id)
 		assets_valid = assets_valid and ResourceLoader.exists("res://assets/models/items/item_%03d.glb" % id)
-	assets_valid = assets_valid and Loot.BLUEPRINTS.size() == 90
+	assets_valid = assets_valid and Loot.BLUEPRINTS.size() == 135
 	main.session._data.routes[22].cleared = true
 	main.session._data.routes[23].phase = "boss"
 	main.session._data.first_merge = true
@@ -58,6 +58,8 @@ func _start() -> void:
 		_complete({"error":"benchmark route could not open"}, 2)
 		return
 	main._enter(5, 3)
+	if is_instance_valid(main.director):
+		main.director.benchmark_mode = true
 	main.player.position = main.world.boss_point() + Vector3(0,0,2.5)
 	main.player._power = 1
 	main.player.cue.connect(func(kind: String): cues[kind] = int(cues.get(kind, 0)) + 1)

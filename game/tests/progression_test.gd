@@ -37,7 +37,7 @@ func _levels_and_stats() -> void:
 	check(not Growth.allocate(p, "luck") and p == before_invalid, "unknown attribute preserves points")
 	check(Growth.allocate(p, "strength") and Growth.allocate(p, "vitality") and Growth.allocate(p, "agility"), "spend earned attributes")
 	var base := Growth.stats(p, {})
-	check(base == {"atk":6, "spell_power":4,"max_mp":30,"defense":0, "crit":1,"crit_damage_multiplier":1.5, "max_hp":110, "speed":5.0, "effects":{}}, "unarmed hero with three allocated stats")
+	check(base.atk == 6 and base.spell_power == 4 and base.max_mp == 30 and base.defense == 0 and base.crit == 1 and is_equal_approx(base.crit_damage_multiplier, 1.5) and base.max_hp == 110 and is_equal_approx(base.speed, 5.0) and base.effects.is_empty() and base.active_sets.is_empty(), "unarmed hero with three allocated stats")
 	var geared := Growth.stats(p, {"atk":13, "crit":100, "defense":2, "max_hp":20, "speed":0.35})
 	check(geared.atk == 15 and geared.crit == 100 and geared.defense == 2 and geared.max_hp == 130 and is_equal_approx(geared.speed, 5.35), "equipment totals and critical cap")
 	var overlapped := Growth.fresh()
@@ -56,17 +56,19 @@ func _tree_and_loadout() -> void:
 	check(not Growth.learn(p, "nova"), "level alone does not satisfy volley branch")
 	check(Growth.learn(p, "volley") and Growth.learn(p, "nova"), "learning a prerequisite opens its branch")
 	check(Growth.equip(p, 1, "volley") and Growth.equip(p, 0, "nova"), "equip learned skills")
-	check(Growth.equip(p, 0, "volley") and p.loadout == ["volley", "nova", ""], "slot swap retains both equipped skills")
-	check(Growth.equip(p, 1, "") and p.loadout == ["volley", "", ""], "clear selected slot only")
+	check(Growth.equip(p, 0, "volley") and p.loadout == ["volley", "nova", "", ""], "slot swap retains both equipped skills")
+	check(Growth.equip(p, 1, "") and p.loadout == ["volley", "", "", ""], "clear selected slot only")
 	var before := p.duplicate(true)
-	check(not Growth.equip(p, -1, "hook") and not Growth.equip(p, 3, "hook") and not Growth.equip(p, 2, "bad") and p == before, "bad slot or skill does not alter loadout")
+	check(not Growth.equip(p, -1, "hook") and not Growth.equip(p, 4, "hook") and not Growth.equip(p, 2, "bad") and p == before, "bad slot or skill does not alter loadout")
 	for rank in range(2, 6):
 		check(Growth.learn(p, "volley") and p.ranks.volley == rank, "rank increase to %d" % rank)
 	check(is_equal_approx(Growth.damage_multiplier(5), 1.8), "rank five combat damage coefficient")
 	var remaining: int = p.skill_points
 	check(not Growth.learn(p, "volley") and p.skill_points == remaining, "no point lost at max rank")
+	check(Growth.learn(p, "brace") and p.ranks.brace == 2 and Growth.learn(p, "iron_cleave") and Growth.learn(p, "fortress_roar"), "job skills upgrade and unlock branch")
+	check(Growth.equip(p, 3, "fortress_roar") and p.loadout[3] == "fortress_roar", "fourth slot accepts job skill")
 	var view := Growth.describe(p)
-	check(view.catalog.size() == 7, "six shared skills and one class skill in UI")
+	check(view.catalog.size() == 15, "twelve shared skills and three class skills in UI")
 	for row: Dictionary in view.catalog:
 		check(not row.name.is_empty() and not row.description.is_empty() and row.rank == p.ranks[row.id], "skill details for %s" % row.id)
 		if row.id == "volley":
@@ -80,8 +82,8 @@ func _tree_and_loadout() -> void:
 func _legacy_and_validation() -> void:
 	var former := Growth.from_legacy(true, true)
 	check(former.level == 1 and former.xp == 0 and former.skill_points == 0, "existing player begins XP from level one")
-	check(former.loadout == ["hook", "spin", "slam"] and Growth.valid(former), "both earned legacy skills stay on their historical keys")
-	check(Growth.from_legacy(false, true).loadout == ["hook", "", "slam"], "forest victory before first merge")
+	check(former.loadout == ["hook", "spin", "slam", ""] and Growth.valid(former), "both earned legacy skills stay on their historical keys")
+	check(Growth.from_legacy(false, true).loadout == ["hook", "", "slam", ""], "forest victory before first merge")
 	check(Growth.equip(former, 0, "spin") and Growth.equip(former, 2, ""), "custom legacy layout")
 	var customized := former.duplicate(true)
 	Growth.grant_legacy(former, "slam")
@@ -93,11 +95,11 @@ func _legacy_and_validation() -> void:
 	Growth.equip(filled, 1, "volley")
 	Growth.equip(filled, 2, "nova")
 	Growth.grant_legacy(filled, "spin")
-	check(filled.loadout == ["hook", "volley", "nova"] and filled.ranks.spin == 1 and Growth.valid(filled), "milestone preserves full custom bar")
+	check(filled.loadout == ["hook", "volley", "nova", "spin"] and filled.ranks.spin == 1 and Growth.valid(filled), "milestone preserves custom bar and uses fourth slot")
 	for invalid in [null, [], {}, {"level":1}]:
 		check(not Growth.valid(invalid), "malformed progression is rejected")
 	var corrupt := former.duplicate(true)
-	corrupt.loadout = ["hook", "hook", ""]
+	corrupt.loadout = ["hook", "hook", "", ""]
 	check(not Growth.valid(corrupt), "one skill cannot appear in two slots")
 	corrupt = former.duplicate(true)
 	corrupt.loadout[1] = "nova"
@@ -124,7 +126,7 @@ func _legacy_and_validation() -> void:
 	wide.stat_points += 3
 	wide.skill_points += 1
 	check(not Growth.valid(wide), "reject legacy level whose 64-bit writer threshold overflowed")
-	check(Growth.from_legacy(false, false).loadout == ["hook","",""] and Growth.from_legacy(false,false).ranks==Growth.fresh().ranks, "legacy empty keys preserved and job skill granted")
+	check(Growth.from_legacy(false, false).loadout == ["hook","","",""] and Growth.from_legacy(false,false).ranks==Growth.fresh().ranks, "legacy empty keys preserved and job skill granted")
 
 
 func _rank_gate_and_resume() -> void:
@@ -137,7 +139,7 @@ func _rank_gate_and_resume() -> void:
 			check(entry.level_required == 3 and not entry.can_learn and entry.cost == 1 and entry.next_damage_percent == 120, "UI predicts next rank at level three")
 	Growth.gain(p, 1, "boss")
 	check(Growth.learn(p, "spin") and Growth.allocate(p, "strength") and Growth.equip(p, 2, "spin"), "qualifying level buys second legacy rank")
-	check(Growth.valid(p) and p.loadout == ["hook", "", "spin"], "strengthened legacy skill keeps free first rank")
+	check(Growth.valid(p) and p.loadout == ["hook", "", "spin", ""], "strengthened legacy skill keeps free first rank")
 	check(Growth.level_notice(p, 1).contains("레벨 3") and Growth.level_notice(p, 1).contains("+3"), "Korean level notice gives attained level and reward")
 	var temp := DirAccess.create_temp("garbagehero-growth-roundtrip")
 	check(temp != null, "isolated save directory")

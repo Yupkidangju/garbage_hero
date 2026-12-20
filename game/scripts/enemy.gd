@@ -2,11 +2,15 @@ extends CharacterBody3D
 
 signal defeated(kind:String, spawn_id:String, pos:Vector3)
 signal cue(kind:String)
+signal phase_changed(enemy_node, phase_num:int)
+signal summon_requested(enemy_node, at:Vector3)
 
 const Book = preload("res://data/monsters.gd")
+const Encounters = preload("res://data/encounters.gd")
 const Difficulty = preload("res://data/difficulty_rules.gd")
 const Model = preload("res://scripts/monster_model.gd")
 const Mark = preload("res://scripts/monster_attack.gd")
+const StatusEffects = preload("res://data/status_effects.gd")
 const SAFE_RADIUS := 4.0
 const NORMAL_LEASH := 18.0
 const BOSS_LEASH := 26.0
@@ -59,9 +63,48 @@ var pillar_ttl := 0.
 var stride_blocked := 0.0
 var turn_sign := 1.0
 var is_elite := false
+var affix := ""
+var is_named := false
+var named_id := ""
+var named_aura := ""
+var pack_id := ""
+var pack_alert_timer := 0.0
+var phase2 := false
+var affix_timer := 0.0
+var frenzy_triggered := false
+var is_boss_escort := false
+var is_summon := false
+var wave_id := ""
 var support_charges := 3
 var returning := false
 var _max_mark_end := 0.0
+var statuses: Dictionary = {}
+
+func shield_amount() -> int:
+	return StatusEffects.shield_amount(statuses)
+
+func affix_label() -> String:
+	return Encounters.affix_label(affix) if not affix.is_empty() else ""
+
+func trigger_summon(at: Vector3) -> void:
+	summon_requested.emit(self, at)
+
+func alert_pack(seconds: float = 6.0) -> void:
+	if pack_id.is_empty() or not is_inside_tree():
+		return
+	for node in get_tree().get_nodes_in_group("enemies"):
+		if node == self or not is_instance_valid(node) or node.hp <= 0:
+			continue
+		if str(node.get("pack_id")) == pack_id and global_position.distance_squared_to(node.global_position) <= 484.0:
+			node.pack_alert_timer = maxf(float(node.pack_alert_timer), seconds)
+
+func apply_status(status_kind:String, duration:float = -1.0, power_val:float = -1.0) -> bool:
+	if hp <= 0:
+		return false
+	var applied := StatusEffects.apply(statuses, status_kind, duration, power_val, kind == "boss", kind == "mini" or is_named, is_elite)
+	if applied and status_kind == "stun" and phase != "seek":
+		cancel_attacks()
+	return applied
 
 func setup(area:int, rank:int, category:String, variant:int, id:String) -> void:
 	region = clampi(area,0,5)
@@ -81,14 +124,47 @@ func setup(area:int, rank:int, category:String, variant:int, id:String) -> void:
 	hit_radius = row[6]
 	display_name = Book.NAMES.get_message(Book.display_key(region,kind,index))
 	is_elite = kind=="normal" and bool(get_meta("is_elite",false))
+	affix = str(get_meta("elite_affix", "")) if is_elite else ""
 	if is_elite:
 		max_hp=roundi(max_hp*1.7)
 		hp=max_hp
 		power=roundi(power*1.25)
 		hit_radius*=1.15
-		display_name=Book.NAMES.get_message("ELITE_PREFIX")%display_name
+		if not affix.is_empty():
+			if affix == "vanguard":
+				speed *= 1.15
+			display_name=Book.NAMES.get_message("ELITE_PREFIX")%("%s %s"%[Encounters.affix_label(affix), display_name])
+		else:
+			display_name=Book.NAMES.get_message("ELITE_PREFIX")%display_name
 	salt = absi(hash(id))%240
 	turn_sign = 1.0 if salt%2 else -1.0
+
+func setup_named(area:int, rank:int, spec:Dictionary, id:String) -> void:
+	region = clampi(area, 0, 5)
+	difficulty = clampi(rank, 0, Difficulty.COUNT - 1)
+	kind = "normal"
+	index = posmod(int(spec.get("base_index", 0)), Book.NORMAL[region].size())
+	spawn_id = id
+	var row := Book.species(region, "normal", index)
+	species = str(spec.get("species", row[0]))
+	behavior = str(spec.get("behavior", row[1]))
+	var level := Difficulty.region_level(region)
+	var base_hp := float(row[2]) * (1.0 + 0.05 * float(level - 1)) * float(Difficulty.HP_MULTIPLIERS[difficulty])
+	var base_pwr := float(row[3]) * (1.0 + 0.025 * float(level - 1)) * float(Difficulty.DAMAGE_MULTIPLIERS[difficulty])
+	max_hp = roundi(base_hp * float(spec.get("hp_mult", 2.5)))
+	hp = max_hp
+	power = roundi(base_pwr * float(spec.get("power_mult", 1.4)))
+	speed = float(row[4]) * (1.15 if str(spec.get("affix", "")) == "vanguard" else 1.05)
+	reach = float(row[5])
+	hit_radius = float(row[6]) * 1.32
+	is_elite = true
+	is_named = true
+	named_id = str(spec.get("id", ""))
+	named_aura = str(spec.get("aura", "e2a8ff"))
+	affix = str(spec.get("affix", "aegis"))
+	display_name = Encounters.named_label(named_id)
+	salt = absi(hash(id)) % 240
+	turn_sign = 1.0 if salt % 2 else -1.0
 
 func _ready() -> void:
 	if species.is_empty():
@@ -99,6 +175,7 @@ func _ready() -> void:
 	collision_layer = 4
 	collision_mask = 1|2|4
 	floor_snap_length = .35
+	max_slides = 3
 	var shape := CylinderShape3D.new()
 	shape.radius = hit_radius
 	shape.height = hit_radius*2.1
@@ -107,8 +184,14 @@ func _ready() -> void:
 	add_child(collider)
 	add_child(visual)
 	visual.build(species,region,kind)
-	if is_elite:
-		visual.mark_elite()
+	if is_named:
+		visual.mark_named(named_aura)
+	elif is_elite:
+		var aff_color := str(Encounters.affix_def(affix).get("color", "")) if not affix.is_empty() else ""
+		visual.mark_elite(aff_color)
+	if affix == "aegis":
+		StatusEffects.apply(statuses, "shield", 10.0, maxf(10.0, float(max_hp) * 0.28), kind == "boss", kind == "mini" or is_named, is_elite)
+		affix_timer = 14.0
 	visual.clock = salt*.088
 	visual.play("Idle")
 	hero = get_tree().get_first_node_in_group("player") as Node3D
@@ -145,11 +228,32 @@ func _physics_process(delta:float) -> void:
 		if remaining<=0.0:
 			queue_free()
 		return
+	var st_tick: Dictionary = StatusEffects.tick(statuses, delta)
+	var dot_dmg := int(st_tick.get("dot_damage", 0))
+	if dot_dmg > 0:
+		take_hit(dot_dmg, Vector3.ZERO, Vector3.ZERO, true)
+		if hp <= 0:
+			return
+	var spd_mult := StatusEffects.speed_mult(statuses)
+	var atk_mult := StatusEffects.attack_cadence_mult(statuses)
 	if not is_instance_valid(hero):
 		hero = get_tree().get_first_node_in_group("player") as Node3D
-	cooldown = maxf(0.,cooldown-delta)
+	cooldown = maxf(0.,cooldown-delta * atk_mult)
 	haste = maxf(0.,haste-delta)
 	hurt_pose = maxf(0.,hurt_pose-delta)
+	pack_alert_timer = maxf(0., pack_alert_timer - delta)
+	affix_timer = maxf(0., affix_timer - delta)
+	if affix == "aegis" and pursuing_hero and affix_timer <= 0.0 and shield_amount() <= 0 and not StatusEffects.is_stunned(statuses):
+		affix_timer = 14.0
+		StatusEffects.apply(statuses, "shield", 8.0, maxf(8.0, float(max_hp) * 0.24), kind == "boss", kind == "mini" or is_named, is_elite)
+	elif affix == "frenzied" and not frenzy_triggered and hp * 10 <= max_hp * 6:
+		frenzy_triggered = true
+		StatusEffects.apply(statuses, "berserk", 8.0, 0.25, kind == "boss", kind == "mini" or is_named, is_elite)
+	elif affix == "vanguard" and pursuing_hero and affix_timer <= 0.0 and not StatusEffects.is_stunned(statuses):
+		affix_timer = 10.0
+		for ally in get_tree().get_nodes_in_group("enemies"):
+			if ally != self and is_instance_valid(ally) and ally.hp > 0 and global_position.distance_squared_to(ally.global_position) <= 64.0:
+				ally.haste = maxf(float(ally.haste), 2.6)
 	if ice_pillar:
 		pillar_ttl -= delta
 		if pillar_ttl<=0.:
@@ -161,13 +265,15 @@ func _physics_process(delta:float) -> void:
 		velocity.y = maxf(-30.0, velocity.y - 22.0 * delta)
 	else:
 		velocity.y = -.1
-	if not is_instance_valid(hero) or is_safe(hero.global_position) or returning:
+	if StatusEffects.is_stunned(statuses):
+		show_pose("Idle")
+	elif not is_instance_valid(hero) or is_safe(hero.global_position) or returning:
 		pursuing_hero = false
 		if phase!="seek":
 			cancel_attacks()
 		var back := flat(home-global_position)
 		if back.length()>.45:
-			walk(back.normalized()*speed)
+			walk(back.normalized()*speed*spd_mult)
 			if returning and back.length() <= 2.0:
 				returning = false
 		else:
@@ -175,22 +281,36 @@ func _physics_process(delta:float) -> void:
 			show_pose("Idle")
 	elif phase=="seek":
 		seek()
+		velocity.x *= spd_mult
+		velocity.z *= spd_mult
 	else:
-		update_cast(delta)
-	if is_instance_valid(terrain) and terrain.has_method("surface_at"):
-		var surface:Dictionary=terrain.movement_surface_at(global_position) if terrain.has_method("movement_surface_at") else terrain.surface_at(global_position)
-		var surf_speed := float(surface.speed)
+		update_cast(delta * atk_mult)
+		velocity.x *= spd_mult
+		velocity.z *= spd_mult
+	if is_instance_valid(terrain):
+		var surf_speed := 1.0
+		if terrain.has_method("movement_speed_at"):
+			surf_speed = float(terrain.movement_speed_at(global_position))
+		elif terrain.has_method("surface_at"):
+			var surface:Dictionary=terrain.movement_surface_at(global_position) if terrain.has_method("movement_surface_at") else terrain.surface_at(global_position)
+			surf_speed = float(surface.speed)
 		if surf_speed <= 0.01:
 			# 깊은 물 경계에 밀려 들어온 적도 탈출 이동이 영구 동결되지 않도록 최소 속도를 보장한다.
 			surf_speed = 0.55
 		velocity.x*=surf_speed
 		velocity.z*=surf_speed
-	bound_motion(delta)
-	var had_motion := Vector2(velocity.x,velocity.z).length()>.2
-	var before := global_position
-	move_and_slide()
-	if had_motion and flat(global_position-before).length()<delta*.16:
-		stride_blocked = .7
+	var moving_xz := velocity.x * velocity.x + velocity.z * velocity.z > 1e-6
+	if moving_xz:
+		bound_motion(delta)
+		moving_xz = velocity.x * velocity.x + velocity.z * velocity.z > 1e-6
+	if moving_xz or not is_on_floor():
+		var had_motion := moving_xz and (velocity.x * velocity.x + velocity.z * velocity.z) > 0.04
+		var before := global_position
+		move_and_slide()
+		if had_motion and flat(global_position-before).length()<delta*.16:
+			stride_blocked = .7
+		else:
+			stride_blocked = maxf(0.,stride_blocked-delta)
 	else:
 		stride_blocked = maxf(0.,stride_blocked-delta)
 	if move_style=="ice_ram" and phase=="active" and ice_pillar:
@@ -246,7 +366,10 @@ func seek() -> void:
 	var pursuit := 19.0
 	if kind=="normal":
 		pursuit = maxf(NORMAL_PURSUIT[difficulty],reach+.8)
-	pursuing_hero = dist<=pursuit
+	var was_pursuing := pursuing_hero
+	pursuing_hero = dist<=pursuit or pack_alert_timer > 0.0
+	if pursuing_hero and not was_pursuing:
+		alert_pack(6.0)
 	if not pursuing_hero:
 		var back := flat(home-global_position)
 		if back.length()>.55:
@@ -275,18 +398,46 @@ func seek() -> void:
 		turn(dir)
 		show_pose("Idle")
 
-func build_sequence() -> void:
-	match behavior:
+func _expand_behavior(act: String) -> Array[String]:
+	match act:
 		"wheel":
-			queued.assign(["wheel","roots"])
+			return ["wheel", "roots"]
 		"double_bell":
-			queued.assign(["bell_1","bell_2"])
+			return ["bell_1", "bell_2"]
 		"double_charge":
-			queued.assign(["charge","charge_short"])
+			return ["charge", "charge_short"]
 		"pincers":
-			queued.assign(["claw_l","claw_r"])
+			return ["claw_l", "claw_r"]
 		_:
-			queued.append(behavior)
+			return [act]
+
+func build_sequence() -> void:
+	if phase2 and kind == "boss":
+		var sig: String = ["treant_p2_sweep","camel_p2_chase","coachman_p2_ring","gatekeeper_p2_surge","seamstress_p2_loom","furnace_p2_meltdown"][region]
+		match cast_index % 2:
+			0:
+				queued.assign([sig, "summon_call" if cast_index % 4 == 0 else "donut_ring"])
+			_:
+				var seq := _expand_behavior(behavior)
+				seq.append(sig)
+				queued.assign(seq)
+	elif is_named:
+		match cast_index % 3:
+			0:
+				var seq := _expand_behavior(behavior)
+				seq.append("donut_ring")
+				queued.assign(seq)
+			1:
+				var seq: Array[String] = ["chain_chase"]
+				seq.append_array(_expand_behavior(behavior))
+				queued.assign(seq)
+			_:
+				queued.assign(["sweep", "summon_call"])
+	else:
+		queued.assign(_expand_behavior(behavior))
+		if kind == "normal" and difficulty >= 1 and cast_index > 0 and cast_index % 3 == 2:
+			var extras := ["donut_ring", "chain_chase", "sweep"]
+			queued.append(extras[region % extras.size()])
 	if difficulty>=2 and kind!="normal":
 		queued.append("follow")
 	cast_index+=1
@@ -361,11 +512,18 @@ func cancel_attacks() -> void:
 		mirror=null
 
 func mark(at:Vector3,dir:Vector3,shape:String,extent:float,breadth:float,angle:float,
-		delay:float,active:float,style:String="",extra:String="") -> void:
+		delay:float,active:float,style:String="",extra:String="",
+		s_kind:String="", s_dur:float=-1.0, s_power:float=-1.0, p_spin:float=0.0, p_track:bool=false) -> void:
 	if extra != "pool":
 		_max_mark_end = maxf(_max_mark_end, delay + active)
+	var eff_s := s_kind
+	var eff_dur := s_dur
+	if eff_s.is_empty() and not affix.is_empty() and extra not in ["heal","haste","summon"]:
+		var adef := Encounters.affix_def(affix)
+		eff_s = str(adef.get("status", ""))
+		eff_dur = float(adef.get("status_dur", -1.0))
 	var effect:=Mark.new()
-	effect.configure(self,at,dir,shape,extent,breadth,angle,delay,active,style,extra)
+	effect.configure(self,at,dir,shape,extent,breadth,angle,delay,active,style,extra,eff_s,eff_dur,s_power,p_spin,p_track)
 	add_child(effect)
 
 func line(at:Vector3,dir:Vector3,dist:float,width:float,delay:float,active:float,style:String="",extra:String="") -> float:
@@ -414,6 +572,12 @@ func _clamp_zone_los(at:Vector3) -> Vector3:
 			return ground_point(global_position + dir * clamped_dist)
 		start = end
 	return at
+
+func _safe_summon_pos(at:Vector3) -> Vector3:
+	var p := _clamp_zone_los(at)
+	if is_safe(p) or (is_instance_valid(terrain) and terrain.has_method("walkable_at") and not terrain.walkable_at(p)):
+		return ground_point(global_position)
+	return ground_point(p)
 
 func zone(at:Vector3,dir:Vector3,outer:float,inner:float,arc:float,delay:float,active:float,style:String="",extra:String="") -> void:
 	var target := _clamp_zone_los(at)
@@ -595,7 +759,7 @@ func begin(action:String) -> void:
 			for n in count:
 				var dir:=facing.rotated(Vector3.UP,(n-(count-1)*.5)*spread)
 				line(origin,dir,length,width,delay,duration,style)
-		"antler","ice_ram","charge","charge_short","leap","dive":
+		"antler","ice_ram","charge","charge_short","double_charge","leap","dive":
 			var length:=minf(reach+.6,origin.distance_to(target)+1.1)
 			delay=.64 if kind=="normal" else .88
 			if action=="charge_short":
@@ -665,6 +829,47 @@ func begin(action:String) -> void:
 			zone(target,facing,1.10,0,TAU,delay,duration,"wave")
 			if difficulty>=3:
 				zone(target+right*turn_sign*2.25,facing,.78,0,TAU,delay+.12,.76,"splash","pool")
+		"sweep":
+			delay=.85; duration=1.8; recovery=1.1
+			mark(origin,facing,"lane",6.8,.88,TAU,delay,duration,"fork","", "", -1.0, -1.0, 1.65 * turn_sign, false)
+		"chain_chase":
+			delay=.85; duration=1.04; recovery=1.05
+			for n in 3:
+				mark(_clamp_zone_los(target),facing,"circle",1.25,0.0,TAU,delay+n*.38,.28,"wave","", "", -1.0, -1.0, 0.0, true)
+		"donut_ring":
+			delay=.95; duration=.30; recovery=1.1
+			mark(origin,facing,"arc",5.0,2.0,TAU,delay,duration,"bell")
+		"summon_call":
+			delay=1.15; duration=.30; recovery=1.2
+			mark(_safe_summon_pos(origin+facing*2.2),facing,"circle",1.65,0.0,TAU,delay,duration,"","summon")
+		"treant_p2_sweep":
+			delay=.85; duration=1.8; recovery=1.15
+			mark(origin,facing,"lane",7.4,.95,TAU,delay,duration,"root","","poison",4.0,-1.0,1.75*turn_sign,false)
+			mark(origin,facing,"arc",5.4,2.2,TAU,delay+.45,.30,"root")
+		"camel_p2_chase":
+			delay=.80; duration=1.15; recovery=1.1
+			for n in 3:
+				mark(_clamp_zone_los(target),facing,"circle",1.35,0.0,TAU,delay+n*.36,.28,"pillar","","burn",4.0,-1.0,0.0,true)
+			mark(origin,facing,"lane",7.2,.90,TAU,delay+.30,1.2,"pillar","","burn",4.0,-1.0,1.5*turn_sign,false)
+		"coachman_p2_ring":
+			delay=.88; duration=.95; recovery=1.15
+			mark(origin,facing,"arc",5.8,2.3,TAU,delay,.28,"bell","","chill",3.5,-1.0)
+			for n in 2:
+				mark(_clamp_zone_los(target),facing,"circle",1.35,0.0,TAU,delay+.45+n*.35,.28,"bell","","chill",3.5,-1.0,0.0,true)
+		"gatekeeper_p2_surge":
+			delay=.85; duration=1.6; recovery=1.2
+			mark(origin,facing,"arc",5.2,2.0,TAU,delay,.30,"splash","","chill",3.5,-1.0)
+			mark(origin,facing,"lane",7.5,1.0,TAU,delay+.25,1.35,"splash","","chill",3.5,-1.0,-1.65*turn_sign,false)
+		"seamstress_p2_loom":
+			delay=.82; duration=1.25; recovery=1.1
+			for n in 3:
+				mark(_clamp_zone_los(target),facing,"circle",1.30,0.0,TAU,delay+n*.34,.28,"seam","","chill",3.5,-1.0,0.0,true)
+			mark(origin,facing,"arc",5.6,2.1,TAU,delay+.55,.28,"seam","","chill",3.5,-1.0)
+		"furnace_p2_meltdown":
+			delay=.90; duration=1.85; recovery=1.25
+			mark(origin,facing,"lane",7.6,.98,TAU,delay,duration,"fork","","burn",4.5,-1.0,1.85*turn_sign,false)
+			mark(origin,facing,"arc",6.0,2.4,TAU,delay+.50,.32,"wave","","burn",4.5,-1.0)
+			mark(_safe_summon_pos(origin+facing*2.4),facing,"circle",1.65,0.0,TAU,delay+.70,.30,"","summon")
 	phase="windup"
 	remaining=delay
 	cast_delay=delay
@@ -714,23 +919,45 @@ func support(effect:String) -> void:
 		if ally==self or ally.hp<=0 or global_position.distance_squared_to(ally.global_position)>10.57:
 			continue
 		if effect=="heal":
-			ally.hp=mini(ally.max_hp,ally.hp+maxi(2,roundi(ally.max_hp*.08)))
+			ally.hp=mini(ally.max_hp,ally.hp+maxi(1,roundi(ally.max_hp*.08*StatusEffects.heal_mult(ally.statuses))))
 		else:
 			ally.haste=2.8
 
-func take_hit(amount:int, pull:Vector3=Vector3.ZERO, incoming:Vector3=Vector3.ZERO) -> int:
+func take_hit(amount:int, pull:Vector3=Vector3.ZERO, incoming:Vector3=Vector3.ZERO, bypass_guard:bool=false) -> int:
 	if hp<=0 or amount<=0:
 		return 0
 	var damage:=amount
-	if behavior in GUARDS and phase!="recover":
+	if not bypass_guard and behavior in GUARDS and phase!="recover":
 		var toward_source := flat(-incoming)
 		if incoming.is_zero_approx() and is_instance_valid(hero):
 			toward_source = flat(hero.global_position - global_position)
 		if toward_source.normalized().dot(facing)>.57:
 			damage=maxi(1,roundi(amount*.36))
 			cue.emit("impact")
+	var abs_res := StatusEffects.absorb_shield(statuses, damage)
+	damage = int(abs_res.remaining)
+	if damage <= 0:
+		if not bypass_guard and int(abs_res.absorbed) > 0:
+			cue.emit("impact")
+			pack_alert_timer = maxf(pack_alert_timer, 6.0)
+			if not pack_id.is_empty():
+				alert_pack(6.0)
+		return 0
 	var dealt:=mini(hp,damage)
 	hp-=dealt
+	if hp > 0:
+		if not bypass_guard:
+			pack_alert_timer = maxf(pack_alert_timer, 6.0)
+		if not pack_id.is_empty():
+			alert_pack(6.0)
+	if hp > 0 and kind == "boss" and not phase2 and hp * 2 <= max_hp:
+		phase2 = true
+		cancel_attacks()
+		StatusEffects.apply(statuses, "shield", 8.0, maxf(25.0, float(max_hp) * 0.14), true, false, false)
+		StatusEffects.apply(statuses, "berserk", 6.0, 0.25, true, false, false)
+		visual.mark_phase2()
+		cue.emit("boss")
+		phase_changed.emit(self, 2)
 	if hp==0:
 		remove_from_group("enemies")
 		collision_layer=0
@@ -740,7 +967,7 @@ func take_hit(amount:int, pull:Vector3=Vector3.ZERO, incoming:Vector3=Vector3.ZE
 		show_pose("Death",remaining)
 		defeated.emit(kind,spawn_id,global_position)
 		return dealt
-	if kind=="normal" and not pull.is_zero_approx():
+	if kind=="normal" and not is_named and not pull.is_zero_approx():
 		var motion:=flat(pull).limit_length(2.0)
 		if is_instance_valid(terrain) and terrain.has_method("constrain_motion"):
 			motion=terrain.constrain_motion(global_position,motion,hit_radius)
@@ -771,7 +998,7 @@ func take_hit(amount:int, pull:Vector3=Vector3.ZERO, incoming:Vector3=Vector3.ZE
 		twin.rotation.y=visual.rotation.y
 		hit_radius+=.14
 		(collider.shape as CylinderShape3D).radius=hit_radius
-	if kind=="normal" and phase=="seek":
+	if not bypass_guard and kind=="normal" and not is_named and phase=="seek":
 		hurt_pose=.18
 		show_pose("Hit",.18)
 	return dealt

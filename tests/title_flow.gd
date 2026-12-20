@@ -1,6 +1,7 @@
 extends SceneTree
 
 const Store = preload("res://scripts/slot_store.gd")
+const Growth = preload("res://data/progression.gd")
 const Main = preload("res://scenes/main.tscn")
 var temporary: DirAccess
 var folder := ""
@@ -53,6 +54,16 @@ func press(code: Key) -> void:
 		await physics_frame
 
 func open_service(id: String) -> void:
+	if game.region < 0 and game.world.is_interior() and not game.world.service_points().has(id):
+		game.player.global_position = game.world.service_points()["exit"]
+		for i in 6:
+			await physics_frame
+		await press(KEY_F)
+	if game.region < 0 and not game.world.service_points().has(id) and game.world.service_points().has("door_" + id):
+		game.player.global_position = game.world.service_points()["door_" + id]
+		for i in 6:
+			await physics_frame
+		await press(KEY_F)
 	game.player.global_position = game.world.service_points()[id]
 	for i in 10:
 		await physics_frame
@@ -237,6 +248,7 @@ func legacy_level_boundaries() -> void:
 		expected.job = "mage"
 		expected.attributes.intelligence = 0
 		expected.ranks.ember = 1
+		Growth.migrate_v5(expected)
 		if not check(game.player != null and game.session._data.progression == expected, "inherit spent/unspent points, skills and custom bar"):
 			continue
 		check(game.session.act("depart", {"region":0, "difficulty":0}), "depart with restored hero")

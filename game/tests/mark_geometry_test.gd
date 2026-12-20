@@ -84,7 +84,7 @@ func _run()->void:
 	actor.set_physics_process(false)
 	stage.add_child(actor)
 	await physics_frame
-	var flat:=world._floor_point(Vector2(0,-80))
+	var flat:=world._floor_point(Vector2(0,-195))
 	var first=make(flat)
 	var second=make(flat)
 	check(first.flat_surface and not first.shoreline,"Flat cache fixture is a proven dry plane")
@@ -123,11 +123,14 @@ func _run()->void:
 		var unique=make(flat,1.1+i*.001)
 		unique.free()
 	check(Mark.flat_geometry.size()<=128,"Continuously varying cast dimensions cannot grow the flat mesh cache without bound")
-	var bank: Rect2 = World.Layout.deep_rect(5)
+	var test_z := 42.0
+	var rcx := World.Layout.river_center_x(5, test_z)
+	var rhw := World.Layout.river_half_width(5, test_z)
+	var mid_br: Dictionary = world._layout.crossings[2]
 	compare_sampling(World.Layout.ARENAS[5],"circle",.37,true)
-	compare_sampling(Vector2(0,-80),"lane",1.08,true)
-	compare_sampling(Vector2(bank.end.x,0),"circle",.42,false)
-	compare_sampling(Vector2(bank.get_center().x,-34),"lane",1.4,false)
+	compare_sampling(Vector2(0,-195),"lane",1.08,true)
+	compare_sampling(Vector2(rcx + rhw, test_z),"circle",.42,false)
+	compare_sampling(mid_br.pos,"lane",1.4,false)
 	compare_sampling(World.Layout.BOUNDS.end-Vector2(.01,.01),"arc",.85,false)
 	print("MARK_GEOMETRY_METRICS ",JSON.stringify(metrics)," total_vertices=",total)
 	print("MARK_GEOMETRY_TEST checks=",checks," failures=",failed)

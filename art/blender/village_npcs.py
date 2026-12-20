@@ -492,6 +492,24 @@ NPCS = [
         'pants': '394452', 'hair': '695243', 'hair_root': '453429', 'hair_hi': '8f735f',
         'robe_len': 0.62, 'idle_yaw': 6,
     },
+    {
+        'name': 'npc_innkeeper', 'mesh_name': 'InnkeeperNPC', 'preset': 'cheerful_merchant', 'scale': 0.99,
+        'coat': '9c5244', 'coat_sh': '70372d', 'trim': 'f0c878', 'shirt': 'f9edd2',
+        'pants': '423c3a', 'hair': '5e3f2d', 'hair_root': '3c271b', 'hair_hi': '8a5e44',
+        'robe_len': 0.48, 'idle_yaw': -7,
+    },
+    {
+        'name': 'npc_villager_a', 'mesh_name': 'VillagerANPC', 'preset': 'smith_companion', 'scale': 0.95,
+        'coat': '5f8564', 'coat_sh': '416146', 'trim': 'dfd1a8', 'shirt': 'f0e6cc',
+        'pants': '474f59', 'hair': '8a6443', 'hair_root': '593d26', 'hair_hi': 'b58a5f',
+        'robe_len': 0.54, 'idle_yaw': 8,
+    },
+    {
+        'name': 'npc_villager_b', 'mesh_name': 'VillagerBNPC', 'preset': 'elder_chief', 'scale': 0.94,
+        'coat': '687ca1', 'coat_sh': '465675', 'trim': 'e6cf98', 'shirt': 'f2e8d2',
+        'pants': '3c404a', 'hair': '4c4257', 'hair_root': '2f2836', 'hair_hi': '756687',
+        'robe_len': 0.40, 'idle_yaw': -6,
+    },
 ]
 
 

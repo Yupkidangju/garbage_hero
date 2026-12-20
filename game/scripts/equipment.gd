@@ -77,17 +77,50 @@ static func _add_stats(total: Dictionary, item: Dictionary) -> void:
 		total[stat] += item.get(stat, 0)
 
 static func bonuses(data: Dictionary) -> Dictionary:
+	var eff := {}
+	for key: String in Loot.EFFECT_KEYS:
+		eff[key] = 0 if key in Loot.EFFECT_INT_KEYS else 0.0
 	var total := {"atk":4 if data.equipped.is_empty() else 0, "crit":0, "defense":0, "max_hp":0, "speed":0.0,
-		"effects":{"pierce":0, "lifesteal":0.0, "area":0.0}}
+		"effects":eff, "active_sets":[]}
+	var set_counts := {}
 	for slot: String in SLOTS:
 		var item := _worn(data, slot)
 		_add_stats(total, item)
-		var passive := Loot.effects(int(item.get("design", -1)))
+		var design := int(item.get("design", -1))
+		var passive := Loot.effects(design)
 		for effect: String in passive:
-			total.effects[effect] += passive[effect]
+			if eff.has(effect):
+				eff[effect] = float(eff[effect]) + float(passive[effect])
+		var sid := Loot.set_id_of(design)
+		if not sid.is_empty():
+			set_counts[sid] = int(set_counts.get(sid, 0)) + 1
+	var active_sets: Array[Dictionary] = []
+	for sid: String in set_counts:
+		var count := int(set_counts[sid])
+		var sdef: Dictionary = Loot.SETS.get(sid, {})
+		if sdef.is_empty():
+			continue
+		for tier_val in [2, 4]:
+			if count >= tier_val:
+				var tier_data: Dictionary = sdef.get(str(tier_val), {})
+				var stats_bonus: Dictionary = tier_data.get("stats", {})
+				for stat_key: String in stats_bonus:
+					total[stat_key] = total[stat_key] + stats_bonus[stat_key]
+				var eff_bonus: Dictionary = tier_data.get("effects", {})
+				for ek: String in eff_bonus:
+					if eff.has(ek):
+						eff[ek] = float(eff[ek]) + float(eff_bonus[ek])
+		if count >= 1:
+			var info := Loot.set_info(sid)
+			info["count"] = count
+			info["active_2"] = count >= 2
+			info["active_4"] = count >= 4
+			active_sets.append(info)
 	for effect: String in Loot.EFFECT_CAPS:
-		total.effects[effect] = minf(total.effects[effect], Loot.EFFECT_CAPS[effect])
-	total.effects.pierce = int(total.effects.pierce)
+		eff[effect] = minf(float(eff[effect]), float(Loot.EFFECT_CAPS[effect]))
+	for ik: String in Loot.EFFECT_INT_KEYS:
+		eff[ik] = int(roundi(float(eff[ik])))
+	total.active_sets = active_sets
 	var job := str(data.get("progression", {}).get("job", "warrior"))
 	var family := Loot.kind(int(data.equipped.get("design", -1)))
 	var armor := Loot.catalog(int(_worn(data, "armor").get("design", -1)))
@@ -138,16 +171,32 @@ static func compare_text(item: Dictionary, equipment: Dictionary, progression: D
 	if spell_delta:
 		var spell_text := Loot.caption("STAT_SPELL_DELTA") % spell_delta
 		base_text = spell_text if base_text == Loot.caption("SAME_STATS") else base_text + " · " + spell_text
-	var eff_delta := {}
-	for effect: String in Loot.EFFECT_CAPS:
-		eff_delta[effect] = after.effects[effect] - before.effects[effect]
 	var eff_parts := PackedStringArray()
-	if roundi(eff_delta.pierce) != 0:
-		eff_parts.append(Loot.caption("DELTA_PIERCE") % roundi(eff_delta.pierce))
-	if not is_zero_approx(eff_delta.lifesteal):
-		eff_parts.append(Loot.caption("DELTA_LIFESTEAL") % roundi(eff_delta.lifesteal * 100.0))
-	if not is_zero_approx(eff_delta.area):
-		eff_parts.append(Loot.caption("DELTA_AREA") % roundi(eff_delta.area * 100.0))
+	for effect: String in Loot.EFFECT_KEYS:
+		var diff := float(after.effects.get(effect, 0.0)) - float(before.effects.get(effect, 0.0))
+		if effect in Loot.EFFECT_INT_KEYS:
+			if roundi(diff) != 0:
+				eff_parts.append(Loot.caption("DELTA_" + effect.to_upper()) % roundi(diff))
+		elif not is_zero_approx(diff):
+			var pct := roundi((-diff if effect == "cdr" else diff) * 100.0)
+			if pct != 0:
+				eff_parts.append(Loot.caption("DELTA_" + effect.to_upper()) % pct)
+	var before_sets := {}
+	for entry: Dictionary in before.get("active_sets", []):
+		before_sets[str(entry.id)] = int(entry.count)
+	var after_sets := {}
+	for entry: Dictionary in after.get("active_sets", []):
+		after_sets[str(entry.id)] = int(entry.count)
+	for sid: String in after_sets:
+		var prev_c := int(before_sets.get(sid, 0))
+		var next_c := int(after_sets[sid])
+		if (prev_c < 2 and next_c >= 2) or (prev_c < 4 and next_c >= 4):
+			eff_parts.append(Loot.caption("SET_TIER_DELTA") % [Loot.caption("SET_" + sid.to_upper()), prev_c, next_c])
+	for sid: String in before_sets:
+		var prev_c := int(before_sets[sid])
+		var next_c := int(after_sets.get(sid, 0))
+		if (prev_c >= 2 and next_c < 2) or (prev_c >= 4 and next_c < 4):
+			eff_parts.append(Loot.caption("SET_TIER_DELTA") % [Loot.caption("SET_" + sid.to_upper()), prev_c, next_c])
 	if eff_parts.is_empty():
 		return base_text
 	if base_text == Loot.caption("SAME_STATS"):

@@ -2,6 +2,7 @@ extends "res://scripts/world/props.gd"
 
 const CharacterInk = preload("res://scripts/character_ink.gd")
 const VillageInk = preload("res://scripts/world/village_ink.gd")
+const VillageLayout = preload("res://scripts/world/village_layout.gd")
 
 const TEAL_ROOF = ["376767","4c827a","528b81","447c77","5d9084","60958b"]
 const RED_ROOF = ["9e5446","be7057","cc805e","ba6955","c57659","d18a67"]
@@ -13,6 +14,9 @@ const NPC_MODELS := [
 	"res://assets/models/village/npc_shop.glb",
 	"res://assets/models/village/npc_traveler.glb",
 	"res://assets/models/village/npc_coach.glb",
+	"res://assets/models/village/npc_innkeeper.glb",
+	"res://assets/models/village/npc_villager_a.glb",
+	"res://assets/models/village/npc_villager_b.glb",
 ]
 const HOUSE_MODELS := {
 	"red":        "res://assets/models/village/village_house_red.glb",
@@ -20,6 +24,8 @@ const HOUSE_MODELS := {
 	"teal_plain": "res://assets/models/village/village_house_teal_plain.glb",
 	"blue":       "res://assets/models/village/village_house_blue.glb",
 	"wheel":      "res://assets/models/village/village_house_wheel.glb",
+	"inn":        "res://assets/models/village/village_inn.glb",
+	"hall":       "res://assets/models/village/village_hall.glb",
 }
 static var _scene_cache: Dictionary = {}
 
@@ -62,8 +68,73 @@ func village_house(pos: Vector3, yaw: float, w: float, d: float, h: float,
 	g.shadow(.1, .25, w * .70, d * .77, .39)
 	g.solid(Vector3(0, h * .5, 0), Vector3(w, h, d))
 	var path: String = HOUSE_MODELS.get(variant, "")
-	if _place_glb(path, pos, yaw, Vector3(w / 4.0, h / 3.0, d / 3.4), true, false, false) == null:
+	var sc := Vector3.ONE if variant in ["inn", "hall"] else Vector3(w / 4.0, h / 3.0, d / 3.4)
+	if _place_glb(path, pos, yaw, sc, true, false, false) == null:
 		house(pos, yaw, w, d, h, wall, tiles, kind)
+
+
+func village_fountain(pos: Vector3) -> void:
+	g.at(pos, 0.0, 1.0, true)
+	g.shadow(0.0, 0.0, 2.2, 2.2, 0.38)
+	g.solid(Vector3(0, 1.0, 0), Vector3(3.4, 2.0, 3.4))
+	_place_glb("res://assets/models/village/village_fountain.glb", pos, 0.0, Vector3.ONE, false, false, false)
+
+
+func village_bridge(pos: Vector3) -> void:
+	g.at(pos, 0.0, 1.0, false)
+	_place_glb("res://assets/models/village/village_bridge.glb", pos, 0.0, Vector3.ONE, false, false, false)
+	var half_x := 3.85
+	var half_z := VillageLayout.BRIDGE_DECK_HALF_Z
+	var segs := 24
+	var tris := PackedVector3Array()
+	for i in segs:
+		var x0 := lerpf(-half_x, half_x, float(i) / float(segs))
+		var x1 := lerpf(-half_x, half_x, float(i + 1) / float(segs))
+		var y0 := VillageLayout.bridge_height_at(Vector2(pos.x + x0, pos.z))
+		var y1 := VillageLayout.bridge_height_at(Vector2(pos.x + x1, pos.z))
+		var a := Vector3(x0, y0, -half_z)
+		var b := Vector3(x1, y1, -half_z)
+		var c := Vector3(x1, y1, half_z)
+		var d := Vector3(x0, y0, half_z)
+		tris.append_array(PackedVector3Array([a, c, b, a, d, c]))
+	var deck_shape := ConcavePolygonShape3D.new()
+	deck_shape.backface_collision = true
+	deck_shape.set_faces(tris)
+	var deck_body := StaticBody3D.new()
+	deck_body.name = "VillageBridgeCollider"
+	deck_body.collision_layer = 1
+	deck_body.collision_mask = 0
+	deck_body.position = pos
+	deck_body.set_meta("boundary_wall", true)
+	deck_body.set_meta("village_prop", "bridge_deck")
+	var deck_col := CollisionShape3D.new()
+	deck_col.shape = deck_shape
+	deck_body.add_child(deck_col)
+	g.node.add_child(deck_body)
+	for side: float in [-1.0, 1.0]:
+		var rail := g.solid(Vector3(0.0, 0.9, side * 1.82), Vector3(6.4, 1.8, 0.28))
+		rail.set_meta("boundary_wall", true)
+		rail.set_meta("village_prop", "bridge_rail")
+
+
+func village_well(pos: Vector3) -> void:
+	g.at(pos, 0.25, 1.0, true)
+	g.shadow(0.0, 0.0, 1.25, 1.25, 0.36)
+	g.solid(Vector3(0, 0.9, 0), Vector3(1.85, 1.8, 1.85))
+	_place_glb("res://assets/models/village/village_well.glb", pos, 0.25, Vector3.ONE, false, false, false)
+
+
+func village_signboard(pos: Vector3, yaw := -0.25) -> void:
+	g.at(pos, yaw, 1.0, false)
+	g.shadow(0.0, 0.0, 1.05, 0.45, 0.32)
+	g.solid(Vector3(0, 0.95, 0), Vector3(1.7, 1.9, 0.38))
+	_place_glb("res://assets/models/village/village_signboard.glb", pos, yaw, Vector3.ONE, false, false, false)
+
+
+func door_mat(pos: Vector3, yaw: float) -> void:
+	g.at(pos, yaw, 1.0, false)
+	g.block(Vector3(0, 0.025, 0), Vector3(1.8, 0.05, 1.1), "d9a95e")
+	g.block(Vector3(0, 0.032, 0), Vector3(1.46, 0.04, 0.82), "6b4832")
 
 
 func carriage(pos: Vector3) -> void:
@@ -112,7 +183,7 @@ func village_tree(pos: Vector3, sc: float) -> void:
 	var yaw := g.rng.randf() * TAU
 	g.at(pos, yaw, sc, true)
 	g.shadow(.18, .13, 1.91, 1.57, .33)
-	if absf(pos.x) < 17.2 and absf(pos.z) < 15.5:
+	if absf(pos.x) < 46.0 and absf(pos.z) < 38.0:
 		g.solid(Vector3(.02, .90, 0), Vector3(.45, 1.80, .43))
 	if _place_glb("res://assets/models/village/village_tree_broadleaf.glb", pos, yaw, Vector3.ONE * sc, true, false, false) == null:
 		broadleaf(pos, sc, LEAVES)
@@ -143,6 +214,14 @@ func fence(a: Vector3, b: Vector3, n: int) -> void:
 			var q := a.lerp(b, float(i + 1) / n)
 			for h: float in [.35, .68]:
 				g.tube(p + Vector3.UP * h, q + Vector3.UP * h, .056, .063, "ae875c", 6)
+	var mid := (a + b) * 0.5
+	var seg := b - a
+	var seg_len := Vector2(seg.x, seg.z).length()
+	if seg_len > 0.1:
+		g.at(Vector3(mid.x, 0.0, mid.z), atan2(seg.x, seg.z))
+		var body := g.solid(Vector3(0.0, 0.48, 0.0), Vector3(0.25, 0.96, seg_len + 0.2))
+		body.set_meta("boundary_wall", true)
+		body.set_meta("village_prop", "fence")
 
 
 func bench(pos: Vector3, angle: float) -> void:
@@ -193,51 +272,119 @@ func town_crest() -> void:
 
 
 func build() -> void:
-	village_house(Vector3(-8, 0, -6.2), .21, 4.1, 3.65, 2.93, "wheel", "e6c691", RED_ROOF, 2)
-	village_house(Vector3(-2.35, 0, -7.75), -.08, 4.7, 3.6, 3.32, "teal", "efddb4", TEAL_ROOF, 1)
-	village_house(Vector3(3.35, 0, -9.65), -.22, 3.62, 3.5, 2.83, "red", "e4c79c", RED_ROOF, 0)
-	village_house(Vector3(9, 0, -7), -.43, 3.57, 3.1, 2.78, "blue", "e7d0a3", BLUE_ROOF, 0)
-	village_house(Vector3(-13, 0, -1.3), .71, 3.5, 3.0, 2.63, "teal_plain", "dbba91", TEAL_ROOF, 0)
-	village_house(Vector3(13, 0, 2.3), -.7, 3.5, 3.2, 2.62, "red", "edc69b", RED_ROOF, 0)
-	carriage(Vector3(4.06, 0, -3.20))
-	pack_animal(Vector3(7.02, 0, -2.87))
-	shop_stall(Vector3(-6.9, 0, -2.13), .16, false)
-	npc(Vector3(-7.10, 0, -1.43), 1, .26)
-	npc(Vector3(-2.67, 0, -2.45), 0, .25)
-	npc(Vector3(2.62, 0, -1.95), 3, -.13)
-	shop_stall(Vector3(-7.25, 0, 3.77), 1.02, true)
-	treasure(Vector3(7.41, 0, 1.45))
-	village_crate(Vector3(8.31, 0, 1.70), -.38, .77)
-	village_crate(Vector3(8.31, .73, 1.70), -.22, .57)
-	village_barrel(Vector3(8.31, 0, 1.70) + Basis(Vector3.UP, -.38) * Vector3(.30, 0, -.72), -.38, .87)
-	fence(Vector3(-12, 0, -4.1), Vector3(-10.3, 0, 4.5), 5)
-	fence(Vector3(8.6, 0, 4.3), Vector3(12, 0, 3.9), 3)
-	fence(Vector3(-3.9, 0, -4.65), Vector3(-.75, 0, -4.85), 3)
+	# 1. 중앙 광장 분수대 · 게시판 · 벤치 · 가로등 · 만국기
+	village_fountain(Vector3(VillageLayout.FOUNTAIN_POS.x, 0.0, VillageLayout.FOUNTAIN_POS.y))
+	village_signboard(Vector3(VillageLayout.SIGNBOARD_POS.x, 0.0, VillageLayout.SIGNBOARD_POS.y), -0.35)
+	bench(Vector3(-4.8, 0.0, -0.8), 1.35)
+	bench(Vector3(4.8, 0.0, -0.8), -1.35)
+	bench(Vector3(-4.5, 0.0, 9.2), 0.35)
+	bench(Vector3(4.5, 0.0, 9.2), -0.35)
+	front_garden(Vector3(-7.6, 0.0, -4.6), 0.25)
+	front_garden(Vector3(7.6, 0.0, -4.6), -0.25)
+	front_garden(Vector3(-6.2, 0.0, 12.6), 0.15)
+	front_garden(Vector3(6.2, 0.0, 12.6), -0.15)
 	for j in 2:
-		var x: float = -4.45 + 8.72 * j
-		g.at(Vector3(x, 0, -4.29))
-		g.column(0, 0, 0, 3.18, .095, .073, EDGE, 8)
-		g.column(0, 0, 2.98, .29, .095, .033, BRASS, 6)
+		var px: float = -6.8 + 13.6 * j
+		g.at(Vector3(px, 0, -6.5))
+		g.column(0, 0, 0, 3.6, .10, .078, EDGE, 8)
+		g.column(0, 0, 3.38, .32, .10, .035, BRASS, 6)
 	g.at(Vector3.ZERO)
-	pennants(Vector3(-4.45, 3.04, -4.29), Vector3(4.27, 3.04, -4.29), 14, ["e8ba6a", "d87b5b", "6f9f92", "f2dda8"])
-	for j in 2:
-		var x: float = -4.25 + j * 12.7
-		_place_glb("res://assets/models/village/village_lantern_post.glb", Vector3(x, 0, .2 + j * 2), 0.0, Vector3.ONE, false, false, false)
-	for pos: Vector3 in [Vector3(-5.0, 0, -5.8), Vector3(.76, 0, -6.5), Vector3(7.1, 0, -8.8),
-			Vector3(-10.7, 0, 1.6), Vector3(10.15, 0, -.50), Vector3(-9.6, 0, 6.8), Vector3(11.7, 0, 7.9)]:
-		village_tree(pos, g.rng.randf_range(.85, 1.16))
-	for j in 23:
-		var pos := Vector3(g.rng.randf_range(-19, 19), 0, g.rng.randf_range(-15, -12.1))
-		var sc := g.rng.randf_range(.85, 1.46)
+	pennants(Vector3(-6.8, 3.45, -6.5), Vector3(6.8, 3.45, -6.5), 18, ["e8ba6a", "d87b5b", "6f9f92", "f2dda8"])
+	# 2. 입장 가능 건물 8채 + 출입구 매트
+	var roof_pal := {"red": RED_ROOF, "teal": TEAL_ROOF, "blue": BLUE_ROOF, "amber": RED_ROOF}
+	for b: Dictionary in VillageLayout.BUILDINGS:
+		var bp: Vector2 = b.pos
+		var bsz: Vector3 = b.size
+		var rk: String = str(b.roof_kind)
+		var kind_i := 2 if b.model == "wheel" else (1 if b.model == "teal" else 0)
+		village_house(Vector3(bp.x, 0.0, bp.y), float(b.yaw), bsz.x, bsz.z, bsz.y, str(b.model), str(b.wall), roof_pal.get(rk, RED_ROOF), kind_i)
+		var dp: Vector2 = b.door_pos
+		door_mat(Vector3(dp.x, 0.0, dp.y), float(b.yaw))
+	# 3. 야외 서비스: 마차 정거장(coach) · 떠돌이 상인 노점(traveler)
+	var coach_p: Vector2 = VillageLayout.OUTDOOR_SERVICES.coach
+	carriage(Vector3(coach_p.x + 2.9, 0.0, coach_p.y - 2.4))
+	pack_animal(Vector3(coach_p.x + 5.7, 0.0, coach_p.y - 1.8))
+	npc(Vector3(coach_p.x + 0.7, 0.0, coach_p.y - 0.8), 3, -0.22)
+	var trav_p: Vector2 = VillageLayout.OUTDOOR_SERVICES.traveler
+	shop_stall(Vector3(trav_p.x - 2.2, 0.0, trav_p.y + 1.2), 0.92, true)
+	# 4. 동쪽 개울 교량 2개 · 주거 우물 · 광장 주민
+	for br: Dictionary in VillageLayout.bridges():
+		var brp: Vector2 = br.pos
+		village_bridge(Vector3(brp.x, 0.0, brp.y))
+	village_well(Vector3(VillageLayout.WELL_POS.x, 0.0, VillageLayout.WELL_POS.y))
+	npc(Vector3(-6.4, 0.0, 14.5), 5, 0.45)
+	npc(Vector3(23.5, 0.0, 2.2), 6, -1.2)
+	# 5. 가로등 · 상자 · 통 · 울타리
+	for lp: Vector3 in [
+		Vector3(-6.0, 0, 2.0), Vector3(6.0, 0, 2.0),
+		Vector3(-12.2, 0, -5.8), Vector3(12.2, 0, -5.8),
+		Vector3(-12.0, 0, 14.0), Vector3(12.0, 0, 14.0),
+		Vector3(24.0, 0, -12.0), Vector3(33.5, 0, 5.5),
+	]:
+		g.at(lp, 0.0, 1.0, false)
+		var l_body := g.solid(Vector3(0.0, 1.2, 0.0), Vector3(0.28, 2.4, 0.28))
+		l_body.set_meta("boundary_wall", true)
+		l_body.set_meta("village_prop", "lantern")
+		_place_glb("res://assets/models/village/village_lantern_post.glb", lp, 0.0, Vector3.ONE, false, false, false)
+	village_crate(Vector3(-19.5, 0, -1.0), 0.2, 0.75)
+	village_crate(Vector3(-19.0, 0, -1.7), -0.35, 0.58)
+	village_barrel(Vector3(-19.2, 0, 6.2), 0.1, 0.95)
+	village_barrel(Vector3(19.5, 0, -5.2), -0.2, 0.92)
+	village_crate(Vector3(20.1, 0, -4.8), 0.35, 0.70)
+	fence(Vector3(-34.0, 0, -24.0), Vector3(-24.0, 0, -24.0), 4)
+	fence(Vector3(-28.0, 0, 26.0), Vector3(-14.0, 0, 26.0), 5)
+	fence(Vector3(16.0, 0, 25.0), Vector3(24.0, 0, 25.0), 3)
+	fence(Vector3(36.0, 0, -19.0), Vector3(44.0, 0, -19.0), 3)
+	# 6. 마을 외곽 및 공원 활엽수 · 침엽수 숲
+	for pos: Vector3 in [
+		Vector3(-24.0, 0, -10.5), Vector3(-9.5, 0, -16.5), Vector3(9.5, 0, -16.5),
+		Vector3(23.5, 0, -19.5), Vector3(-30.5, 0, 8.5), Vector3(-31.0, 0, -4.0),
+		Vector3(-29.0, 0, 22.0), Vector3(18.0, 0, 21.0), Vector3(41.5, 0, -6.5),
+		Vector3(41.5, 0, 14.5), Vector3(-15.5, 0, 29.0), Vector3(6.5, 0, 30.0),
+		Vector3(35.0, 0, -24.0), Vector3(-36.5, 0, -18.0),
+	]:
+		village_tree(pos, g.rng.randf_range(0.92, 1.24))
+	var conifer_positions: Array[Vector2] = []
+	for j in 36:
+		var pos := Vector3.ZERO
+		var valid := false
+		for _attempt in 16:
+			var cand := Vector3(g.rng.randf_range(-46.0, 46.0), 0, g.rng.randf_range(-37.5, -29.0))
+			if absf(cand.x - VillageLayout.brook_center_x(cand.z)) >= VillageLayout.BROOK_HALF_W + 1.8:
+				pos = cand
+				valid = true
+				break
+		if not valid:
+			continue
+		var sc := g.rng.randf_range(0.95, 1.55)
 		var yaw := g.rng.randf() * TAU
+		if absf(pos.x) < 46.5 and absf(pos.z) < 38.5:
+			g.at(pos, yaw, 1.0, true)
+			var c_body := g.solid(Vector3(0.0, 0.9, 0.0), Vector3(0.42, 1.8, 0.42))
+			c_body.set_meta("village_prop", "conifer")
+		conifer_positions.append(Vector2(pos.x, pos.z))
 		if _place_glb("res://assets/models/field/field_conifer.glb", pos, yaw, Vector3.ONE * sc, true, false, false) == null:
 			conifer(pos, sc)
-	for pos: Vector3 in [Vector3(-4.1, 0, -2.8), Vector3(-3.6, 0, -3.4), Vector3(1.70, 0, -3.2),
-			Vector3(2.0, 0, -4.1), Vector3(8.7, 0, .80), Vector3(-5.1, 0, 4.6), Vector3(4.6, 0, 4.7),
-			Vector3(5.2, 0, 5.0), Vector3(-3.7, 0, 5.1), Vector3(.90, 0, -5)]:
-		flowers(pos, 1.05, ["f4da7e", "fbecbb", "df9b8e"][g.rng.randi_range(0, 2)])
-	town_crest()
+	for pos: Vector3 in [Vector3(-42.0, 0, -12.0), Vector3(-42.0, 0, 16.0), Vector3(-42.0, 0, 28.0), Vector3(44.0, 0, 22.0), Vector3(44.0, 0, -24.0)]:
+		var sc := g.rng.randf_range(1.0, 1.35)
+		var yaw := g.rng.randf() * TAU
+		if absf(pos.x) < 46.5 and absf(pos.z) < 38.5:
+			g.at(pos, yaw, 1.0, true)
+			var c_body := g.solid(Vector3(0.0, 0.9, 0.0), Vector3(0.42, 1.8, 0.42))
+			c_body.set_meta("village_prop", "conifer")
+		conifer_positions.append(Vector2(pos.x, pos.z))
+		_place_glb("res://assets/models/field/field_conifer.glb", pos, yaw, Vector3.ONE * sc, true, false, false)
+	g.node.set_meta("village_conifers", conifer_positions)
+	for pos: Vector3 in [
+		Vector3(-5.8, 0, -3.5), Vector3(5.8, 0, -3.5), Vector3(-9.5, 0, 11.2),
+		Vector3(9.5, 0, 12.2), Vector3(-20.0, 0, 11.5), Vector3(23.5, 0, 8.5),
+		Vector3(34.5, 0, -9.5), Vector3(35.5, 0, 10.5),
+	]:
+		flowers(pos, 1.15, ["f4da7e", "fbecbb", "df9b8e"][g.rng.randi_range(0, 2)])
+	for p: Vector3 in [Vector3(-12.5, 0, 10.5), Vector3(-18.5, 0, 9.2), Vector3(8.5, 0, 14.5), Vector3(24.0, 0, -6.5), Vector3(34.8, 0, 12.2)]:
+		grasses(p, g.rng.randf_range(0.85, 1.2), "849b58")
 
 
 func build_traveler() -> void:
-	npc(Vector3(-6.54, 0, 3.77), 2, 1.02)
+	var tp: Vector2 = VillageLayout.OUTDOOR_SERVICES.traveler
+	npc(Vector3(tp.x - 0.6, 0.0, tp.y + 0.1), 2, 0.92)

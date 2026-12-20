@@ -76,6 +76,56 @@ func _verify() -> void:
 	game.player.global_position = services.field_merchant
 	await _click("Sell")
 	check(game.snapshot.coins==wallet+game.session.Equipment.sell_price(5),"field merchant buys selected item")
+	await _press(KEY_ESCAPE)
+	# SEC-F006 & DBG-F044: Waypoint E2E, service boundary, action interrupt, and toast feedback
+	var wps: Array = game.world.waypoint_points()
+	var wp_entry: Dictionary = wps[0]
+	var wp_west: Dictionary = wps[1]
+	game.player.global_position = game.world.boss_point()
+	await _settle(2)
+	game._command("waypoint_travel", {"id": wp_entry.id})
+	check(game.player.global_position.distance_to(game.world.boss_point()) < 0.5, "SEC-F006 remote waypoint_travel from boss_point denied")
+	game.player.global_position = game.world.entry_point()
+	await _settle(2)
+	game._command("waypoint_travel", {"id": wp_entry.id})
+	check(game.player.global_position.distance_to(game.world.entry_point()) < 0.5, "SEC-F006 remote waypoint_travel from entry_point denied")
+	game.player.global_position = wp_west.pos
+	game._command("waypoint_travel", {"id": 123})
+	check(game.player.global_position.distance_to(wp_west.pos) < 0.5, "SEC-F006 non-string waypoint id denied")
+	await _press(KEY_F)
+	check(game.hud.active == "waypoint", "DBG-F044 F near inactive waypoint activates immediately and opens panel")
+	var crest: TextureRect = game.hud.find_child("MenuCrest", true, false)
+	var nav_ctx: Button = game.hud.find_child("NavContext", true, false)
+	var nav_tex: TextureRect = nav_ctx.find_child("*", true, false) as TextureRect if nav_ctx != null else null
+	check(crest != null and crest.texture != null, "IMP-F024 waypoint MenuCrest has pin.svg texture")
+	var ctx_icon_ok := false
+	if nav_ctx != null:
+		for n in nav_ctx.find_children("*", "TextureRect", true, false):
+			if (n as TextureRect).texture != null:
+				ctx_icon_ok = true
+				break
+	check(ctx_icon_ok, "IMP-F024 waypoint NavContext has pin.svg texture")
+	# Self-waypoint and inactive waypoint rejected with feedback
+	game._command("waypoint_travel", {"id": wp_west.id})
+	check(game.player.global_position.distance_to(wp_west.pos) < 0.5 and not game.hud.art.message.is_empty(), "DBG-F044 self-waypoint denied with toast")
+	game._command("waypoint_travel", {"id": wps[2].id})
+	check(game.player.global_position.distance_to(wp_west.pos) < 0.5 and not game.hud.art.message.is_empty(), "DBG-F044 inactive waypoint denied with toast")
+	# Action interrupt + immediate _update_service on valid travel
+	game.player._move = "dodge"
+	game._command("waypoint_travel", {"id": wp_entry.id})
+	check(game.player.global_position.distance_to(wp_entry.pos) < 0.5, "waypoint_travel moves to active target")
+	check(game.player._move == "", "DBG-F044 waypoint_travel interrupts ongoing dodge action")
+	check(game.nearby_waypoint == wp_entry.id and game.hud.info.get("nearby_waypoint", "") == wp_entry.id, "DBG-F044 nearby_waypoint updated immediately after travel")
+	# Combat denial and dead character denial
+	game.player.mark_combat()
+	game._command("waypoint_travel", {"id": wp_west.id})
+	check(game.player.global_position.distance_to(wp_entry.pos) < 0.5 and game.hud.art.message.contains("표석"), "IMP-F030/SEC-F006 combat waypoint denied with waypoint message")
+	game.player._recent_combat = false
+	game.player._peace_time = 10.0
+	game.player.hp = 0
+	game._command("waypoint_travel", {"id": wp_west.id})
+	check(game.player.global_position.distance_to(wp_entry.pos) < 0.5, "SEC-F006/DBG-F044 dead hero cannot waypoint_travel")
+	game.player.hp = game.player.max_hp
 	print("FIELD_SERVICES %d checks, %d failures, %d clicks"%[checks,failures,successful_clicks])
 	await game.prepare_shutdown()
 	game.queue_free()

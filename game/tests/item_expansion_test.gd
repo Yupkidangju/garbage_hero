@@ -36,7 +36,7 @@ func _legacy_generation() -> void:
 		"0.2 designs 0..28 keep generated stats and final RNG across seven grades")
 
 func _catalog() -> void:
-	check(Loot.BLUEPRINTS.size() == 90, "90 blueprints excluding grade variations")
+	check(Loot.BLUEPRINTS.size() == 135, "135 blueprints excluding grade variations")
 	var kinds := {}
 	var names := {}
 	var shapes := {}
@@ -60,8 +60,11 @@ func _catalog() -> void:
 		check(not family_stats[kind].has(stat_range), "functional stat tradeoff for %s design %d" % [kind,design])
 		family_stats[kind][stat_range] = true
 		check(view.effect_id.is_empty() == view.effect_text.is_empty(), "passive and caption agree %d" % design)
-	for kind in ["sword", "bow", "staff", "spear", "mace", "armor", "shield", "boots", "helmet", "ring", "necklace"]:
-		check(kinds.get(kind, 0) == (10 if kind == "armor" else 8), "distinct %s blueprints" % kind)
+		if not str(view.effect_id).is_empty():
+			check(view.effects.has(view.effect_id), "IMP-F056 effect_id matches effects for design %d (%s)" % [design, str(view.effect_id)])
+	var expected_kinds := {"sword":12, "bow":11, "staff":11, "spear":11, "mace":11, "armor":16, "shield":12, "boots":13, "helmet":14, "ring":13, "necklace":11}
+	for kind in expected_kinds:
+		check(kinds.get(kind, 0) == int(expected_kinds[kind]), "distinct %s blueprints" % kind)
 	var saved := {"id":707, "order":3, "design":25, "grade":4, "atk":0, "crit":0,
 		"defense":77, "max_hp":123, "locked":true}
 	var original := saved.duplicate(true)
@@ -76,7 +79,7 @@ func _regional_acquisition() -> void:
 	for region in 6:
 		var allowed := Loot.TOWN_DESIGNS + Loot.regional_pool(region)
 		var local_found := {}
-		for district in 5:
+		for district in 7:
 			var district_id := "%d:district_%d" % [region,district]
 			for trial in 1200:
 				var design := Loot.draw_design(region,rng,district_id)
@@ -99,7 +102,7 @@ func _regional_acquisition() -> void:
 					check(focus_share > normal_share * 1.7, "district improves targeted collection %s design %d" % [district_id,design])
 		check(local_found.has_all(allowed) and local_found.size() == allowed.size(),
 			"natural regional samples reach all local designs and exclude foreign designs %d" % region)
-	check(all_found.size() == 90, "all 90 blueprints are naturally obtainable across six fields")
+	check(all_found.size() == 135, "all 135 blueprints are naturally obtainable across six fields")
 	check(Loot.drop_weights(0,"1:district_0") == Loot.drop_weights(0), "foreign district cannot redirect a region's drops")
 	var one := RandomNumberGenerator.new()
 	one.seed = 176622
@@ -132,7 +135,7 @@ func _targeted_shop() -> void:
 		data.routes[region].cleared = true
 	var before := data.duplicate(true)
 	var offers := Equipment.offers("shop",data.traveler,data)
-	check(data == before and offers.size() == 90, "six source bosses unlock an explicit offer for every blueprint")
+	check(data == before and offers.size() == 135, "six source bosses unlock an explicit offer for every blueprint")
 	var seen := {}
 	for offer: Dictionary in offers:
 		var money: int = data.coins
@@ -148,17 +151,17 @@ func _targeted_shop() -> void:
 	for region in 6:
 		var traveler := {"available":true,"region":region,"sold":true,"visit":0,"sold_designs":[]}
 		var inventory := Equipment.offers("traveler",traveler,data)
-		check(inventory.size() == 12 and inventory[0].sold and inventory[0].price > Equipment._offer_price(int(inventory[0].design), false, 0)
+		var expected_count: int = Loot.REGIONAL_DESIGNS[region].size() + 1
+		check(inventory.size() == expected_count and inventory[0].sold and inventory[0].price > Equipment._offer_price(int(inventory[0].design), false, 0)
 			and inventory[1].price > Equipment._offer_price(int(inventory[1].design), false, 0)
 			and inventory[2].price > Equipment._offer_price(int(inventory[2].design), false, 0), "monotonic G1 prices and sold flag survive expanded traveler %d" % region)
 		var stocked := {}
 		for offer in inventory:
 			stocked[offer.family] = true
 		check(stocked.size() == 11, "regional traveler stocks every equipment family %d" % region)
-		if region < 5:
-			traveler.visit = 1
-			var rotated := Equipment.offers("traveler",traveler,data)
-			check(rotated.back().design != inventory.back().design, "visits rotate visible home-region artifact %d" % region)
+		traveler.visit = 1
+		var rotated := Equipment.offers("traveler",traveler,data)
+		check(rotated.back().design != inventory.back().design, "visits rotate visible home-region artifact %d" % region)
 
 func _equipped_effects() -> void:
 	var rng := RandomNumberGenerator.new()
@@ -212,3 +215,42 @@ func _new_design_transactions() -> void:
 	check(game.start_slot(temp.get_current_dir()) and game._data == persisted,
 		"new design, fused values and saved streams survive real disk reload")
 	game.free()
+	# IMP-F045: Boots/jewelry defense <= same-grade shield max defense across G0..G6; 113/123/134 G6 in [5, 9]
+	for grade in 7:
+		var max_shield := 0
+		for d in Loot.BLUEPRINTS.size():
+			if Loot.kind(d) == "shield":
+				max_shield = maxi(max_shield, int(Loot._stat_values(d, Loot.ATTACK_MAX[grade], 4 + 2 * grade).get("defense", 0)))
+		for d in Loot.BLUEPRINTS.size():
+			if Loot.kind(d) in ["boots", "ring", "necklace"]:
+				var d_def := int(Loot._stat_values(d, Loot.ATTACK_MAX[grade], 4 + 2 * grade).get("defense", 0))
+				check(d_def <= max_shield, "IMP-F045 design %d G%d defense %d <= shield max %d" % [d, grade, d_def, max_shield])
+	for b_id in [113, 123, 134]:
+		var g6_def := int(Loot._stat_values(b_id, Loot.ATTACK_MAX[6], 16).get("defense", 0))
+		check(g6_def >= 5 and g6_def <= 9, "IMP-F045 boots %d G6 defense in [5,9] (got %d)" % [b_id, g6_def])
+	# IMP-F048: DELTA_CDR sign matches badge/set convention ("재사용 -8%")
+	var rng2 := RandomNumberGenerator.new()
+	rng2.seed = 4848
+	var item92 := Loot.describe(Loot.weapon(901, 92, 1, rng2))
+	var cmp92 := Equipment.compare_text(item92, {"weapon": {}, "armor": {}, "shield": {}, "boots": {}, "helmet": {}, "ring": {}, "necklace": {}}, Equipment.Growth.fresh("warrior"))
+	check(cmp92.contains("재사용 -8%"), "IMP-F048 item_092 compare text uses negative CDR sign: " + cmp92)
+	# IMP-F050: All 16 new weapon shapes registered in GEAR_PROFILES & multipliers <= 1.29
+	var MoveBook = preload("res://data/combat_moves.gd")
+	for wid in [90,94,96,98,102,103,106,110,112,114,118,121,125,128,132,133]:
+		var shape := str(Loot.catalog(wid).visual.shape)
+		check(MoveBook.GEAR_PROFILES.has(shape), "IMP-F050 GEAR_PROFILES contains " + shape)
+		check(not Loot.catalog(wid).get("modifiers", {}).has("atk"), "IMP-F050 no double-stack atk modifier on %d" % wid)
+		check(float(Loot.BLUEPRINTS[wid][1]) <= 1.291, "IMP-F050 weapon %d mult <= 1.29" % wid)
+	# IMP-F055: REGIONAL_DESIGNS artifact==false, ARTIFACT_DESIGNS artifact==true, R2 drop weight & price hierarchy
+	for r_idx in Loot.REGIONAL_DESIGNS.size():
+		for d_id: int in Loot.REGIONAL_DESIGNS[r_idx]:
+			check(not bool(Loot.catalog(d_id).artifact), "IMP-F055 regional design %d has artifact=false" % d_id)
+		for a_id: int in Loot.ARTIFACT_DESIGNS[r_idx]:
+			check(bool(Loot.catalog(a_id).artifact), "IMP-F055 artifact design %d has artifact=true" % a_id)
+	var r2_weights := Loot.drop_weights(2, "2:district_6")
+	check(int(r2_weights[112]) > int(r2_weights[106]), "IMP-F055 R2 drop weight prefers regional 112 (%d) over artifact 106 (%d)" % [int(r2_weights[112]), int(r2_weights[106])])
+	check(Equipment._offer_price(106, false) > Equipment._offer_price(112, false), "IMP-F055 artifact 106 price (%d) > regional 112 (%d)" % [Equipment._offer_price(106, false), Equipment._offer_price(112, false)])
+	# IMP-F057: heavy armor 99 defense > cloth armor 122 defense at G6
+	var def99 := int(Loot._stat_values(99, Loot.ATTACK_MAX[6], 16).get("defense", 0))
+	var def122 := int(Loot._stat_values(122, Loot.ATTACK_MAX[6], 16).get("defense", 0))
+	check(def99 > def122, "IMP-F057 heavy armor 99 G6 defense (%d) > cloth armor 122 (%d)" % [def99, def122])

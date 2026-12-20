@@ -51,7 +51,7 @@ func _catalog() -> void:
 				and not generated.next_stat_text.is_empty(), "localized item %d grade %d" % [design,grade])
 	var legacy_traveler := {"available":true,"region":4,"sold":true,"price":18}
 	var legacy_stock := Equipment.offers("traveler", legacy_traveler)
-	check(legacy_stock.size() == 12 and legacy_stock[0].sold and not legacy_stock[1].sold and not legacy_stock[2].sold,
+	check(legacy_stock.size() == Loot.REGIONAL_DESIGNS[4].size() + 1 and legacy_stock[0].sold and not legacy_stock[1].sold and not legacy_stock[2].sold,
 		"schema-1 traveler preserves previously sold regional sword")
 
 func _affinity() -> void:
@@ -138,7 +138,7 @@ func _shop_and_swap() -> void:
 	game._data.traveler = {"available":true,"sold":false,"region":2,"price":18}
 	ui = game.ui_state()
 	var goods: Array = ui.offers.traveler
-	check(goods.size() == 12 and goods[0].design == 3 and goods[0].price > Equipment.sell_price(int(goods[0].grade)), "regional sword keeps monotonic price")
+	check(goods.size() == Loot.REGIONAL_DESIGNS[2].size() + 1 and goods[0].design == 3 and goods[0].price > Equipment.sell_price(int(goods[0].grade)), "regional sword keeps monotonic price")
 	var custom: Dictionary = goods[1]
 	var money: int = game._data.coins
 	check(game.act("buy", {"vendor":"traveler","design":custom.design}) and game._data.coins == money-custom.price,

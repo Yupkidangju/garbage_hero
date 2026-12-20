@@ -1,0 +1,27 @@
+{
+	"action_signals": {
+		"hit": 930,
+		"hook": 10,
+		"hurt": 203,
+		"slam": 6,
+		"spin": 6,
+		"swing1": 167,
+		"swing2": 36
+	},
+	"assets_valid": true,
+	"debug_build": false,
+	"difficulty_rank": 3,
+	"editor_binary": false,
+	"frames": 12933,
+	"gpu": "AMD Radeon 780M Graphics",
+	"max_actors": 41,
+	"median_ms": 8.984,
+	"min_actors": 41,
+	"p95_ms": 15.452,
+	"p99_ms": 19.095,
+	"renderer": "forward_plus",
+	"sample_s": 120.0,
+	"size": "(1920, 1080)",
+	"version": "0.6.0",
+	"warmup_s": 30.0
+}

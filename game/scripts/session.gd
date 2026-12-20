@@ -11,6 +11,10 @@ const FieldServices = preload("res://data/field_services.gd")
 const Quests = preload("res://data/quest_book.gd")
 const Difficulty = preload("res://data/difficulty_rules.gd")
 const Potions = preload("res://data/potions.gd")
+const StatusEffects = preload("res://data/status_effects.gd")
+const InnRules = preload("res://data/inn_rules.gd")
+const FogOfWar = preload("res://scripts/world/fog_of_war.gd")
+const FieldLayout = preload("res://scripts/world/field_layout.gd")
 const MAP_TEXT: Translation = preload("res://data/map_ko.tres")
 const BAG_SIZE = Equipment.BAG_CAPACITY
 const CHEST_SIZE = 120
@@ -25,6 +29,100 @@ var service_query: Callable
 var potion_user: Callable
 var _treating := false
 var _potion_seconds := 0.0
+var _consumable_cooldowns: Dictionary = {}
+var _inn_buff := ""
+
+static func _fresh_waypoints() -> Dictionary:
+	var out := {}
+	for r in Difficulty.REGION_COUNT:
+		out[str(r)] = ["%d:wp_entry" % r]
+	return out
+
+static func _fresh_fog() -> Dictionary:
+	var out := {}
+	for r in Difficulty.REGION_COUNT:
+		out[str(r)] = PackedByteArray()
+	return out
+
+static func _ensure_v5_fields(data: Dictionary) -> void:
+	if not data.has("inn_buff") or not (data.inn_buff is String) or (data.inn_buff != "" and not InnRules.valid_buff(data.inn_buff)):
+		data.inn_buff = ""
+	if not data.has("waypoints") or not (data.waypoints is Dictionary):
+		data.waypoints = _fresh_waypoints()
+	for r in Difficulty.REGION_COUNT:
+		var rk := str(r)
+		var entry_id := "%d:wp_entry" % r
+		if not data.waypoints.has(rk) or not (data.waypoints[rk] is Array):
+			data.waypoints[rk] = [entry_id]
+		elif not data.waypoints[rk].has(entry_id):
+			data.waypoints[rk].insert(0, entry_id)
+	if not data.has("fog_of_war") or not (data.fog_of_war is Dictionary):
+		data.fog_of_war = _fresh_fog()
+	for r in Difficulty.REGION_COUNT:
+		var rk := str(r)
+		if not data.fog_of_war.has(rk) or not (data.fog_of_war[rk] is PackedByteArray):
+			data.fog_of_war[rk] = PackedByteArray()
+		else:
+			var sz: int = (data.fog_of_war[rk] as PackedByteArray).size()
+			if sz != 0 and sz != FogOfWar.BYTE_COUNT:
+				data.fog_of_war[rk] = PackedByteArray()
+
+func active_waypoints(region: int) -> Array[String]:
+	var out: Array[String] = []
+	if region < 0 or region >= Difficulty.REGION_COUNT:
+		return out
+	var entry_id := "%d:wp_entry" % region
+	var raw: Array = _data.get("waypoints", {}).get(str(region), [entry_id])
+	for wp in raw:
+		if wp is String and FieldLayout.valid_waypoint(region, wp) and not out.has(wp):
+			out.append(wp)
+	if not out.has(entry_id):
+		out.insert(0, entry_id)
+	return out
+
+func activate_waypoint(region: int, wp_id: String, fog_data := PackedByteArray()) -> bool:
+	if _data.is_empty() or _slot == null or _slot.unreadable:
+		return false
+	if region < 0 or region >= Difficulty.REGION_COUNT or not FieldLayout.valid_waypoint(region, wp_id):
+		return false
+	var rk := str(region)
+	var cur := active_waypoints(region)
+	var fog_valid := fog_data.size() == FogOfWar.BYTE_COUNT
+	var prev_fog: Variant = _data.get("fog_of_war", {}).get(rk, PackedByteArray())
+	var fog_changed: bool = fog_valid and (not (prev_fog is PackedByteArray) or fog_data != (prev_fog as PackedByteArray))
+	if cur.has(wp_id) and not fog_changed:
+		return true
+	var next := _begin()
+	_ensure_v5_fields(next)
+	if not (next.waypoints[rk] as Array).has(wp_id):
+		(next.waypoints[rk] as Array).append(wp_id)
+	if fog_valid:
+		next.fog_of_war[rk] = fog_data.duplicate()
+	return _commit(next)
+
+func fog_bytes(region: int) -> PackedByteArray:
+	if _data.is_empty() or region < 0 or region >= Difficulty.REGION_COUNT:
+		return PackedByteArray()
+	var raw: Variant = _data.get("fog_of_war", {}).get(str(region), PackedByteArray())
+	if raw is PackedByteArray and (raw.size() == 0 or raw.size() == FogOfWar.BYTE_COUNT):
+		return raw.duplicate()
+	return PackedByteArray()
+
+func save_fog(region: int, bytes: PackedByteArray) -> bool:
+	if _data.is_empty() or _slot == null or _slot.unreadable:
+		return false
+	if region < 0 or region >= Difficulty.REGION_COUNT:
+		return false
+	if bytes.size() != 0 and bytes.size() != FogOfWar.BYTE_COUNT:
+		return false
+	var rk := str(region)
+	var existing: Variant = _data.get("fog_of_war", {}).get(rk, PackedByteArray())
+	if existing is PackedByteArray and existing == bytes:
+		return true
+	var next := _begin()
+	_ensure_v5_fields(next)
+	next.fog_of_war[rk] = bytes.duplicate()
+	return _commit(next)
 
 func service_at(id: String) -> bool:
 	if not service_query.is_valid() or _data.is_empty():
@@ -33,7 +131,16 @@ func service_at(id: String) -> bool:
 	if context.get("id", "") != id:
 		return false
 	var route: int = _data.active_route
-	return (route >= 0 and context.get("route", -1) == route) if id in ["field_merchant","healer"] else route < 0
+	return (route >= 0 and context.get("route", -1) == route) if id in ["field_merchant","healer","waypoint"] else route < 0
+
+func can_map_travel() -> bool:
+	if not service_query.is_valid() or _data.is_empty():
+		return false
+	var route: int = _data.active_route
+	if route < 0:
+		return false
+	var context: Dictionary = service_query.call()
+	return context.get("route", -1) == route and bool(context.get("map_travel_ok", false))
 
 func discover_field_merchant() -> bool:
 	if _data.is_empty() or _data.active_route < 0 or not _data.has("field_merchant"):
@@ -66,6 +173,9 @@ func _new_slot(job: String = "warrior", initial_difficulty: int = 0) -> Dictiona
 		"traveler_visits":0, "traveler":{"available":false,"sold":false,"region":-1}, "rng":seeds, "normal_receipts":{}}
 	Quests.initialize(data)
 	Potions.initialize(data)
+	data["inn_buff"] = ""
+	data["waypoints"] = _fresh_waypoints()
+	data["fog_of_war"] = _fresh_fog()
 	return data
 
 func start_slot(folder: String = "user://save", mode := "auto", job := "warrior", expected_seq := -1,
@@ -75,6 +185,8 @@ func start_slot(folder: String = "user://save", mode := "auto", job := "warrior"
 	_slot = Slot.new(folder)
 	_data = _slot.load_slot()
 	_potion_seconds = 0.0
+	_consumable_cooldowns = {}
+	_inn_buff = ""
 	_last_merge = {}
 	last_error = ""
 	if _slot.unreadable:
@@ -90,18 +202,24 @@ func start_slot(folder: String = "user://save", mode := "auto", job := "warrior"
 		candidate.seq = int(_data.get("seq", 0))
 		return _commit(candidate)
 	var restored: bool = _slot.recovered
-	var migrated: bool = _data.schema < Slot.SCHEMA
-	if _data.schema == 1:
+	var old_schema: int = int(_data.schema)
+	var migrated: bool = old_schema < Slot.SCHEMA
+	if old_schema == 1:
 		_data.progression = Growth.from_legacy(_data.first_merge, _data.routes[0].cleared)
 		_data.gear_slots = {}
-	if migrated:
+	if old_schema < 4:
 		Growth.migrate_class(_data.progression, job)
 		_data.tutorial_design = 0
 		Quests.initialize(_data)
 		if not _data.has("cache_cycles"):
 			_data.cache_cycles = {}
-		_data.schema = Slot.SCHEMA
 	var added_difficulties := _expand_difficulties()
+	if old_schema < 5:
+		Growth.migrate_v5(_data.progression)
+		Potions.migrate_v5(_data)
+		_ensure_v5_fields(_data)
+		_data.schema = Slot.SCHEMA
+	_inn_buff = str(_data.get("inn_buff", ""))
 	var normalized: bool = Growth.normalize_legacy(_data.progression)
 	if _data.active_route < 0 and not migrated:
 		_prune_receipts(_data)
@@ -211,8 +329,11 @@ func ui_state() -> Dictionary:
 	var equipment: Dictionary = Equipment.slots(_data)
 	return {"coins":_data.coins, "bag":bag, "chest":chest, "equipped":Loot.describe(_data.equipped),
 		"potion":Potions.view(_data),
+		"consumables":Potions.consumables_view(_data, _consumable_cooldowns),
 		"equipment":equipment, "progression":Growth.describe(_data.progression),
-		"stats":Growth.stats(_data.progression, Equipment.bonuses(_data)),
+		"stats":InnRules.apply_stats(Growth.stats(_data.progression, Equipment.bonuses(_data)), _inn_buff),
+		"inn_buff":InnRules.describe(_inn_buff),
+		"active_waypoints":_data.get("waypoints", {}).duplicate(true),
 		"offers":{"shop":Equipment.offers("shop", _data.traveler, _data), "traveler":Equipment.offers("traveler", _data.traveler, _data),
 			"field_merchant":Equipment.offers("traveler", _data.get("field_merchant", {}), _data)},
 		"field_merchant":_data.get("field_merchant", {}).duplicate(true),
@@ -275,7 +396,7 @@ func _accept_normal(data: Dictionary, spawn_id: String) -> bool:
 
 func record_kill(region: int, difficulty: int, kind: String, spawn_id: String, pos: Vector3, context: Dictionary = {}) -> bool:
 	var index := _route(region, difficulty)
-	if _data.is_empty() or index < 0 or index != _data.active_route or spawn_id.is_empty() or not pos.is_finite():
+	if _data.is_empty() or _slot == null or _slot.unreadable or index < 0 or index != _data.active_route or spawn_id.is_empty() or not pos.is_finite():
 		return false
 	var before: Dictionary = _data.routes[index]
 	if kind != "normal" and (kind not in ["mini", "boss"] or before.phase != kind or spawn_id != _boss_id(index, before)):
@@ -287,23 +408,30 @@ func record_kill(region: int, difficulty: int, kind: String, spawn_id: String, p
 	var grade_bonus := 0
 	var draws := 0
 	var elite := kind == "normal" and is_same(context.get("elite", false), true)
+	var is_named := kind == "normal" and is_same(context.get("named", false), true)
+	var is_escort := kind == "normal" and is_same(context.get("boss_escort", false), true)
 	var coin_mult: float = Difficulty.COIN_MULTIPLIERS[difficulty]
 	match kind:
 		"normal":
 			if not _accept_normal(next, spawn_id):
 				return false
 			Quests.Repeat.kill(next, region, int(context.get("species", -1)), str(context.get("kill_district", "")))
-			next.coins += roundi((3 if elite else 1) * coin_mult)
-			var loot_level: int = level + Difficulty.GRADE_LEVEL_BONUS[difficulty]
-			draws = 1 if elite or rng.randf() < 0.22 + 0.0025 * (loot_level - 1) else 0
+			if is_named:
+				next.coins += roundi(6 * coin_mult)
+				draws = 1
+				grade_bonus = 4
+			else:
+				next.coins += roundi((3 if elite else 1) * coin_mult)
+				var loot_level: int = level + Difficulty.GRADE_LEVEL_BONUS[difficulty]
+				draws = 1 if elite or rng.randf() < 0.22 + 0.0025 * (loot_level - 1) else 0
 			if region == 0:
 				next.forest_kills += 1
 				if next.bonus_stage < 3 and next.forest_kills >= (next.bonus_stage + 1) * 3:
 					next.bonus_stage += 1
 					_ground_item(next, route, int(next.get("tutorial_design", 0)), 0, pos, rng)
-			if route.phase == "hunt":
-				route.trace += 1
-				if route.trace == 12:
+			if route.phase == "hunt" and not is_escort:
+				route.trace = mini(12, route.trace + (2 if is_named else 1))
+				if route.trace >= 12:
 					route.trace = 0
 					route.phase = "mini"
 		"mini":
@@ -329,9 +457,10 @@ func record_kill(region: int, difficulty: int, kind: String, spawn_id: String, p
 			route.trace = 0
 			route.minis = 0
 			route.rest = 30
-	var levels: int = Growth.gain(next.progression, level, kind, difficulty)
-	if elite:
-		levels += Growth.gain(next.progression, level, kind, difficulty)
+	var xp_mult: float = InnRules.xp_multiplier(_inn_buff)
+	var levels: int = Growth.gain(next.progression, level, "mini" if is_named else kind, difficulty, xp_mult)
+	if elite and not is_named:
+		levels += Growth.gain(next.progression, level, kind, difficulty, xp_mult)
 	if levels > 0:
 		_messages.append(Growth.level_notice(next.progression, levels))
 	for i in draws:
@@ -339,8 +468,32 @@ func record_kill(region: int, difficulty: int, kind: String, spawn_id: String, p
 		var grade := Loot.field_grade(region, difficulty, grade_bonus, rng)
 		var offset := Vector3(0.35, 0, 0) if i == 1 else Vector3.ZERO
 		_ground_item(next, route, design, grade, pos + offset, rng)
-	Potions.maybe_drop(next, route, kind, pos)
+	Potions.maybe_drop(next, route, "mini" if is_named else kind, pos)
 	next.rng.loot = rng.state
+	return _commit(next)
+
+func record_wave_clear(region: int, difficulty: int, wave_id: String, pos: Vector3, district: String = "") -> bool:
+	var index := _route(region, difficulty)
+	if _data.is_empty() or _slot == null or _slot.unreadable or index < 0 or index != _data.active_route or not (wave_id is String) or wave_id.is_empty() or not pos.is_finite():
+		return false
+	var next := _begin()
+	if not _accept_normal(next, "wave:" + wave_id):
+		return false
+	var route: Dictionary = next.routes[index]
+	var rng := _stream(next, "loot")
+	var level := Difficulty.region_level(region)
+	var coin_mult: float = Difficulty.COIN_MULTIPLIERS[difficulty]
+	next.coins += roundi(4 * coin_mult)
+	var xp_mult: float = InnRules.xp_multiplier(_inn_buff)
+	var levels: int = Growth.gain(next.progression, level, "normal", difficulty, xp_mult)
+	levels += Growth.gain(next.progression, level, "normal", difficulty, xp_mult)
+	if levels > 0:
+		_messages.append(Growth.level_notice(next.progression, levels))
+	var design: int = Loot.draw_design(region, rng, district)
+	var grade := Loot.field_grade(region, difficulty, 2, rng)
+	_ground_item(next, route, design, grade, pos, rng)
+	next.rng.loot = rng.state
+	_messages.append(tr("FIELD_WAVE_CLEAR"))
 	return _commit(next)
 
 func open_cache(region: int, difficulty: int, key: String, pos: Vector3) -> bool:
@@ -431,6 +584,8 @@ func act(action: String, args: Dictionary = {}) -> bool:
 	var town: bool = _data.active_route < 0
 	if not town and action in ["store","withdraw","claim","depart"]:
 		return _fail("UNAVAILABLE")
+	if action in ["store","withdraw"] and service_query.is_valid() and not service_at("chest"):
+		return _fail("UNAVAILABLE")
 	if not town and action in ["sell","buy"] and not service_at("field_merchant"):
 		return _fail("UNAVAILABLE")
 	if action == "buy":
@@ -443,8 +598,21 @@ func act(action: String, args: Dictionary = {}) -> bool:
 		return _fail("UNAVAILABLE")
 	if action == "heal":
 		return _treat_at_camp()
+	if action == "inn_rest":
+		return _rest_at_inn()
+	if action == "inn_buff":
+		var raw_buff: Variant = args.get("buff", null)
+		if not (raw_buff is String):
+			return _fail("UNAVAILABLE")
+		return _buy_inn_buff(raw_buff as String)
 	if action in ["drink_potion", "use_potion_slot"]:
 		return _drink_potion(action == "use_potion_slot")
+	if action == "buy_consumable":
+		return _buy_consumable(args)
+	if action == "assign_consumable":
+		return _assign_consumable(args)
+	if action == "use_consumable":
+		return _use_consumable(args)
 	var next := _begin()
 	var id := int(args.get("id", -1))
 	var idx := _find(next.bag, id)
@@ -481,6 +649,7 @@ func act(action: String, args: Dictionary = {}) -> bool:
 			if town:
 				return true
 			next.active_route = -1
+			next.inn_buff = ""
 			next.erase("field_merchant")
 			if not bool(args.get("preserve_receipts", false)):
 				_prune_receipts(next)
@@ -574,7 +743,10 @@ func act(action: String, args: Dictionary = {}) -> bool:
 				return _fail(error)
 			_auto_merge(next)
 		"buy_potion":
-			var vendor := str(args.get("vendor", ""))
+			var raw_vendor: Variant = args.get("vendor", null)
+			if not (raw_vendor is String):
+				return _fail("UNAVAILABLE")
+			var vendor := raw_vendor as String
 			if vendor not in ["shop", "field_merchant"] or not service_at(vendor):
 				return _fail("UNAVAILABLE")
 			if next.potions.count >= Potions.CAPACITY:
@@ -589,7 +761,14 @@ func act(action: String, args: Dictionary = {}) -> bool:
 				return false
 			if next.potions.assigned == args.assigned:
 				return true
-			next.potions.assigned = args.assigned
+			if args.assigned:
+				Potions.assign_slot(next, 0, "hp_potion")
+			else:
+				var idx_hp: int = Potions.slots_of(next).find("hp_potion")
+				if idx_hp >= 0:
+					Potions.assign_slot(next, idx_hp, "")
+				else:
+					next.potions.assigned = false
 		"accept_quest", "claim":
 			if not town or not service_at("elder") or not args.get("quest") is int:
 				return _fail("UNAVAILABLE")
@@ -597,10 +776,10 @@ func act(action: String, args: Dictionary = {}) -> bool:
 			if not success:
 				return _fail("UNAVAILABLE")
 		"allocate_stat":
-			if not Growth.allocate(next.progression, str(args.get("stat", ""))):
+			if not (args.get("stat", null) is String) or not Growth.allocate(next.progression, args.stat):
 				return _refuse(Growth.caption("INVALID_STAT"))
 		"learn_skill":
-			if not Growth.learn(next.progression, str(args.get("skill", ""))):
+			if not (args.get("skill", null) is String) or not Growth.learn(next.progression, args.skill):
 				return _refuse(Growth.caption("INVALID_SKILL"))
 		"equip_skill":
 			if not args.get("slot") is int or not args.get("skill") is String or not Growth.equip(next.progression, args.slot, args.skill):
@@ -609,13 +788,190 @@ func act(action: String, args: Dictionary = {}) -> bool:
 			return false
 	if next.bag.size() > BAG_SIZE:
 		return _fail("BAG_FULL")
-	return _commit(next)
+	var returning_from_field := action == "return" and not town
+	var prev_buff := _inn_buff
+	if returning_from_field:
+		_inn_buff = ""
+	var saved := _commit(next)
+	if returning_from_field and not saved:
+		_inn_buff = prev_buff
+	return saved
 
-func potion_cooldown() -> float:
-	return _potion_seconds
+func consumables_view() -> Dictionary:
+	return Potions.consumables_view(_data, _consumable_cooldowns)
+
+func potion_cooldown(item_id: String = "hp_potion") -> float:
+	if item_id == "hp_potion":
+		return _potion_seconds
+	return maxf(0.0, float(_consumable_cooldowns.get(item_id, 0.0)))
 
 func tick_potion_cooldown(delta: float) -> void:
-	_potion_seconds = maxf(0.0, _potion_seconds - maxf(0.0, delta))
+	var dt := maxf(0.0, delta)
+	_potion_seconds = maxf(0.0, _potion_seconds - dt)
+	_consumable_cooldowns["hp_potion"] = _potion_seconds
+	for id: String in Potions.EXTRA_IDS:
+		if _consumable_cooldowns.has(id):
+			var rem := maxf(0.0, float(_consumable_cooldowns[id]) - dt)
+			if rem <= 0.0:
+				_consumable_cooldowns.erase(id)
+			else:
+				_consumable_cooldowns[id] = rem
+
+func _buy_consumable(args: Dictionary) -> bool:
+	var raw_vendor: Variant = args.get("vendor", null)
+	var raw_item: Variant = args.get("item", null)
+	if not (raw_vendor is String) or not (raw_item is String):
+		return _fail("UNAVAILABLE")
+	var vendor := raw_vendor as String
+	var item_id := raw_item as String
+	if vendor not in ["shop", "field_merchant"] or not service_at(vendor) or not Potions.valid_id(item_id):
+		return _fail("UNAVAILABLE")
+	var price := Potions.price_of(item_id)
+	var count := Potions.count_of(_data, item_id)
+	if count >= Potions.CAPACITY:
+		return _refuse(Potions.caption("FULL") if item_id == "hp_potion" else Potions.caption("FULL_ITEM") % Potions.caption(str(Potions.DEFS[item_id].name_key)))
+	if int(_data.coins) < price:
+		return _fail("LOW_COINS")
+	var next := _begin()
+	next.coins -= price
+	Potions.set_count(next, item_id, count + 1)
+	_messages.append(Potions.caption("BOUGHT") if item_id == "hp_potion" else Potions.caption("BOUGHT_ITEM") % Potions.caption(str(Potions.DEFS[item_id].name_key)))
+	return _commit(next)
+
+func _assign_consumable(args: Dictionary) -> bool:
+	var raw_slot: Variant = args.get("slot", null)
+	var raw_item: Variant = args.get("item", null)
+	if not (raw_slot is int) or not (raw_item is String):
+		return false
+	var slot_idx := raw_slot as int
+	var item_id := raw_item as String
+	if slot_idx < 0 or slot_idx >= Potions.SLOT_COUNT or (item_id != "" and not Potions.valid_id(item_id)):
+		return false
+	var next := _begin()
+	if not Potions.assign_slot(next, slot_idx, item_id):
+		return false
+	return _commit(next)
+
+func _use_consumable(args: Dictionary) -> bool:
+	var item_id := ""
+	var from_slot := false
+	if args.has("slot"):
+		var raw_slot: Variant = args.get("slot", null)
+		if not (raw_slot is int):
+			return _fail("UNAVAILABLE")
+		var slot_idx := raw_slot as int
+		if slot_idx < 0 or slot_idx >= Potions.SLOT_COUNT:
+			return _fail("UNAVAILABLE")
+		var slots := Potions.slots_of(_data)
+		item_id = slots[slot_idx]
+		from_slot = true
+		if item_id.is_empty():
+			return _refuse(Potions.caption("UNASSIGNED_SLOT") % (slot_idx + 1))
+	elif args.has("item"):
+		var raw_item: Variant = args.get("item", null)
+		if not (raw_item is String):
+			return _fail("UNAVAILABLE")
+		item_id = raw_item as String
+	else:
+		return _fail("UNAVAILABLE")
+	if not Potions.valid_id(item_id):
+		return _fail("UNAVAILABLE")
+	if item_id == "hp_potion":
+		return _drink_potion(from_slot)
+	if not potion_user.is_valid():
+		return _fail("UNAVAILABLE")
+	var hero: Variant = potion_user.call()
+	if not is_instance_valid(hero) or hero.hp <= 0 or hero.preview_mode:
+		return _fail("UNAVAILABLE")
+	var def: Dictionary = Potions.DEFS[item_id]
+	var label := Potions.caption(str(def.name_key))
+	if Potions.count_of(_data, item_id) <= 0:
+		return _refuse(Potions.caption("EMPTY_ITEM") % label)
+	if float(_consumable_cooldowns.get(item_id, 0.0)) > 0.0:
+		return _refuse(Potions.caption("COOLDOWN_ITEM") % label)
+	var context: Dictionary = service_query.call() if service_query.is_valid() else {}
+	var next := _begin()
+	var prev_cd := float(_consumable_cooldowns.get(item_id, 0.0))
+	var prev_buff := _inn_buff
+	var cd := float(def.cooldown)
+	match item_id:
+		"mp_potion":
+			var mp_gain := mini(Potions.mp_recovery(int(hero.max_mp)), int(hero.max_mp) - floori(float(hero.mp)))
+			if mp_gain <= 0:
+				return _refuse(Potions.caption("FULL_MP"))
+			Potions.set_count(next, item_id, Potions.count_of(next, item_id) - 1)
+			_messages.append(Potions.caption("DRANK_MP") % mp_gain)
+			_consumable_cooldowns[item_id] = cd
+			if not _commit(next):
+				_consumable_cooldowns[item_id] = prev_cd
+				return false
+			if hero.has_method("restore_mp"):
+				hero.restore_mp(mp_gain)
+			return true
+		"atk_elixir", "swift_elixir", "guard_elixir":
+			if int(_data.active_route) < 0:
+				return _refuse(Potions.caption("ELIXIR_TOWN"))
+			if service_query.is_valid() and (context.is_empty() or int(context.get("route", -1)) != int(_data.active_route)):
+				return _fail("UNAVAILABLE")
+			var elixir_id := str(def.elixir)
+			Potions.set_count(next, item_id, Potions.count_of(next, item_id) - 1)
+			_messages.append(Potions.caption("USED_ELIXIR") % label)
+			_consumable_cooldowns[item_id] = cd
+			if not _commit(next):
+				_consumable_cooldowns[item_id] = prev_cd
+				return false
+			if hero.has_method("apply_elixir"):
+				hero.apply_elixir(elixir_id)
+			return true
+		"return_scroll":
+			if int(_data.active_route) < 0:
+				return _refuse(Potions.caption("SCROLL_TOWN"))
+			if not service_query.is_valid() or context.is_empty() or int(context.get("route", -1)) != int(_data.active_route):
+				return _fail("UNAVAILABLE")
+			if bool(context.get("in_combat", true)):
+				return _refuse(Potions.caption("SCROLL_COMBAT"))
+			var route_idx := int(_data.active_route)
+			if args.has("fog_bytes"):
+				var raw_fog: Variant = args.get("fog_bytes")
+				if not (raw_fog is PackedByteArray):
+					return _fail("UNAVAILABLE")
+				var fbytes := raw_fog as PackedByteArray
+				if fbytes.size() != 0 and fbytes.size() != FogOfWar.BYTE_COUNT:
+					return _fail("UNAVAILABLE")
+				if fbytes.size() == FogOfWar.BYTE_COUNT:
+					if not next.has("fog_of_war") or not (next.fog_of_war is Dictionary):
+						next.fog_of_war = _fresh_fog()
+					next.fog_of_war[str(route_idx % Difficulty.REGION_COUNT)] = fbytes.duplicate()
+			if args.has("rest_ticks"):
+				var raw_rest: Variant = args.get("rest_ticks")
+				if not (raw_rest is int) or int(raw_rest) < 0:
+					return _fail("UNAVAILABLE")
+				var r_ticks := int(raw_rest)
+				if r_ticks > 0:
+					var route: Dictionary = next.routes[route_idx]
+					if route.phase == "rest":
+						route.rest = maxi(0, int(route.rest) - r_ticks)
+						if int(route.rest) == 0:
+							route.phase = "hunt"
+			Potions.set_count(next, item_id, Potions.count_of(next, item_id) - 1)
+			next.active_route = -1
+			next.inn_buff = ""
+			next.erase("field_merchant")
+			_prune_receipts(next)
+			if next.pending_traveler >= 0:
+				var visit_count: int = int(next.get("traveler_visits", 0)) + 1
+				next.traveler_visits = visit_count
+				next.traveler = {"available": true, "sold": false, "region": next.pending_traveler, "visit": visit_count}
+				next.pending_traveler = -1
+			_inn_buff = ""
+			_messages.append(Potions.caption("USED_SCROLL"))
+			_consumable_cooldowns[item_id] = cd
+			if not _commit(next):
+				_consumable_cooldowns[item_id] = prev_cd
+				_inn_buff = prev_buff
+				return false
+			return true
+	return false
 
 func _drink_potion(from_slot: bool) -> bool:
 	if not potion_user.is_valid():
@@ -629,7 +985,9 @@ func _drink_potion(from_slot: bool) -> bool:
 		return _refuse(Potions.caption("EMPTY"))
 	if _potion_seconds > 0.0:
 		return _refuse(Potions.caption("COOLDOWN"))
-	var recovery := mini(Potions.recovery(hero.max_hp), hero.max_hp - hero.hp)
+	var h_mult := StatusEffects.heal_mult(hero.statuses) if hero.get("statuses") is Dictionary else 1.0
+	var eff_rec := maxi(1, roundi(float(Potions.recovery(hero.max_hp)) * h_mult))
+	var recovery := mini(eff_rec, hero.max_hp - hero.hp)
 	if recovery <= 0:
 		return _refuse(Potions.caption("FULL_HP"))
 	var next := _begin()
@@ -637,10 +995,12 @@ func _drink_potion(from_slot: bool) -> bool:
 	_messages.append(Potions.caption("DRANK") % recovery)
 	# 생긴 변경 신호가 소비를 다시 호출해도 같은 물약을 중복 사용할 수 없다.
 	_potion_seconds = Potions.COOLDOWN
+	_consumable_cooldowns["hp_potion"] = _potion_seconds
 	if not _commit(next):
 		_potion_seconds = 0.0
+		_consumable_cooldowns["hp_potion"] = 0.0
 		return false
-	hero.heal(recovery)
+	hero.heal(recovery, false)
 	return true
 
 func _treat_at_camp() -> bool:
@@ -660,7 +1020,58 @@ func _treat_at_camp() -> bool:
 	_treating = true
 	var saved := _commit(next)
 	if saved:
-		hero.heal(hero.max_hp)
+		hero.heal(hero.max_hp, false)
+	_treating = false
+	return saved
+
+func _rest_at_inn() -> bool:
+	if _treating or _data.active_route >= 0 or not service_at("inn"):
+		return _fail("UNAVAILABLE")
+	var context: Dictionary = service_query.call()
+	var hero: Variant = context.get("hero")
+	if not is_instance_valid(hero) or hero.hp <= 0:
+		return _fail("UNAVAILABLE")
+	if hero.hp >= hero.max_hp and floori(hero.mp) >= hero.max_mp:
+		return _fail("UNAVAILABLE")
+	var price := InnRules.REST_COST
+	if _data.coins < price:
+		return _fail("LOW_COINS")
+	var next := _begin()
+	next.coins -= price
+	_messages.append(preload("res://data/hud_ko.tres").get_message("inn_rest_done"))
+	_treating = true
+	var saved := _commit(next)
+	if saved:
+		hero.restore_full()
+	_treating = false
+	return saved
+
+func _buy_inn_buff(buff_id: String) -> bool:
+	if _treating or _data.active_route >= 0 or not service_at("inn") or not InnRules.valid_buff(buff_id):
+		return _fail("UNAVAILABLE")
+	if buff_id == _inn_buff:
+		return _fail("UNAVAILABLE")
+	var context: Dictionary = service_query.call()
+	var hero: Variant = context.get("hero")
+	if not is_instance_valid(hero) or hero.hp <= 0:
+		return _fail("UNAVAILABLE")
+	var price := InnRules.cost(buff_id)
+	if _data.coins < price:
+		return _fail("LOW_COINS")
+	var next := _begin()
+	next.coins -= price
+	var hud_text: Translation = preload("res://data/hud_ko.tres")
+	var prev_buff := _inn_buff
+	var prev_max_hp: int = int(hero.max_hp)
+	_inn_buff = buff_id
+	next.inn_buff = buff_id
+	_messages.append(hud_text.get_message("inn_buff_notice") % hud_text.get_message("inn_buff_" + buff_id))
+	_treating = true
+	var saved := _commit(next)
+	if not saved:
+		_inn_buff = prev_buff
+	elif buff_id == "stamina" and is_instance_valid(hero) and hero.max_hp > prev_max_hp:
+		hero.heal(hero.max_hp - prev_max_hp)
 	_treating = false
 	return saved
 

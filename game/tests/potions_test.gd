@@ -105,6 +105,7 @@ func _test_save_shape() -> void:
 	var normal := older.duplicate(true)
 	normal.seq = 14
 	normal.potions = {"count":17, "assigned":false, "rng":175502803256928504}
+	normal.consumables.slots = ["", "mp_potion", ""]
 	normal.coins = 321
 	normal.routes[0].trace = 8
 	normal.routes[0].potion_drops = [{"id":normal.next_id, "pos":Vector3.ONE}]
@@ -150,6 +151,7 @@ func _test_save_shape() -> void:
 	var repaired := normal.duplicate(true)
 	repaired.seq = 15
 	repaired.potions.assigned = true
+	repaired.consumables.slots = ["hp_potion", "mp_potion", ""]
 	var refreshed := Slot.new(folder)
 	var restarted := refreshed.load_slot()
 	print("F037 repaired seq=",restarted.get("seq",-1)," recovered=",refreshed.recovered,

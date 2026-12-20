@@ -8,6 +8,7 @@ signal celebrated(kind: String)
 const S = preload("res://scripts/hud_style.gd")
 const Art = preload("res://scripts/hud_art.gd")
 const AreaMap = preload("res://scripts/area_map.gd")
+const Minimap = preload("res://scripts/minimap.gd")
 const TravelStamp = preload("res://scripts/hud_travel_stamp.gd")
 const Preferences = preload("res://scripts/hud_settings.gd")
 const GrowthMenu = preload("res://scripts/hud_growth.gd")
@@ -21,16 +22,19 @@ const Shell = preload("res://scripts/hud_shell.gd")
 const Catalog = preload("res://scripts/hud_catalog.gd")
 const Monsters = preload("res://data/monsters.gd")
 const Difficulty = preload("res://data/difficulty_rules.gd")
+const InnRules = preload("res://data/inn_rules.gd")
 const ITEM_FILTERS = ["all","sword","bow","mace","staff","spear","armor","shield","boots","helmet","ring","necklace"]
 
 var info: Dictionary = {}
 var prefs := Preferences.new()
 var art: Control
+var minimap: Control
 var screen: Control
 var shade: ColorRect
 var modal: PanelContainer
 var quick: HBoxContainer
 var active := ""
+var transitioning := false
 var section := ""
 var selected := -1
 var selected_skill := "hook"
@@ -65,13 +69,17 @@ var celebration_clock := 0.0
 var service_context := ""
 var service_allowed: Callable
 var appraisal_result_id := -1
-const FIELD_PANELS := ["coach","elder","shop","traveler","chest","healer","field_merchant"]
+const FIELD_PANELS := ["coach","elder","shop","traveler","chest","healer","field_merchant","waypoint","inn"]
 var query := ""
 var detail_expanded := false
 var view_states: Dictionary = {}
 var history: Array[String] = []
 var pending_scroll := Vector2i.ZERO
 var focus_hint: Label
+var map_filters := {"waypoints": true, "caches": true, "landmarks": true, "services": true}
+var _minimap_world = null
+var _minimap_player = null
+var _minimap_director = null
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -86,6 +94,8 @@ func _ready() -> void:
 	art = Art.new()
 	screen.add_child(art)
 	art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	minimap = Minimap.new()
+	screen.add_child(minimap)
 	quick = _row(screen,5)
 	quick.name = "Shortcuts"
 	shade = ColorRect.new()
@@ -102,13 +112,26 @@ func _ready() -> void:
 	_layout.call_deferred()
 
 func _exit_tree() -> void:
+	_minimap_world = null
+	_minimap_player = null
+	_minimap_director = null
 	_free_previews()
 
 func _wallet_stamp() -> int:
-	var state := [info.get("coins"),info.get("bag"),info.get("chest"),info.get("equipment"),info.get("progression"),info.get("auto"),info.get("quests"),info.get("offers"),info.get("traveler"),info.get("cleared"),info.get("unlocked"),info.get("last_merge"),info.get("potion"),info.get("difficulty_selected")]
+	var state := [info.get("coins"),info.get("bag"),info.get("chest"),info.get("equipment"),info.get("progression"),info.get("auto"),info.get("quests"),info.get("offers"),info.get("traveler"),info.get("cleared"),info.get("unlocked"),info.get("last_merge"),info.get("potion"),info.get("consumables"),info.get("difficulty_selected"),info.get("inn_buff")]
 	if active == "inventory" and section == "potion":
 		state.append(info.get("potion_cooldown", 0.0))
 		state.append(info.get("hp", 0))
+		state.append(info.get("max_hp", 100))
+		state.append(info.get("mp", 0))
+		state.append(info.get("max_mp", 30))
+		state.append(info.get("active_statuses", []))
+		state.append(info.get("in_combat", false))
+	elif active == "inn":
+		state.append(info.get("hp", 0))
+		state.append(info.get("max_hp", 100))
+		state.append(info.get("mp", 0))
+		state.append(info.get("max_mp", 30))
 	return hash(state)
 
 func _stash_previews() -> void:
@@ -176,28 +199,47 @@ func panel_open() -> bool:
 	return not active.is_empty()
 
 func refresh(data: Dictionary) -> void:
+	var had_region := info.has("region")
 	var previous_region := int(info.get("region",-1))
+	var previous_interior := str(info.get("interior_id",""))
+	var previous_buff := str(info.get("inn_buff",{}).get("id",""))
+	var previous_hero_h: float = art.hero_height() if art != null else 0.0
+	var previous_has_boss := not (info.get("boss", {}) as Dictionary).is_empty()
 	var level := int(data.get("progression",{}).get("level",1))
 	var merged: Dictionary = data.get("last_merge",{})
 	var signature := hash(merged)
+	info = data
+	if art != null:
+		art.info = info
 	if last_level>=0 and level>last_level: _celebrate("level_up",{"levels":level-last_level,"level":level})
 	if last_level>=0 and signature!=merge_signature and merged.has("item"): _celebrate("fusion",merged.item)
 	last_level = level
 	merge_signature = signature
-	info = data
 	if art == null: return
-	art.info = info
 	art.queue_redraw()
+	var next_region := int(info.get("region",-1))
+	var next_interior := str(info.get("interior_id",""))
+	var next_buff := str(info.get("inn_buff",{}).get("id",""))
+	var next_hero_h: float = art.hero_height()
+	var next_has_boss := not (info.get("boss", {}) as Dictionary).is_empty()
+	var region_changed := (not had_region) or (previous_region != next_region) or (previous_interior != next_interior) or (previous_buff != next_buff) or not is_equal_approx(previous_hero_h, next_hero_h)
 	if panel_open():
-		if previous_region != int(info.get("region",-1)):
+		if previous_region != next_region or previous_interior != next_interior:
 			close_panel()
+			_layout()
 			return
 		var stamp := _wallet_stamp()
 		if is_instance_valid(modal) and stamp != wallet_state:
 			wallet_state = stamp
 			_schedule()
+	else:
+		if region_changed:
+			_layout()
+		if previous_has_boss != next_has_boss and is_instance_valid(celebration):
+			_position_celebration()
 
 func open_panel(kind: String, remember_parent := true) -> void:
+	if transitioning: return
 	if kind not in ["inventory","skills","map","pause","settings"] and kind not in FIELD_PANELS: return
 	if not panel_open() and int(info.get("hp", 1)) <= 0: return
 	var was_open := panel_open()
@@ -206,7 +248,7 @@ func open_panel(kind: String, remember_parent := true) -> void:
 		history.clear()
 		service_context = str(info.get("service",""))
 		if service_context not in FIELD_PANELS: service_context = ""
-		if service_context in ["field_merchant","healer"] and service_allowed.is_valid() and not service_allowed.call(service_context):
+		if service_context in ["field_merchant","healer","waypoint"] and service_allowed.is_valid() and not service_allowed.call(service_context):
 			service_context = ""
 	elif remember_parent and kind!=active and (kind=="settings" or active=="pause" or (kind=="skills" and active=="inventory")):
 		history.append(active)
@@ -230,6 +272,10 @@ func open_panel(kind: String, remember_parent := true) -> void:
 	difficulty = int(info.get("difficulty_selected", 0))
 	route = clampi(int(state.get("route",info.get("region",0))),0,5)
 	quest = int(state.get("quest",0))
+	if kind == "map" and state.has("filters") and state.filters is Dictionary:
+		for fkey: String in ["waypoints","caches","landmarks","services"]:
+			if state.filters.has(fkey):
+				map_filters[fkey] = bool(state.filters[fkey])
 	if kind=="elder" and state.is_empty():
 		var quests: Array = info.get("quests",[])
 		for entry in quests:
@@ -239,6 +285,8 @@ func open_panel(kind: String, remember_parent := true) -> void:
 	art.message = ""
 	notice_clock = 0
 	art.hide()
+	if is_instance_valid(minimap): minimap.hide()
+	if is_instance_valid(celebration): celebration.hide()
 	quick.hide()
 	shade.show()
 	if not was_open: panel_changed.emit(true)
@@ -252,7 +300,7 @@ func _remember_view() -> void:
 	if not panel_open(): return
 	var focused := get_viewport().gui_get_focus_owner()
 	var list := modal.find_child("GearList",true,false) as ScrollContainer if is_instance_valid(modal) else null
-	view_states[active] = {"section":section,"selected":selected,"selected_skill":selected_skill,"inventory_filter":inventory_filter,"selected_slot":selected_slot,"query":query,"materials":materials.duplicate(),"route":route,"difficulty":difficulty,"quest":quest,"scroll":menu_scroll.scroll_vertical if is_instance_valid(menu_scroll) else 0,"list_scroll":list.scroll_vertical if list else 0,"focus":str(focused.name) if is_instance_valid(focused) and is_instance_valid(modal) and modal.is_ancestor_of(focused) else ""}
+	view_states[active] = {"section":section,"selected":selected,"selected_skill":selected_skill,"inventory_filter":inventory_filter,"selected_slot":selected_slot,"query":query,"materials":materials.duplicate(),"route":route,"difficulty":difficulty,"quest":quest,"scroll":menu_scroll.scroll_vertical if is_instance_valid(menu_scroll) else 0,"list_scroll":list.scroll_vertical if list else 0,"focus":str(focused.name) if is_instance_valid(focused) and is_instance_valid(modal) and modal.is_ancestor_of(focused) else "","filters":map_filters.duplicate()}
 	view_states[active].detail_expanded = detail_expanded
 
 func navigate(kind: String) -> void:
@@ -275,8 +323,17 @@ func close_panel() -> void:
 	_free_previews()
 	quick.show()
 	art.show()
+	if is_instance_valid(minimap):
+		var show_mini: bool = bool(prefs.prefs.get("show_minimap",true))
+		minimap.visible = show_mini
+		if show_mini and is_instance_valid(_minimap_world) and is_instance_valid(_minimap_player):
+			minimap.update_state(_minimap_world, _minimap_player, _minimap_director)
 	art.queue_redraw()
 	shade.hide()
+	_layout()
+	if is_instance_valid(celebration) and celebration_clock > 0.0:
+		celebration.show()
+		_position_celebration()
 	panel_changed.emit(false)
 
 func toast(message: String) -> void:
@@ -355,8 +412,29 @@ func _back() -> void:
 func _apply_settings() -> void:
 	art.text_scale = prefs.prefs.text_scale
 	art.rebuild_keys()
+	if is_instance_valid(minimap):
+		minimap.text_scale = prefs.prefs.text_scale
+		minimap.visible = not panel_open() and bool(prefs.prefs.get("show_minimap",true))
+		minimap.queue_redraw()
 	_rebuild_quick()
 	_layout()
+
+func toggle_minimap() -> void:
+	prefs.prefs["show_minimap"] = not bool(prefs.prefs.get("show_minimap",true))
+	_save_settings()
+	if is_instance_valid(minimap) and minimap.visible and is_instance_valid(_minimap_world) and is_instance_valid(_minimap_player):
+		minimap.update_state(_minimap_world, _minimap_player, _minimap_director)
+
+func sync_minimap(world, player, director) -> void:
+	_minimap_world = world
+	_minimap_player = player
+	_minimap_director = director
+	if not is_instance_valid(minimap): return
+	var should_show: bool = not panel_open() and bool(prefs.prefs.get("show_minimap",true))
+	minimap.visible = should_show
+	if not should_show:
+		return
+	minimap.update_state(world, player, director)
 
 func _save_settings() -> void:
 	var result := prefs.save()
@@ -373,6 +451,19 @@ func _layout() -> void:
 			win.content_scale_size = target_scale
 	var frame := screen.size
 	if frame.x < 1: frame = get_viewport().get_visible_rect().size
+	if is_instance_valid(minimap):
+		var hud_factor := clampf(frame.y / 720.0, 0.86, 1.35)
+		var hud_view := frame / hud_factor
+		var hud_margin := clampf(hud_view.x * 0.023, 16.0, 38.0)
+		var loc_rect: Rect2 = art.location_rect(frame)
+		var mini_sz := clampf(minf(frame.x * 0.145, frame.y * 0.215), 116.0, 176.0)
+		var mini_top := loc_rect.end.y + 8.0 * hud_factor
+		var mini_max_top := maxf(8.0, frame.y - mini_sz - 120.0 * hud_factor)
+		minimap.position = Vector2(frame.x - hud_margin * hud_factor - mini_sz, minf(mini_top, mini_max_top))
+		minimap.size = Vector2(mini_sz, mini_sz)
+		minimap.queue_redraw()
+	if is_instance_valid(celebration):
+		_position_celebration()
 	if is_instance_valid(quick):
 		var qs := quick.get_combined_minimum_size()
 		var slots: Rect2 = art.skill_row_rect(frame)
@@ -466,12 +557,59 @@ func _render() -> void:
 	match active:
 		"pause": _pause_menu()
 		"map":
+			var map_text: Translation = preload("res://data/map_ko.tres")
+			var is_field := int(info.get("region",-1))>=0
 			var chart := AreaMap.new()
 			chart.map_data = info.get("area_map",{})
 			chart.text_scale = prefs.prefs.text_scale
+			chart.filters = map_filters.duplicate() if is_field else {"waypoints": true, "caches": true, "landmarks": true, "services": true}
 			chart.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			var bar := HFlowContainer.new()
+			bar.name = "MapToolbar"
+			bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			bar.add_theme_constant_override("h_separation",6)
+			bar.add_theme_constant_override("v_separation",4)
+			body.add_child(bar)
+			var zoom_out := _button(bar,"−",func(): chart.zoom_by(0.8),"MapZoomOut")
+			zoom_out.custom_minimum_size.x = 44
+			zoom_out.tooltip_text = map_text.get_message("map_zoom_out")
+			zoom_out.accessibility_name = map_text.get_message("map_zoom_out_a11y")
+			var zoom_reset := _button(bar,"100%",func(): chart.reset_view(),"MapZoomReset")
+			zoom_reset.custom_minimum_size.x = 68
+			zoom_reset.tooltip_text = map_text.get_message("map_zoom_reset")
+			zoom_reset.accessibility_name = map_text.get_message("map_zoom_reset_a11y")
+			var zoom_in := _button(bar,"+",func(): chart.zoom_by(1.25),"MapZoomIn")
+			zoom_in.custom_minimum_size.x = 44
+			zoom_in.tooltip_text = map_text.get_message("map_zoom_in")
+			zoom_in.accessibility_name = map_text.get_message("map_zoom_in_a11y")
+			chart.view_changed.connect(func():
+				if is_instance_valid(zoom_reset):
+					zoom_reset.text = "%d%%" % roundi(chart.zoom * 100.0))
+			if is_field:
+				for cat: String in ["waypoints","caches","landmarks","services"]:
+					var label_txt := map_text.get_message("map_filter_" + cat)
+					var initial_on := chart.get_filter(cat)
+					var fb := _button(bar,label_txt,Callable(),"Filter" + cat,initial_on)
+					if not initial_on:
+						fb.add_theme_color_override("font_color",S.MUTED)
+					fb.tooltip_text = map_text.get_message("map_filter_toggle") % label_txt
+					fb.accessibility_name = map_text.get_message("map_filter_a11y") % label_txt
+					fb.pressed.connect(func():
+						var nxt := not chart.get_filter(cat)
+						map_filters[cat] = nxt
+						chart.set_filter(cat,nxt)
+						fb.add_theme_stylebox_override("normal",S.box(S.RAISED if nxt else S.PANEL,S.GOLD if nxt else S.LINE))
+						fb.add_theme_color_override("font_color",S.GOLD if nxt else S.MUTED))
+				var fog_pct := roundi(float(chart.map_data.get("fog_progress",0.0)) * 100.0)
+				var fog_lbl := _label(bar,map_text.get_message("map_fog_progress") % fog_pct,14,S.MINT,true)
+				fog_lbl.name = "MapFogLabel"
+			chart.waypoint_clicked.connect(func(wp_id: String): _act("map_waypoint_travel",{"id":wp_id}))
 			body.add_child(chart)
-			if int(info.get("region",-1))>=0: _label(body,S.t("map_surface_hint"),14,S.MUTED,false,true)
+			if is_field:
+				var hint := _label(body,S.t("map_surface_hint") % S.binding("minimap"),14,S.MUTED,false,true)
+				hint.name = "MapSurfaceHint"
+				hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				hint.custom_minimum_size.x = 120.0
 		"settings": _options()
 		"skills": GrowthMenu.render(self)
 		"inventory": _inventory()
@@ -480,6 +618,8 @@ func _render() -> void:
 		"shop", "traveler", "field_merchant": _shop()
 		"healer": _healer()
 		"chest": _chest()
+		"waypoint": _waypoint()
+		"inn": _inn()
 	feedback = _label(foot,art.message,16,S.GOLD,false,true)
 	feedback.visible = not art.message.is_empty()
 	_layout()
@@ -608,16 +748,91 @@ func _celebrate(kind: String, item: Dictionary) -> void:
 	_label(copy,(S.t("level")%int(item.get("level",1))+" · "+S.t("level_success")) if kind=="level_up" else S.t("fusion_success"),22,S.GOLD if kind=="level_up" else S.MINT,true,true)
 	var levels := int(item.get("levels",1))
 	_label(copy,S.t("level_success_detail")%[3*levels,levels] if kind=="level_up" else _weapon_name(item),16,S.PAPER,false,true)
-	var half_w := minf(maxf(205.0, 200.0 * ts), maxf(160.0, screen.size.x * 0.44))
-	var top_y := 18.0 + (roundf(62.0 * ts) if not info.get("boss",{}).is_empty() else 0.0)
-	var banner_h := maxf(88.0, 74.0 * ts + 22.0)
-	celebration.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	celebration.offset_left = -half_w
-	celebration.offset_right = half_w
-	celebration.offset_top = top_y
-	celebration.offset_bottom = top_y + banner_h
+	_position_celebration()
 	celebration_clock = 2.6 if not bool(prefs.prefs.reduced_flash) else 1.8
 	celebrated.emit(kind)
+
+func poi_avoid_rects() -> Array[Rect2]:
+	var rects: Array[Rect2] = []
+	if not is_instance_valid(screen):
+		return rects
+	var frame := screen.size
+	if frame.x < 1.0:
+		frame = get_viewport().get_visible_rect().size
+	if art != null:
+		rects.append(art.hero_rect(frame))
+		rects.append(art.location_rect(frame))
+		var br: Rect2 = art.boss_rect(frame)
+		if br.size.x > 0.0 and br.size.y > 0.0:
+			rects.append(br)
+	if is_instance_valid(quick) and quick.visible:
+		rects.append(quick.get_global_rect())
+	if is_instance_valid(minimap) and minimap.visible:
+		rects.append(Rect2(minimap.position, minimap.size))
+	return rects
+
+func _position_celebration() -> void:
+	if not is_instance_valid(celebration) or not is_instance_valid(screen):
+		return
+	var ts := float(prefs.prefs.text_scale)
+	var frame := screen.size
+	if frame.x < 1.0:
+		frame = get_viewport().get_visible_rect().size
+	var banner_h := maxf(88.0, 74.0 * ts + 22.0)
+	if panel_open():
+		var hw_modal := minf(maxf(205.0, 200.0 * ts), maxf(160.0, frame.x * 0.42))
+		celebration.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+		celebration.offset_left = -hw_modal
+		celebration.offset_right = hw_modal
+		celebration.offset_bottom = -20.0
+		celebration.offset_top = -(banner_h + 20.0)
+		return
+	var hr: Rect2 = art.hero_rect(frame) if art != null else Rect2()
+	var lr: Rect2 = art.location_rect(frame) if art != null else Rect2()
+	var br: Rect2 = art.boss_rect(frame) if art != null else Rect2()
+	var qr := quick.get_global_rect() if is_instance_valid(quick) and quick.visible else Rect2()
+	var mr := Rect2(minimap.position, minimap.size) if is_instance_valid(minimap) and minimap.visible else Rect2()
+	var slots_top: float = art.skill_row_rect(frame).position.y if art != null else frame.y - 96.0
+	var desired_hw := minf(maxf(205.0, 200.0 * ts), maxf(140.0, frame.x * 0.42))
+	var top_y := (br.end.y + 8.0) if br.size.y > 0.0 and br.position.y < 18.0 + banner_h else 18.0
+	var gap_left := hr.end.x + 8.0
+	var gap_right := lr.position.x - 8.0
+	if mr.size.x > 0.0 and mr.position.y < top_y + banner_h and mr.end.y > top_y:
+		gap_right = minf(gap_right, mr.position.x - 8.0)
+	var gap_w := gap_right - gap_left
+	if gap_w >= 270.0 and top_y + banner_h <= slots_top - 10.0:
+		var hw := minf(desired_hw, gap_w * 0.5)
+		var cx := clampf(frame.x * 0.5, gap_left + hw, gap_right - hw)
+		var eff_h := maxf(banner_h, celebration.get_combined_minimum_size().y)
+		var cand := Rect2(cx - hw, top_y, hw * 2.0, eff_h)
+		if (br.size.y <= 0.0 or not cand.intersects(br)) and not cand.intersects(hr) and not cand.intersects(lr) and (mr.size.y <= 0.0 or not cand.intersects(mr)) and cand.end.y <= slots_top - 10.0:
+			celebration.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+			celebration.offset_left = cand.position.x
+			celebration.offset_right = cand.end.x
+			celebration.offset_top = cand.position.y
+			celebration.offset_bottom = cand.position.y + banner_h
+			return
+	# 상단 카드 사이가 좁은 저해상도/고배율에서는 하단 영웅 카드·단축 버튼·위치 패널·보스 바 아래로 배치한다.
+	var lower_y := maxf(hr.end.y, lr.end.y) + 8.0
+	if br.size.y > 0.0:
+		lower_y = maxf(lower_y, br.end.y + 8.0)
+	if qr.size.y > 0.0 and qr.position.y < frame.y * 0.5:
+		lower_y = maxf(lower_y, qr.end.y + 8.0)
+	var max_right := frame.x - 16.0
+	if mr.size.x > 0.0 and mr.position.y < lower_y + banner_h and mr.end.y > lower_y:
+		max_right = minf(max_right, mr.position.x - 10.0)
+	var usable_w := maxf(160.0, max_right - 16.0)
+	var hw2 := minf(desired_hw, usable_w * 0.5)
+	var cx2 := clampf(frame.x * 0.5, 16.0 + hw2, max_right - hw2)
+	var min_lower := (br.end.y + 4.0) if br.size.y > 0.0 and br.position.y < lower_y + banner_h else 16.0
+	lower_y = minf(lower_y, maxf(min_lower, slots_top - banner_h - 10.0))
+	if br.size.y > 0.0 and Rect2(cx2 - hw2, lower_y, hw2 * 2.0, banner_h).intersects(br):
+		lower_y = br.end.y + 6.0
+	celebration.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	celebration.offset_left = cx2 - hw2
+	celebration.offset_right = cx2 + hw2
+	celebration.offset_top = lower_y
+	celebration.offset_bottom = lower_y + banner_h
 
 func _item_filter(parent: Control, items: Array) -> void:
 	var row := _row(parent,8)
@@ -632,7 +847,10 @@ func _item_filter(parent: Control, items: Array) -> void:
 	filter.add_theme_font_size_override("font_size",roundi(16*float(prefs.prefs.text_scale)))
 	filter.add_theme_stylebox_override("normal",S.box(S.PANEL,S.LINE))
 	filter.add_theme_stylebox_override("focus",S.box(S.PANEL,S.MINT,2))
-	filter.custom_minimum_size.y = 44
+	filter.custom_minimum_size = Vector2(120, 44)
+	filter.fit_to_longest_item = false
+	filter.clip_text = true
+	filter.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	filter.expand_icon = true
 	filter.add_theme_constant_override("icon_max_width",24)
 	var popup := filter.get_popup()
@@ -646,6 +864,7 @@ func _item_filter(parent: Control, items: Array) -> void:
 		var count := items.size() if id=="all" else items.filter(func(item): return _item_category(item)==id).size()
 		var caption := S.t("filter_all") if id=="all" else Loot.caption(("TYPE_" if id in ["sword","bow","mace","staff","spear"] else "SLOT_")+str(id).to_upper())
 		filter.add_icon_item(S.glyph(str(id)),"%s  ·  %d"%[caption,count])
+		popup.set_item_icon_max_width(filter.item_count - 1, 24)
 		filter.set_item_metadata(filter.item_count-1,id)
 	filter.select(maxi(0,ids.find(inventory_filter)))
 	filter.item_selected.connect(func(index):
@@ -767,7 +986,7 @@ func _button(parent: Control, value: String, callback: Callable, node_name: Stri
 		node.add_theme_constant_override("h_separation",8)
 	node.focus_entered.connect(_show_hint.bind(node))
 	node.mouse_entered.connect(_show_hint.bind(node))
-	node.pressed.connect(callback)
+	if callback.is_valid(): node.pressed.connect(callback)
 	parent.add_child(node)
 	return node
 
@@ -789,6 +1008,7 @@ func _act(action: String, args: Dictionary) -> void:
 func _section_change(value: String) -> void:
 	section = value
 	selected = -1
+	wallet_state = _wallet_stamp()
 	if menu_scroll: menu_scroll.scroll_vertical = 0
 	_render()
 
@@ -860,6 +1080,22 @@ func _details(parent: Control, item: Dictionary) -> void:
 	var description := str(item.get("description",item.get("role","")))
 	var effect := str(item.get("effect_text",""))
 	if not effect.is_empty(): _label(parent,effect,15,S.MINT,false,true).name = "ItemUniqueEffect"
+	var set_id := str(item.get("set_id", ""))
+	if not set_id.is_empty():
+		var equipped_count := 0
+		var worn_map: Dictionary = info.get("equipment", {})
+		for s_val in worn_map.values():
+			if s_val is Dictionary and str((s_val as Dictionary).get("set_id", "")) == set_id:
+				equipped_count += 1
+		var set_box := _col(parent, 2)
+		set_box.name = "ItemSetInfo"
+		_label(set_box, S.t("set_header") % [str(item.get("set_name", set_id)), equipped_count], 14, S.GOLD, true, true)
+		var b2 := str(item.get("set_bonus2_text", ""))
+		var b4 := str(item.get("set_bonus4_text", ""))
+		if not b2.is_empty():
+			_label(set_box, b2, 13, S.MINT if equipped_count >= 2 else S.MUTED, false, true)
+		if not b4.is_empty():
+			_label(set_box, b4, 13, S.MINT if equipped_count >= 4 else S.MUTED, false, true)
 	var profile := str(item.get("combat_profile_text",""))
 	var source := str(item.get("source_text",""))
 	var worn: Dictionary = info.get("equipment",{})
@@ -1133,6 +1369,25 @@ func _request_appraisal(id: int) -> void:
 	appraisal_result_id = id
 	_act("appraise",{"id":id})
 
+func _waypoint() -> void:
+	var list: Array = info.get("waypoints", [])
+	var current_id := str(info.get("nearby_waypoint", ""))
+	if list.is_empty():
+		_label(body, S.t("waypoint_inactive"), 16, S.MUTED, false, true)
+		return
+	for wp: Dictionary in list:
+		var card := PanelContainer.new()
+		card.add_theme_stylebox_override("panel", S.box(S.RAISED if wp.id == current_id else S.DEEP, S.MINT if wp.active else S.LINE, 1, 5))
+		body.add_child(card)
+		var row := _row(card, 12)
+		var col := _col(row, 2)
+		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_label(col, str(wp.name), 19, S.PAPER if wp.active else S.MUTED, true)
+		var status := S.t("waypoint_here") if wp.id == current_id else (S.t("open") if wp.active else S.t("waypoint_inactive"))
+		_label(col, status, 14, S.MINT if wp.active else S.MUTED)
+		var disabled: bool = (not bool(wp.active)) or str(wp.id) == current_id
+		_button(row, S.t("waypoint_travel"), _act.bind("waypoint_travel", {"id":wp.id}), "Waypoint_%s" % str(wp.slug), wp.active and wp.id != current_id, disabled)
+
 func _healer() -> void:
 	_balance()
 	_label(body,S.t("heal_info"),17,S.PAPER,false,true)
@@ -1141,6 +1396,47 @@ func _healer() -> void:
 	_button(body,S.t("heal_full") if price==0 else S.t("heal_price") % price,
 		_act.bind("heal",{}),"Heal",true,price==0 or int(info.coins)<price)
 	if price>int(info.coins): _label(body,S.t("no_funds"),15,S.GOLD,false,true)
+
+func _inn() -> void:
+	_balance()
+	_label(body,S.t("inn_info"),17,S.PAPER,false,true)
+	var hp_now := int(info.get("hp",100))
+	var hp_max := int(info.get("max_hp",100))
+	var mp_now := int(info.get("mp",30))
+	var mp_max := int(info.get("max_mp",30))
+	var coins_now := int(info.get("coins",0))
+	_label(body,S.t("inn_status") % [hp_now,hp_max,mp_now,mp_max],18,S.MINT,true)
+	var is_full: bool = hp_now >= hp_max and mp_now >= mp_max
+	var rest_cost := InnRules.REST_COST
+	var rest_btn := _button(body,S.t("inn_rest_full") if is_full else (S.t("inn_rest_price") % rest_cost),
+		_act.bind("inn_rest",{}),"InnRest",not is_full and coins_now >= rest_cost,is_full or coins_now < rest_cost)
+	rest_btn.icon = S.glyph("inn")
+	if not is_full and coins_now < rest_cost:
+		_label(body,S.t("no_funds"),15,S.GOLD,false,true)
+	_line(body)
+	_label(body,S.t("inn_buff_title"),18,S.GOLD,true,true)
+	_label(body,S.t("inn_buff_sub"),14,S.MUTED,false,true)
+	var active_buff: String = str(info.get("inn_buff",{}).get("id",""))
+	var grid := GridContainer.new()
+	grid.name = "InnBuffCards"
+	grid.columns = 1 if (content_width() < 680 or float(prefs.prefs.text_scale) >= 1.5 and content_width() < 900) else 3
+	grid.add_theme_constant_override("h_separation",10)
+	grid.add_theme_constant_override("v_separation",10)
+	body.add_child(grid)
+	for buff_id: String in InnRules.BUFF_ORDER:
+		var is_active := buff_id == active_buff
+		var b_cost := InnRules.cost(buff_id)
+		var card := PanelContainer.new()
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		card.add_theme_stylebox_override("panel",S.box(S.RAISED if is_active else S.DEEP,S.MINT if is_active else S.LINE,1,6))
+		grid.add_child(card)
+		var col := _col(card,6)
+		_label(col,S.t("inn_buff_" + buff_id),17,S.MINT if is_active else S.PAPER,true,true)
+		var desc := _label(col,S.t("inn_buff_" + buff_id + "_desc"),14,S.MUTED,false,true)
+		desc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		var btn_label := S.t("inn_buff_active") if is_active else (S.t("inn_buff_buy") % b_cost)
+		var btn := _button(col,btn_label,_act.bind("inn_buff",{"buff":buff_id}),"InnBuff_" + buff_id,is_active,is_active or coins_now < b_cost)
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 func _render_sell_results(list_host: VBoxContainer, detail_host: VBoxContainer) -> void:
 	_clear_children(list_host)
@@ -1260,9 +1556,9 @@ func _options() -> void:
 	for val in [1.0,1.25,1.5]:
 		var b := _button(sizes,"%d%%"%roundi(val*100),_set_pref.bind("text_scale",val),"Scale%d"%roundi(val*100),is_equal_approx(float(prefs.prefs.text_scale),val))
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	for item in [["screen_shake","shake"],["reduced_flash","flash"]]:
+	for item in [["screen_shake","shake"],["reduced_flash","flash"],["show_minimap","show_minimap"]]:
 		var row := _row(body)
-		_image(row,"res://assets/ui/glyphs/%s.svg"%("screen" if item[0]=="screen_shake" else "experience"),Vector2(32,32))
+		_image(row,"res://assets/ui/glyphs/%s.svg"%("screen" if item[0]=="screen_shake" else ("experience" if item[0]=="reduced_flash" else "map")),Vector2(32,32))
 		var label := _label(row,S.t(item[1]),18)
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var enabled := bool(prefs.prefs[item[0]])

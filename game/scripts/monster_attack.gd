@@ -1,4 +1,6 @@
 extends Node3D
+
+const StatusEffects = preload("res://data/status_effects.gd")
 ## 바닥 예고와 실제 판정은 같은 원점, 방향, 폭에서 계산된다.
 const Painter = preload("res://scripts/world/scenery_mesh.gd")
 
@@ -11,6 +13,11 @@ var angle: float
 var windup: float
 var active_time: float
 var effect: String
+var status_kind := ""
+var status_dur := -1.0
+var status_power := -1.0
+var spin_speed := 0.0
+var track_hero := false
 var age := 0.0
 var next_hit := 0.0
 var fired := false
@@ -32,7 +39,8 @@ const FLAT_CACHE_LIMIT:=128
 static var flat_geometry:Dictionary={}
 
 func configure(enemy, origin:Vector3, dir:Vector3, form:String, extent:float, breadth:float,
-		aperture:float, delay:float, duration:float, theme:String, extra:String="") -> void:
+		aperture:float, delay:float, duration:float, theme:String, extra:String="",
+		s_kind:String="", s_dur:float=-1.0, s_power:float=-1.0, p_spin:float=0.0, p_track:bool=false) -> void:
 	owner_enemy = enemy
 	add_to_group("hostile_attack_areas")
 	shape = form
@@ -43,6 +51,11 @@ func configure(enemy, origin:Vector3, dir:Vector3, form:String, extent:float, br
 	active_time = duration
 	style = theme
 	effect = extra
+	status_kind = s_kind
+	status_dur = s_dur
+	status_power = s_power
+	spin_speed = p_spin
+	track_hero = p_track
 	top_level = true
 	position = origin + Vector3.UP*.074
 	rotation.y = atan2(-dir.x,-dir.z)
@@ -60,7 +73,7 @@ func _ready() -> void:
 			sample_walkability = not surface.walkable
 		else:
 			flat_surface = terrain.flat_below(global_transform,bounds)
-		if sample_walkability:
+		if sample_walkability and absf(spin_speed) <= 0.001:
 			# 바닥이 평평해도 강을 가로지르는 예고는 지형별로 잘라야 한다.
 			for row in range(0,ceili(bounds.size.y/1.5)+1):
 				for col in range(0,ceili(bounds.size.x/1.5)+1):
@@ -74,7 +87,7 @@ func _ready() -> void:
 	add_child(carpet)
 	carpet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	paint()
-	if style in ["wheel","stone","needle","shard","carriage","fork","moth"]:
+	if absf(spin_speed) <= 0.001 and style in ["wheel","stone","needle","shard","carriage","fork","moth"]:
 		item = MeshInstance3D.new()
 		item.mesh = projectile_mesh(style)
 		item.hide()
@@ -184,8 +197,12 @@ func dry_at(point:Vector3) -> bool:
 func triangle(a:Vector3,b:Vector3,c:Vector3,color:Color) -> void:
 	if shoreline and (not dry_at(a) or not dry_at(b) or not dry_at(c) or not dry_at((a+b+c)/3.)):
 		return
-	stroke_points.append_array(PackedVector3Array([a,b,c]))
-	for n in 3: stroke_colors.append(color)
+	stroke_points.append(a)
+	stroke_points.append(b)
+	stroke_points.append(c)
+	stroke_colors.append(color)
+	stroke_colors.append(color)
+	stroke_colors.append(color)
 
 func quad(a:Vector3,b:Vector3,c:Vector3,d:Vector3,color:Color) -> void:
 	var cols := 1
@@ -238,6 +255,9 @@ func paint() -> void:
 	if effect in ["haste","heal"]:
 		fill=Color(.23,.78,.60,.19)
 		edge=Color(.56,1.,.69,.80)
+	elif effect == "summon":
+		fill=Color(.64,.43,.96,.24)
+		edge=Color(.94,.78,.41,.90)
 	if shape=="lane":
 		var a := Vector3(-width/2.,0,0); var b := Vector3(width/2.,0,0)
 		var c := b+Vector3.FORWARD*length; var d:= a+Vector3.FORWARD*length
@@ -291,13 +311,41 @@ func contains_point(point:Vector3, fraction_from:=0., fraction_to:=1.) -> bool:
 		return false
 	return angle>=TAU-.001 or absf(atan2(offset.x,-offset.z))<=angle*.5
 
+func _has_wall_between(from_pos: Vector3, to_pos: Vector3) -> bool:
+	if not is_inside_tree() or get_world_3d() == null:
+		return false
+	var a := Vector3(from_pos.x, 0.0, from_pos.z)
+	var b := Vector3(to_pos.x, 0.0, to_pos.z)
+	var dist := a.distance_to(b)
+	if dist <= 0.05:
+		return false
+	var segments := maxi(1, ceili(dist / 1.1))
+	var use_terrain := is_instance_valid(terrain) and terrain.has_method("ground_at")
+	var start := Vector3(a.x, (terrain.ground_at(a) if use_terrain else from_pos.y) + 0.52, a.z)
+	var space := get_world_3d().direct_space_state
+	for n in segments:
+		var mid := a.lerp(b, float(n + 1) / float(segments))
+		var end := Vector3(mid.x, (terrain.ground_at(mid) if use_terrain else to_pos.y) + 0.52, mid.z)
+		var ray := PhysicsRayQueryParameters3D.create(start, end, 1)
+		var hit := space.intersect_ray(ray)
+		if not hit.is_empty():
+			return true
+		start = end
+	return false
+
 func _physics_process(delta:float) -> void:
 	if not is_instance_valid(owner_enemy) or owner_enemy.hp<=0:
 		queue_free()
 		return
 	var before := age
-	age += delta
+	var rate := StatusEffects.attack_cadence_mult(owner_enemy.statuses) if (owner_enemy != null and not (fired and effect == "pool")) else 1.0
+	age += delta * rate
 	if age < windup:
+		if track_hero and age < windup * 0.55 and is_instance_valid(owner_enemy.hero) and not owner_enemy.is_safe(owner_enemy.hero.global_position):
+			var clamped_target: Vector3 = owner_enemy._clamp_zone_los(owner_enemy.hero.global_position) if owner_enemy.has_method("_clamp_zone_los") else owner_enemy.hero.global_position
+			var next_pos: Vector3 = owner_enemy.ground_point(clamped_target)
+			if not is_instance_valid(terrain) or not terrain.has_method("walkable_at") or terrain.walkable_at(next_pos):
+				position = position.lerp(next_pos + Vector3.UP * 0.074, minf(1.0, delta * rate * 5.0))
 		var t := age/maxf(.01,windup)
 		area_mat.albedo_color = Color(1.,1.,1.,.65+t*.35)
 		return
@@ -305,11 +353,15 @@ func _physics_process(delta:float) -> void:
 		fired = true
 		if effect in ["haste","heal"]:
 			owner_enemy.support(effect)
+		elif effect == "summon" and owner_enemy.has_method("trigger_summon"):
+			owner_enemy.trigger_summon(global_position)
 		if item:
 			item.show()
 		if fixed_tip:
 			fixed_tip.show()
 		area_mat.albedo_color = Color(1.,.86,.65,.92)
+	if absf(spin_speed) > 0.001:
+		rotation.y += spin_speed * delta * rate
 	var t := clampf((age-windup)/maxf(active_time,.01),0.,1.)
 	var last := clampf((before-windup)/maxf(active_time,.01),0.,1.)
 	if item:
@@ -326,14 +378,22 @@ func _physics_process(delta:float) -> void:
 			inside = contains_point(hero.global_position, maxf(0.,last-.26/maxf(.25,length)),minf(1.,t+.26/maxf(.25,length)))
 		if shape=="lane" and effect=="dash":
 			inside = inside and owner_enemy.global_position.distance_to(hero.global_position)<=owner_enemy.hit_radius+.84
-		if inside and effect not in ["heal","haste"]:
-			var hit:bool = hero.take_damage(owner_enemy.power)
-			if hit and effect in ["pull","shove"] and hero.has_method("apply_knockback"):
-				var dir:Vector3 = hero.global_position-owner_enemy.global_position
-				dir.y=0
-				hero.apply_knockback(dir.normalized()*(-1.15 if effect=="pull" else 1.1))
+		if inside and absf(spin_speed) > 0.001 and _has_wall_between(global_position, hero.global_position):
+			inside = false
+		if inside and effect not in ["heal","haste","summon"]:
+			var hit_dmg := maxi(1, roundi(float(owner_enemy.power) * StatusEffects.damage_mult(owner_enemy.statuses)))
+			var hit:bool = hero.take_damage(hit_dmg, owner_enemy)
+			if hit:
+				if not status_kind.is_empty() and hero.has_method("apply_status"):
+					hero.apply_status(status_kind, status_dur, status_power)
+				if effect in ["pull","shove"] and hero.has_method("apply_knockback"):
+					var dir:Vector3 = hero.global_position-owner_enemy.global_position
+					dir.y=0
+					hero.apply_knockback(dir.normalized()*(-1.15 if effect=="pull" else 1.1))
 			if effect=="pool":
 				next_hit=age+.85
+			elif absf(spin_speed) > 0.001:
+				next_hit=age+.55
 			else:
 				landed=true
 	if t>=1.:

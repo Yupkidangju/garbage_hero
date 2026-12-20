@@ -10,7 +10,7 @@ messages = {
 "repeat_patrol_name": "[반복] %s의 순찰",
 "repeat_patrol_goal": "수락 후 ‘%s’와 ‘%s’에 들르세요. 순서는 자유입니다.",
 "treasure_name": "%s의 잊힌 보물",
-"treasure_goal": "%s의 동굴·폐허·전망대 중 한 곳에서 보물상자를 열어 보세요.",
+"treasure_goal": "%s 곳곳의 숨겨진 보물상자(동굴·폐허·전망대·전초·제단) 중 한 곳을 열어 보세요.",
 &"level_name": "견습 수리공의 첫 원정",
 &"level_goal": "필드에서 몬스터를 처치하고 레벨 %d에 도달하세요.",
 &"train_name": "기술 수첩의 새 장",

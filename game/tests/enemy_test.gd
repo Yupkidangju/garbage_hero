@@ -8,7 +8,7 @@ const Landscape = preload("res://scripts/world.gd")
 class Hunter extends Node3D:
 	var hits := 0
 	var push := Vector3.ZERO
-	func take_damage(_value:int) -> bool:
+	func take_damage(_value:int, _source = null) -> bool:
 		hits += 1
 		return true
 	func apply_knockback(motion:Vector3) -> void:
@@ -255,7 +255,9 @@ func hill_check() -> void:
 			deck_count+=1
 		expect(center.y>floor_y+.01,"Bridge deck and ramps keep telegraphs above their walking surface")
 	expect(deck_count>=5 and bridge_shot.length>5.6,"Unobstructed cast crosses bridge deck")
-	var bank:=world._floor_point(Vector2(-66,0))
+	var rcx: float = world.Layout.river_center_x(0, 0.0)
+	var rhw: float = world.Layout.river_half_width(0, 0.0)
+	var bank:=world._floor_point(Vector2(rcx + rhw + 5.0, 0))
 	var inward:=Vector3(-18,0,0).rotated(Vector3.UP,PI*.25)
 	bee.global_position=bank
 	bee.velocity=inward/.2
@@ -264,7 +266,7 @@ func hill_check() -> void:
 	expect(world.surface_at(next).walkable and next.distance_to(bank)<7.,"Enemy movement cannot tunnel across deep water")
 	bee.zone(bank,Vector3.FORWARD,6.5,0,TAU,.5,.4,"wave")
 	var bank_mark:Node=zones(bee).back()
-	var deep:=world._floor_point(Vector2(-73,0))
+	var deep:=world._floor_point(Vector2(rcx, 0))
 	expect(not bank_mark.contains_point(deep),"Deep water cannot be a ground attack hit area")
 	var shore_vertices:PackedVector3Array=bank_mark.carpet.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 	var wet_vertices:=0
@@ -272,7 +274,8 @@ func hill_check() -> void:
 		if not world.surface_at(bank_mark.to_global(vertex)).walkable:
 			wet_vertices+=1
 	expect(wet_vertices==0,"Ground warnings stop at the actual shoreline")
-	bee.global_position=world._floor_point(Vector2(-74,51))
+	var ford_pos: Vector2 = world._layout.crossings[3].pos
+	bee.global_position=world._floor_point(ford_pos)
 	bee.phase="seek"
 	bee.cooldown=1.0
 	hunter.position=bee.global_position+Vector3.RIGHT.rotated(Vector3.UP,PI*.25)*6.35

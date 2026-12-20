@@ -78,8 +78,23 @@ func _initialize() -> void:
 	_session_quest_loop()
 	_repeat_loop(data)
 	_saved_repeat()
+	_v060_outer_regression(data)
 	print("Quest book: %d checks, %d failures." % [checks, failures])
 	quit(1 if failures else 0)
+
+
+func _v060_outer_regression(data: Dictionary) -> void:
+	# v0.6.0 외곽 소지역(5..6) 및 신규 랜드마크(patrol 4..5)·신규 보물함(outpost/shrine) 호환 확인
+	var copy: Dictionary = data.duplicate(true)
+	copy.repeat_quests[0] = {"id": 90, "kind": "district", "subject": 5, "second": -1, "accepted": true, "progress": 0, "visited": 0}
+	Book.Repeat.kill(copy, 0, 0, "0:district_5")
+	check(copy.repeat_quests[0].progress == 1, "repeat district quest accepts district_5")
+	copy.repeat_quests[0] = {"id": 91, "kind": "district", "subject": 6, "second": -1, "accepted": true, "progress": 0, "visited": 0}
+	Book.Repeat.kill(copy, 0, 0, "0:district_6")
+	check(copy.repeat_quests[0].progress == 1, "repeat district quest accepts district_6")
+	copy.repeat_quests[0] = {"id": 92, "kind": "patrol", "subject": 4, "second": 5, "accepted": true, "progress": 0, "visited": 0}
+	check(Book.Repeat.patrol(copy, 0, "0:%s" % Layout.TITLES[0][4]) and Book.Repeat.patrol(copy, 0, "0:%s" % Layout.TITLES[0][5]), "repeat patrol accepts outer landmarks 4 and 5")
+	check(Book.valid_landmark(0, "0:lumber_camp") and Book.valid_landmark(0, "0:moss_watch"), "new outer landmarks valid for quest history")
 
 func _session_quest_loop() -> void:
 	var folder := DirAccess.create_temp("garbagehero-quest")

@@ -56,7 +56,8 @@ func _capture(stem: String) -> void:
 	RenderingServer.force_draw(false)
 	var image := root.get_texture().get_image()
 	check(image!=null and not image.is_empty(),"native viewport capture "+stem)
-	check(game.hud.body.size.x<=game.hud.menu_scroll.size.x+1,"no horizontal overflow "+stem)
+	if game.hud.panel_open() and is_instance_valid(game.hud.body) and is_instance_valid(game.hud.menu_scroll):
+		check(game.hud.body.size.x<=game.hud.menu_scroll.size.x+1,"no horizontal overflow "+stem)
 	if image and image.save_png(capture_dir.path_join(stem+".png"))!=OK: _failure("capture "+stem)
 
 func _verify() -> void:
@@ -70,7 +71,7 @@ func _verify() -> void:
 	for design in ItemBook.BLUEPRINTS.size():
 		var texture = game.hud.S.item_art({"design":design})
 		if texture!=null and texture.get_width()>=128 and texture.get_height()>=128: pictures += 1
-	check(pictures==90,"all 90 dedicated item paintings load at runtime")
+	check(pictures==135,"all 135 dedicated item paintings load at runtime")
 	var original_player: Vector3 = game.player.position
 	var group_count := get_nodes_in_group("player").size()
 	await _press(KEY_I)
@@ -133,7 +134,7 @@ func _verify() -> void:
 	await _capture("inventory-030-150")
 	await _press(KEY_I)
 	await _service("shop")
-	check(game.snapshot.offers.shop.size()==90,"all unlocked commission designs can be purchased")
+	check(game.snapshot.offers.shop.size()==135,"all unlocked commission designs can be purchased")
 	await _click("Offer0")
 	var balance: int = game.snapshot.coins
 	var price: int = game.snapshot.offers.shop[0].price
@@ -155,8 +156,8 @@ func _verify() -> void:
 	await _settle(5)
 	await _press(KEY_M)
 	var chart = game.hud.find_child("AreaMap",true,false)
-	check(chart.map_data.bounds.size==Vector2(256,224) and chart.map_data.districts.size()==5,"map uses expanded world and five actual districts")
-	check(chart.map_data.waters.size()>0 and chart.map_data.crossings.size()>=2 and chart.map_data.caches.size()==3,"map water crossing and treasure marks share world data")
+	check(chart.map_data.bounds.size==Vector2(512,448) and chart.map_data.districts.size()==7,"map uses expanded world and seven actual districts")
+	check(chart.map_data.waters.size()>0 and chart.map_data.crossings.size()>=4 and chart.map_data.caches.size()==5 and chart.map_data.waypoints.size()==3,"map water crossing treasure and waypoint marks share world data")
 	await _capture("map-030-150")
 	await _press(KEY_ESCAPE)
 	paused = false
